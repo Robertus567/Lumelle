@@ -125,7 +125,7 @@ export default function Home() {
           <ol className="mt-10 grid gap-5 md:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className="card card-hover relative overflow-hidden p-6">
-                <span className="absolute -top-4 -right-2 font-display text-[6rem] leading-none text-paper-2 select-none">{i + 1}</span>
+                <span aria-hidden="true" className="absolute top-4 right-5 font-display text-[3.6rem] leading-none text-berry/15 select-none">{i + 1}</span>
                 <span className="relative grid h-12 w-12 place-items-center rounded-[14px] bg-grad text-white shadow-[var(--shadow-2)]">
                   <s.icon size={22} />
                 </span>

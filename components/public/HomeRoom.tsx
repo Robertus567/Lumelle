@@ -21,7 +21,7 @@ const Room3D = dynamic(() => import("@/components/studio/room/Room3D"), {
   ),
 });
 
-/** Contoh singkat apa yang bisa dicoba di tiap benda (data toko contoh "Kait & Kasih"). */
+/** Contoh singkat apa yang bisa dicoba di tiap benda (data toko contoh "Looma"). */
 const TRY: Record<StationKey, string> = {
   ringkasan: "Lihat pesanan, tugas, stok, dan uang hari ini dalam satu layar.",
   pesanan: "Ada 6 pesanan contoh. Coba geser tahapnya atau tempel chat WhatsApp jadi pesanan.",

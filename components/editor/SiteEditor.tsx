@@ -445,7 +445,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
                 title={`Lihat sebagai ${D.label}`}
                 className={cx("flex h-9 items-center gap-1.5 rounded-[9px] px-2.5 text-[0.86rem] font-semibold transition-colors", device === d ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
               >
-                <D.icon size={16} /> <span className="hidden sm:inline">{D.label}</span>
+                <D.icon size={16} /> <span className="hidden xl:inline">{D.label}</span>
               </button>
             );
           })}
@@ -458,7 +458,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
             <Redo2 size={17} />
           </button>
         </div>
-        <span className="hidden min-w-[104px] items-center gap-1.5 text-[0.84rem] font-semibold text-ink-2 md:flex" aria-live="polite">
+        <span className="hidden min-w-[104px] items-center gap-1.5 text-[0.84rem] font-semibold text-ink-2 lg:flex" aria-live="polite">
           {save === "saving" || save === "dirty" ? (
             <>
               <YarnLoader size={15} className="text-iris" /> Menyimpan…
@@ -473,9 +473,9 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
             </>
           ) : null}
         </span>
-        <SoundToggle className="hidden sm:grid" />
+        <SoundToggle className="hidden lg:grid" />
         {published && (
-          <a href={`/s/${slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm hidden md:inline-flex">
+          <a href={`/s/${slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm hidden lg:inline-flex">
             <ExternalLink size={16} /> Lihat
           </a>
         )}

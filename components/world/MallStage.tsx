@@ -204,7 +204,7 @@ export default function MallStage({
         <Suspense fallback={null}>
           <Corridor count={shops.length} />
           {near.map(({ s, i }) => (
-            <Storefront key={s.slug} shop={s} position={[i * SPACING, 0, -0.1]} />
+            <Storefront key={s.slug} shop={s} look={i} position={[i * SPACING, 0, -0.1]} />
           ))}
         </Suspense>
         <Rig index={index} bottomFrac={bottomFrac} intro={intro} onSettled={onSettled} />

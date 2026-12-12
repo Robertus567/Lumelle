@@ -363,7 +363,7 @@ function Manage({
                 return (
                   <article key={o.id} className="card p-5">
                     <div className="flex flex-wrap items-start gap-3">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-[1_1_14rem]">
                         <h3 className="text-[1.08rem] font-semibold">{o.title}</h3>
                         <p className="mt-0.5 text-[0.9rem] text-ink-2">
                           {o.customer_name}

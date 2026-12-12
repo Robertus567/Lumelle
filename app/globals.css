@@ -563,3 +563,13 @@ p {
     opacity: 0;
   }
 }
+
+/* Penanda mode coba disembunyikan saat panel fitur 3D terbuka (tidak menutupi isi). */
+body[data-panel="1"] .demo-top {
+  display: none;
+}
+
+/* Jangan biarkan "dark mode paksa" peramban membalik warna desain. */
+:root {
+  color-scheme: only light;
+}

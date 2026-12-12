@@ -118,12 +118,12 @@ export default async function Ringkasan({ searchParams }: { searchParams: Promis
               </div>
               <ul className="grid gap-2.5">
                 {openTasks.slice(0, 4).map((t) => (
-                  <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-[16px] bg-sky-soft/50 px-4 py-3">
-                    <div className="min-w-0 flex-1">
+                  <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[16px] bg-sky-soft/50 px-4 py-3">
+                    <div className="min-w-0 flex-[1_1_14rem]">
                       <p className="truncate font-semibold">
                         {t.order_title} <span className="font-normal text-ink-2">· {t.quantity} pcs</span>
                       </p>
-                      <p className="flex items-center gap-1.5 text-[0.88rem] text-ink-2">
+                      <p className="flex flex-wrap items-center gap-x-1.5 text-[0.88rem] text-ink-2">
                         {t.customer_name}
                         {t.customer_contact && (
                           <>
@@ -151,19 +151,19 @@ export default async function Ringkasan({ searchParams }: { searchParams: Promis
               {sched.length === 0 ? (
                 <p className="text-ink-2">Belum ada pesanan aktif. Bagikan link website tokomu supaya pembeli bisa memesan.</p>
               ) : (
-                <ol className="grid gap-2.5">
+                <ol className="@container grid gap-2.5">
                   {sched.slice(0, 5).map((o, i) => {
                     const full = orders.find((x) => x.id === o.id)!;
                     return (
-                      <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] bg-paper-2/70 px-4 py-3">
+                      <li key={o.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-[16px] bg-paper-2/70 px-4 py-3 @lg:grid-cols-[auto_minmax(0,1fr)_auto] @lg:gap-x-4">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-grad text-[0.9rem] font-bold text-white tabular">{i + 1}</span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0">
                           <p className="truncate font-semibold">{full.title}</p>
                           <p className="text-[0.9rem] text-ink-2">
                             {full.customer_name} · {full.quantity} pcs · {hours(full.est_hours)}
                           </p>
                         </div>
-                        <div className="text-left sm:text-right">
+                        <div className="col-start-2 text-left @lg:col-start-auto @lg:text-right">
                           <p className="text-[0.88rem] text-ink-2">Perkiraan selesai {tanggal(o.finish)}</p>
                           {o.late ? (
                             <Badge tone="bad">

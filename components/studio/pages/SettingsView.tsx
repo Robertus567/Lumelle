@@ -57,8 +57,8 @@ export function SettingsView({
         <section className="card p-5 sm:p-6">
           <SectionTitle icon={<UserRound size={19} />} color="#9B2C5E" title="Akun saya" />
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[16px] bg-paper-2/70 px-4 py-3">
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-grad text-[1.1rem] font-bold text-white">{me.name.slice(0, 1).toUpperCase()}</span>
-            <div className="min-w-0 flex-1">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-grad text-[1.1rem] font-bold text-white">{me.name.slice(0, 1).toUpperCase()}</span>
+            <div className="min-w-0 flex-[1_1_9rem]">
               <p className="font-semibold">{me.name}</p>
               <p className="truncate text-[0.9rem] text-ink-2">{me.role === "owner" ? me.username : `@${me.username}`}</p>
             </div>

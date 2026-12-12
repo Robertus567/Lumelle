@@ -159,10 +159,10 @@ export function PricingView({
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <p className="font-semibold">Rincian bahan {items.length > 0 && <span className="text-ink-3">({items.length})</span>}</p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto">
                 {materials.length > 0 && (
                   <select
-                    className="input !min-h-[40px] !w-auto py-1.5 text-[0.92rem]"
+                    className="input !min-h-[40px] w-full min-w-0 py-1.5 text-[0.92rem] sm:!w-auto sm:max-w-[280px]"
                     value=""
                     onChange={(e) => {
                       const m = materials.find((x) => x.id === e.target.value);

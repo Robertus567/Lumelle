@@ -39,6 +39,8 @@ function rng(seed = 7) {
 
 export const MALL_Z = -150;
 const ROAD_X = -5;
+/** Rumah ruang kerja Lumelle: di sisi timur jalan raya, tidak menghalangi jalan. */
+export const HOME: [number, number, number] = [8, 0, 2];
 
 /** Kota kecil yang cerah: rumah ruang kerja, perumahan, gedung kota, dan mal. */
 export function Town() {
@@ -82,6 +84,18 @@ export function Town() {
     [],
     [1, 30]
   );
+  const stripes = useCanvasTex(
+    64,
+    64,
+    (g) => {
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "rgba(0,0,0,.12)";
+      for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 7);
+    },
+    [],
+    [1, 4]
+  );
   const sign = useCanvasTex(
     1024,
     200,
@@ -106,9 +120,10 @@ export function Town() {
     const crowns: Inst[] = [];
     const towers: Inst[] = [];
     const cars: Inst[] = [];
-    for (let x = -66; x <= 66; x += 11)
-      for (let z = 34; z >= -56; z -= 12) {
-        if (Math.abs(x - ROAD_X) < 8 || (Math.abs(x) < 12 && Math.abs(z) < 11) || r() < 0.12) continue;
+    for (let x = -110; x <= 110; x += 11)
+      for (let z = 58; z >= -56; z -= 12) {
+        if (Math.abs(x - ROAD_X) < 8 || (Math.abs(x - HOME[0]) < 11 && Math.abs(z - HOME[2]) < 11) || r() < 0.12) continue;
+        if (Math.hypot(x + 70, z - 40) < 30) continue; // danau & taman
         const w = 5 + r() * 2.2;
         const d = 5 + r() * 2;
         const h = 3 + r() * 2.6;
@@ -125,9 +140,9 @@ export function Town() {
         }
       }
     const glass = ["#CFE3F6", "#F7DCE6", "#E4DEF7", "#D6EFE7", "#FFFFFF", "#FCE9C8"];
-    for (let x = -72; x <= 72; x += 13)
-      for (let z = -68; z >= -126; z -= 14) {
-        if (Math.abs(x - ROAD_X) < 9 || (Math.abs(x) < 34 && z < -118) || r() < 0.1) continue;
+    for (let x = -124; x <= 124; x += 13)
+      for (let z = -68; z >= -140; z -= 14) {
+        if (Math.abs(x - ROAD_X) < 9 || (Math.abs(x) < 38 && z < -114) || r() < 0.1) continue;
         const h = 14 + r() * 34 + (Math.abs(x) < 30 ? 8 : 0);
         towers.push({ p: [x + (r() - 0.5) * 2, 0, z], s: [8 + r() * 2, h, 9 + r() * 2], c: glass[Math.floor(r() * glass.length)] });
       }
@@ -138,6 +153,25 @@ export function Town() {
         trunks.push({ p: [tx, 0, z], s: [0.9, 1.4, 0.9], c: "#8E5E3B" });
         crowns.push({ p: [tx, 2.3, z], s: [1.4, 1.6, 1.4], c: "#6DB86A" });
       }
+    }
+    // taman di tepi danau & pepohonan di pinggir kota
+    for (let i = 0; i < 70; i++) {
+      const a = r() * Math.PI * 2;
+      const d = 24 + r() * 9;
+      const tx = -70 + Math.cos(a) * d;
+      const tz = 40 + Math.sin(a) * d * 0.8;
+      const s = 0.9 + r() * 0.9;
+      trunks.push({ p: [tx, 0, tz], s: [s, 1.5 * s, s], c: "#8E5E3B" });
+      crowns.push({ p: [tx, 2.5 * s, tz], s: [1.6 * s, 1.9 * s, 1.6 * s], c: ["#5DAA62", "#7DC273", "#F2A3B8", "#4E9A62"][Math.floor(r() * 4)] });
+    }
+    for (let i = 0; i < 420; i++) {
+      const a = r() * Math.PI * 2;
+      const d = 130 + r() * 110;
+      const tx = Math.cos(a) * d;
+      const tz = -50 + Math.sin(a) * d;
+      const s = 1.2 + r() * 1.4;
+      trunks.push({ p: [tx, 0, tz], s: [s, 1.5 * s, s], c: "#8E5E3B" });
+      crowns.push({ p: [tx, 2.5 * s, tz], s: [1.7 * s, 2 * s, 1.7 * s], c: r() < 0.5 ? "#5DAA62" : r() < 0.8 ? "#4E9A62" : "#8FC874" });
     }
     // mobil di parkiran mal
     const carC = ["#E8708F", "#3E7CC2", "#F2A93B", "#FFFFFF", "#1E7C74", "#5B4BB5"];
@@ -155,7 +189,7 @@ export function Town() {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -60]}>
-        <planeGeometry args={[520, 520]} />
+        <planeGeometry args={[760, 760]} />
         <meshStandardMaterial color="#A9DB9B" roughness={1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, 0.02, -60]}>
@@ -164,7 +198,7 @@ export function Town() {
       </mesh>
       {[22, -10, -42].map((z) => (
         <mesh key={z} rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[0, 0.015, z]}>
-          <planeGeometry args={[5, 150]} />
+          <planeGeometry args={[5, 250]} />
           <meshStandardMaterial color="#9AA1AC" roughness={0.9} />
         </mesh>
       ))}
@@ -182,7 +216,7 @@ export function Town() {
       <Instances geo={geo.box} items={town.cars} rough={0.4} />
 
       {/* rumah ruang kerja Lumelle */}
-      <group position={[0, 0, 0]}>
+      <group position={HOME}>
         <mesh position={[0, 2.6, 0]}>
           <boxGeometry args={[9, 5.2, 8]} />
           <meshStandardMaterial color="#F3E3DE" roughness={0.9} />
@@ -201,11 +235,82 @@ export function Town() {
             <meshStandardMaterial color="#FFE7B0" emissive="#FFD27A" emissiveIntensity={0.5} />
           </mesh>
         ))}
-        <mesh position={[0, 0.03, 7]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[2, 6]} />
+        {/* jalan setapak ke jalan raya & pagar taman */}
+        <mesh position={[0, 0.03, 6]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2, 4]} />
           <meshStandardMaterial color="#E7D3B8" />
         </mesh>
+        <mesh position={[(ROAD_X + 3.5 - HOME[0]) / 2 - 0.5, 0.03, 8]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[HOME[0] - ROAD_X - 3.5 + 1, 2]} />
+          <meshStandardMaterial color="#E7D3B8" />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * 5.6, 0.45, 2]}>
+            <boxGeometry args={[0.15, 0.9, 10]} />
+            <meshStandardMaterial color="#FFFFFF" />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.04, 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[11, 12]} />
+          <meshStandardMaterial color="#B9E3A6" />
+        </mesh>
+        {[-3.8, 3.8].map((x) => (
+          <group key={x} position={[x, 0, 6.2]}>
+            {[0, 1, 2].map((k) => (
+              <mesh key={k} position={[(k - 1) * 0.6, 0.35, 0]}>
+                <sphereGeometry args={[0.35, 10, 8]} />
+                <meshStandardMaterial color={["#E8708F", "#F2A93B", "#B9AEEB"][k]} roughness={0.9} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       </group>
+
+      {/* danau & dermaga kecil */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-70, 0.035, 40]} scale={[1, 0.8, 1]}>
+        <circleGeometry args={[22, 40]} />
+        <meshStandardMaterial color="#7CC6E8" roughness={0.15} metalness={0.1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-70, 0.03, 40]} scale={[1, 0.8, 1]}>
+        <circleGeometry args={[24, 40]} />
+        <meshStandardMaterial color="#E8DCC0" />
+      </mesh>
+      <mesh position={[-52, 0.3, 40]}>
+        <boxGeometry args={[8, 0.3, 2]} />
+        <meshStandardMaterial color="#B98A5E" />
+      </mesh>
+      {[0, 1, 2].map((k) => (
+        <group key={k} position={[-78 + k * 7, 0.2, 34 + k * 5]} rotation={[0, k, 0]}>
+          <mesh>
+            <boxGeometry args={[2.2, 0.5, 1]} />
+            <meshStandardMaterial color={["#E8708F", "#F2A93B", "#FFFFFF"][k]} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* ladang warna-warni & bukit di kejauhan */}
+      {[
+        [150, 40, "#F4D35E"],
+        [175, -20, "#9BD17A"],
+        [-160, -30, "#F2B5C4"],
+        [-150, 90, "#F4D35E"],
+        [140, -120, "#B9AEEB"],
+        [-170, -150, "#9BD17A"],
+      ].map(([x, z, c], i) => (
+        <mesh key={i} rotation={[-Math.PI / 2, 0, i * 0.4]} position={[x as number, 0.02, z as number]}>
+          <planeGeometry args={[46, 30]} />
+          <meshStandardMaterial map={stripes} color={c as string} roughness={1} />
+        </mesh>
+      ))}
+      {Array.from({ length: 14 }, (_, i) => {
+        const a = (i / 14) * Math.PI * 2;
+        const d = 290 + (i % 3) * 25;
+        return (
+          <mesh key={i} position={[Math.cos(a) * d, -14, -60 + Math.sin(a) * d]} scale={[60 + (i % 4) * 12, 38 + (i % 3) * 10, 46]} geometry={geo.puff}>
+            <meshStandardMaterial color={i % 2 ? "#8CCB84" : "#A6D98E"} roughness={1} flatShading />
+          </mesh>
+        );
+      })}
 
       {/* Mal "Plaza Kriya" */}
       <group position={[0, 0, MALL_Z]}>
@@ -243,6 +348,24 @@ export function Town() {
           </mesh>
         ))}
       </group>
+
+      {/* taman kecil di kiri-kanan mal */}
+      {[-40, 40].map((x) => (
+        <group key={x} position={[x, 0, MALL_Z + 18]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+            <circleGeometry args={[9, 28]} />
+            <meshStandardMaterial color="#BFE6A8" />
+          </mesh>
+          <mesh position={[0, 0.6, 0]}>
+            <cylinderGeometry args={[2.2, 2.6, 1.2, 20]} />
+            <meshStandardMaterial color="#F7F1E8" />
+          </mesh>
+          <mesh position={[0, 1.25, 0]}>
+            <cylinderGeometry args={[1.9, 1.9, 0.1, 20]} />
+            <meshStandardMaterial color="#7CC6E8" roughness={0.1} />
+          </mesh>
+        </group>
+      ))}
 
       {/* awan */}
       <group ref={clouds}>

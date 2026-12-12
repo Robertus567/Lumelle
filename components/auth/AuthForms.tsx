@@ -10,7 +10,7 @@ export function LoginForm() {
     <>
       <form action={action} className="grid gap-5">
         <Field label="Email atau username" hint="Pemilik toko masuk dengan email. Karyawan masuk dengan username dari pemilik.">
-          <input name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} defaultValue={state?.fields?.email} className="input" placeholder="nama@email.com atau sari.kaitkasih" />
+          <input name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} defaultValue={state?.fields?.email} className="input" placeholder="nama@email.com atau sari.looma" />
         </Field>
         <Field label="Kata sandi">
           <input name="password" type="password" required autoComplete="current-password" className="input" placeholder="Minimal 8 karakter" />
@@ -27,7 +27,7 @@ export function LoginForm() {
           <button className="btn btn-ghost w-full" data-sfx="click">Coba sebagai karyawan</button>
         </form>
       </div>
-      <p className="mt-2 text-center text-[0.86rem] text-ink-3">Akun demo toko “Kait &amp; Kasih”. Karyawan hanya melihat fitur yang diizinkan pemilik.</p>
+      <p className="mt-2 text-center text-[0.86rem] text-ink-3">Akun demo toko “Looma”. Karyawan hanya melihat fitur yang diizinkan pemilik.</p>
       <p className="mt-8 text-center text-ink-2">Belum punya akun? <Link href="/daftar" className="link-stitch font-semibold text-berry">Daftar gratis</Link></p>
     </>
   );
@@ -43,7 +43,7 @@ export function RegisterForm() {
             <input name="name" required minLength={2} autoComplete="name" defaultValue={state?.fields?.name} className="input" placeholder="Rina" />
           </Field>
           <Field label="Nama toko">
-            <input name="shop" required minLength={3} defaultValue={state?.fields?.shop} className="input" placeholder="Kait & Kasih" />
+            <input name="shop" required minLength={3} defaultValue={state?.fields?.shop} className="input" placeholder="Looma" />
           </Field>
         </div>
         <Field label="Email">

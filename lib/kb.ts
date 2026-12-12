@@ -50,7 +50,7 @@ export const FAQS: Faq[] = [
     id: "demo",
     cat: "Mulai memakai",
     q: "Bisakah mencoba tanpa mendaftar?",
-    a: "Bisa. Di Beranda atau halaman Masuk ada tombol Coba akun demo (sebagai pemilik toko) dan Coba sebagai karyawan. Isinya contoh toko “Kait & Kasih” lengkap dengan pesanan, produk, stok, dan tim, jadi kamu bisa mencoba semua fitur.",
+    a: "Bisa. Di Beranda atau halaman Masuk ada tombol Coba akun demo (sebagai pemilik toko) dan Coba sebagai karyawan. Isinya contoh toko “Looma” lengkap dengan pesanan, produk, stok, dan tim, jadi kamu bisa mencoba semua fitur.",
     keys: ["demo", "coba", "tanpa", "daftar", "contoh", "test"],
   },
   {
@@ -261,7 +261,7 @@ Menu studio:
 
 Tampilan studio: Ruang 3D (setiap fitur adalah benda; klik benda → kamera mendekat → tombol Buka membuka panel lebar; fitur tanpa akses digembok) atau tampilan 2D biasa. Mode lihat semua dan Mode jalan (laptop: W A S D/panah + seret mouse; HP/tablet: tombol arah di layar). Efek suara bisa dimatikan.
 
-Akun demo: tombol "Coba akun demo" (pemilik toko Kait & Kasih) dan "Coba sebagai karyawan" di halaman Masuk. Daftar akun baru gratis di /daftar.
+Akun demo: tombol "Coba akun demo" (pemilik toko Looma) dan "Coba sebagai karyawan" di halaman Masuk. Daftar akun baru gratis di /daftar.
 AI (Gemini) dipakai untuk: lembar produk dari foto, chat WA → pesanan, catatan belanja → Harga Adil, teks website, saran mingguan, asisten FAQ. Jatah harian; bila habis atau gangguan, fitur tetap jalan dengan asisten otomatis.`;
 
 /* ---------- Pencocok sederhana (cadangan tanpa AI) ---------- */

@@ -143,6 +143,12 @@ function ViewRig({ focus, insets, enabled, embed }: { focus: StationKey | null; 
       const freeAspect = Math.max(0.3, (W - insets.left - insets.right) / Math.max(1, H - insets.top - insets.bottom));
       const t = THREE.MathUtils.clamp((freeAspect - 0.55) / (1.7 - 0.55), 0, 1);
       dir = new THREE.Vector3().lerpVectors(new THREE.Vector3(0.02, 1.55, 1), new THREE.Vector3(0.16, 0.6, 1), t).normalize();
+      // Layar HP tegak: pandang lebih dari atas supaya lantai kosong di depan tidak memenuhi layar
+      if (freeAspect < 0.75) {
+        const tall = THREE.MathUtils.clamp((0.75 - freeAspect) / 0.3, 0, 1);
+        dir = new THREE.Vector3().lerpVectors(dir, new THREE.Vector3(0, 2.8, 1).normalize(), tall).normalize();
+        target.z -= 1.0 * tall;
+      }
       points = all.map(v3);
     }
     const d = fitDistance(points, target, dir, cam.fov, W, H, insets, focus ? 24 : 12);
@@ -188,6 +194,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   const pitch = useRef(-0.08);
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
+  const look = useRef<number | null>(null);
   const blocks = useMemo(() => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS], []);
 
   useEffect(() => {
@@ -199,28 +206,32 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     yaw.current = 0;
     pitch.current = -0.1;
     const el = gl.domElement;
-    let drag = false;
+    // Hanya satu jari/kursor yang boleh memutar kamera. Jari lain (mis. di tombol arah) diabaikan,
+    // supaya kamera tidak "melompat" menghadap ke bawah saat dua jari dipakai bersamaan.
     let lx = 0;
     let ly = 0;
     const down = (e: PointerEvent) => {
-      drag = true;
+      if (look.current !== null) return;
+      look.current = e.pointerId;
       lx = e.clientX;
       ly = e.clientY;
     };
     const mv = (e: PointerEvent) => {
-      if (!drag) return;
-      if (grab.active) {
-        lx = e.clientX;
-        ly = e.clientY;
-        return;
-      }
-      const k = e.pointerType === "mouse" ? 0.0042 : 0.0065;
-      yaw.current -= (e.clientX - lx) * k;
-      pitch.current = THREE.MathUtils.clamp(pitch.current - (e.clientY - ly) * k, -1.1, 0.8);
+      if (e.pointerId !== look.current) return;
+      const dx = e.clientX - lx;
+      const dy = e.clientY - ly;
       lx = e.clientX;
       ly = e.clientY;
+      if (grab.active) return;
+      // layar sentuh: satu kali usap selebar layar ≈ setengah putaran
+      const k = e.pointerType === "mouse" ? 0.0042 : Math.max(0.008, 3.4 / Math.max(320, window.innerWidth));
+      if (Math.abs(dx) > 120 || Math.abs(dy) > 120) return; // lompatan aneh: abaikan
+      yaw.current -= dx * k;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.8, -0.9, 0.7);
     };
-    const up = () => (drag = false);
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === look.current) look.current = null;
+    };
     const kd = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
@@ -235,6 +246,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     el.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", mv);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
     window.addEventListener("blur", blur);
@@ -242,6 +254,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       el.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", mv);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", blur);
@@ -257,6 +270,8 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     s = THREE.MathUtils.clamp(s, -1, 1);
     const speed = 2.8;
     if (f || s) {
+      // sambil berjalan (tanpa menoleh), pandangan pelan-pelan kembali lurus ke depan
+      if (look.current === null) pitch.current += (-0.08 - pitch.current) * Math.min(1, dt * 2.5);
       const fx = -Math.sin(yaw.current);
       const fz = -Math.cos(yaw.current);
       let nx = camera.position.x + (fx * f + -fz * s) * speed * dt;

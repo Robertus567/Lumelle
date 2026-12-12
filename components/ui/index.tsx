@@ -432,7 +432,7 @@ export function Segmented<T extends string>({
 }) {
   const lid = useId();
   return (
-    <div role="radiogroup" aria-label={label} className={cx("inline-flex max-w-full overflow-x-auto rounded-[14px] border border-line bg-paper-2 p-1 no-scrollbar", className)}>
+    <div role="radiogroup" aria-label={label} className={cx("flex w-fit max-w-full flex-wrap gap-0.5 rounded-[14px] border border-line bg-paper-2 p-1", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -444,7 +444,7 @@ export function Segmented<T extends string>({
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative shrink-0 rounded-[10px] font-semibold transition-colors",
+              "relative grow rounded-[10px] font-semibold transition-colors",
               size === "sm" ? "min-h-[32px] px-3 text-[0.875rem]" : "min-h-[38px] px-3.5 text-[0.92rem]",
               active ? "text-white" : "text-ink-2 hover:text-ink"
             )}

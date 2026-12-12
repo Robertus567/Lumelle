@@ -22,7 +22,7 @@ export function HeaderNav({ loggedIn }: { loggedIn: boolean }) {
         <Link href="/" aria-label="Beranda Lumelle">
           <Logo />
         </Link>
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Menu utama">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Menu utama">
           {LINKS.map((l) => {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
             return (
@@ -53,13 +53,13 @@ export function HeaderNav({ loggedIn }: { loggedIn: boolean }) {
               </Link>
             </>
           )}
-          <button className="btn btn-soft btn-sm btn-icon md:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Tutup menu" : "Buka menu"}>
+          <button className="btn btn-soft btn-sm btn-icon lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Tutup menu" : "Buka menu"}>
             {open ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
       </div>
       {open && (
-        <nav className="border-t border-line bg-paper px-4 pt-2 pb-4 md:hidden" aria-label="Menu utama">
+        <nav className="border-t border-line bg-paper px-4 pt-2 pb-4 lg:hidden" aria-label="Menu utama">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} className={cx("flex min-h-[48px] items-center rounded-[12px] px-3 text-[1.02rem] font-semibold", path === l.href ? "bg-berry-soft text-berry-deep" : "text-ink-2")}>
               {l.label}

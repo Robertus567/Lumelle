@@ -431,7 +431,7 @@ function ProductForm({
         <Toggle checked={d.visible} onChange={(v) => set("visible", v)} label="Tampilkan di website toko" />
       </div>
       {error && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad">{error}</p>}
-      <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-3 border-t border-line bg-card/95 px-5 py-3.5 backdrop-blur sm:-mx-7 sm:px-7">
+      <div className="sticky -bottom-5 -mx-5 -mb-5 flex justify-end gap-3 border-t border-line bg-card/95 px-5 py-3.5 backdrop-blur sm:-mx-7 sm:px-7">
         {!valid && <p className="mr-auto self-center text-[0.86rem] text-ink-3">Isi nama dan harga jual dulu.</p>}
         <button className="btn btn-primary" disabled={busy === "save" || !valid} onClick={save}>
           {busy === "save" ? <YarnLoader /> : "Simpan produk"}

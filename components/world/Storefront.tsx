@@ -5,6 +5,7 @@ import { RoundedBox } from "@react-three/drei";
 import { themeOf } from "@/lib/blocks";
 import type { MallShop } from "@/lib/types";
 import { useCanvasTex, fitText, readable } from "./tex";
+import { Shopkeeper } from "./Shopkeeper";
 
 export const SHOP_W = 9.4;
 const H = 4.1;
@@ -55,9 +56,16 @@ function rand(seed: string) {
 }
 
 /** Etalase toko di mal: papan nama, kaca depan, isi toko berwarna tema. Menghadap +z. */
-export function Storefront({ shop, position }: { shop: MallShop; position: [number, number, number] }) {
+export function Storefront({ shop, position, look }: { shop: MallShop; position: [number, number, number]; look?: number }) {
   const t = themeOf(shop.theme);
   const [bg, accent, ink] = t.swatch;
+  const seed = useMemo(() => {
+    let h = 7;
+    for (const ch of shop.slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return h;
+  }, [shop.slug]);
+  // 4 gaya etalase berbeda: kayu, kanopi, lengkung, butik
+  const variant = (look ?? seed) % 4;
   const frame = readable(bg) === "#FFFFFF" ? "#1F2A33" : ink;
   const yarnCols = useMemo(() => [accent, "#E8708F", "#F2A93B", "#1E7C74", "#5B4BB5", "#8FD0C5", "#F4B6C6"], [accent]);
 
@@ -65,10 +73,41 @@ export function Storefront({ shop, position }: { shop: MallShop; position: [numb
     1024,
     112,
     (g) => {
-      g.fillStyle = readable(accent);
+      if (variant === 3) {
+        const gr = g.createLinearGradient(0, 0, 0, 112);
+        gr.addColorStop(0, "#F7DFA0");
+        gr.addColorStop(1, "#C9963E");
+        g.fillStyle = gr;
+      } else if (variant === 1) g.fillStyle = "#FFFFFF";
+      else g.fillStyle = readable(accent);
       fitText(g, shop.name, 512, 60, 940, 78);
     },
-    [shop.name, accent]
+    [shop.name, accent, variant]
+  );
+  const tiles = useCanvasTex(
+    128,
+    128,
+    (g) => {
+      if (variant === 3) {
+        g.fillStyle = "#F4F1EC";
+        g.fillRect(0, 0, 128, 128);
+        g.strokeStyle = "rgba(150,140,130,.35)";
+        g.lineWidth = 1.5;
+        for (let i = 0; i < 5; i++) {
+          g.beginPath();
+          g.moveTo(0, i * 30 + 6);
+          g.bezierCurveTo(40, i * 30 - 10, 80, i * 30 + 30, 128, i * 30 + 4);
+          g.stroke();
+        }
+      } else {
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 128, 128);
+        g.fillStyle = "rgba(0,0,0,.06)";
+        for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 ? 0 : 16; x < 128; x += 32) g.fillRect(x + 1, y + 1, 30, 14);
+      }
+    },
+    [variant, bg],
+    [1, 3]
   );
   const badge = useCanvasTex(
     256,
@@ -207,46 +246,142 @@ export function Storefront({ shop, position }: { shop: MallShop; position: [numb
           <M c="#F7F2EA" r={0.4} />
         </mesh>
       </group>
-      <group position={[-0.25, 0, -1.0]}>
-        <mesh position={[0, 0.42, 0]} scale={[0.38, 0.42, 0.34]} geometry={sphere}>
-          <M c="#F4B6C6" r={0.95} />
-        </mesh>
-        <mesh position={[0, 1.02, 0]} scale={0.3} geometry={sphere}>
-          <M c="#F4B6C6" r={0.95} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.2, 1.26, 0]} scale={0.1} geometry={sphere}>
-            <M c="#E8708F" r={0.95} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.03, 0]} scale={[0.5, 0.06, 0.5]} geometry={cyl}>
-          <M c="#E7DCCB" />
-        </mesh>
+      <group position={[-1.2, 0, -0.95]} scale={1.55}>
+        <Shopkeeper seed={seed} girl={(seed >> 3) % 2 === 0} apron={accent} position={[0, 0, 0]} />
       </group>
-
+      {variant === 0 && (
+        <>
       {/* papan nama */}
-      <group position={[0, H + 0.48, 0.12]}>
-        <RoundedBox args={[SHOP_W, 0.96, 0.42]} radius={0.06}>
-          <M c={accent} r={0.5} />
-        </RoundedBox>
-        <mesh position={[0, 0, 0.215]}>
-          <planeGeometry args={[SHOP_W - 0.7, (SHOP_W - 0.7) * (112 / 1024)]} />
-          <meshBasicMaterial map={sign} transparent toneMapped={false} />
+        <group position={[0, H + 0.48, 0.12]}>
+          <RoundedBox args={[SHOP_W, 0.96, 0.42]} radius={0.06}>
+            <M c={accent} r={0.5} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.215]}>
+            <planeGeometry args={[SHOP_W - 0.7, (SHOP_W - 0.7) * (112 / 1024)]} />
+            <meshBasicMaterial map={sign} transparent toneMapped={false} />
+          </mesh>
+        </group>
+        {/* panel kayu bilah + lencana inisial */}
+        <mesh position={[-3.9, H / 2, 0.02]}>
+          <boxGeometry args={[1.62, H, 0.12]} />
+          <M c="#9C6A43" r={0.8} />
         </mesh>
-      </group>
-      {/* panel kayu bilah + lencana inisial */}
-      <mesh position={[-3.9, H / 2, 0.02]}>
-        <boxGeometry args={[1.62, H, 0.12]} />
-        <M c="#9C6A43" r={0.8} />
-      </mesh>
-      <Many
-        geo={box}
-        items={slats.map((x, i) => ({ p: [x + 0.07, H / 2, 0.1] as [number, number, number], s: [0.11, H, 0.06] as [number, number, number], c: i % 2 ? "#C8955F" : "#B98450" }))}
-      />
-      <mesh position={[-3.9, 2.55, 0.15]}>
-        <circleGeometry args={[0.6, 40]} />
-        <meshBasicMaterial map={badge} transparent toneMapped={false} />
-      </mesh>
+        <Many
+          geo={box}
+          items={slats.map((x, i) => ({ p: [x + 0.07, H / 2, 0.1] as [number, number, number], s: [0.11, H, 0.06] as [number, number, number], c: i % 2 ? "#C8955F" : "#B98450" }))}
+        />
+        <mesh position={[-3.9, 2.55, 0.15]}>
+          <circleGeometry args={[0.6, 40]} />
+          <meshBasicMaterial map={badge} transparent toneMapped={false} />
+        </mesh>
+        </>
+      )}
+      {variant !== 0 && (
+        <>
+          {/* papan nama */}
+          <group position={[0, H + 0.48, 0.12]}>
+            <RoundedBox args={[SHOP_W, 0.96, 0.42]} radius={variant === 2 ? 0.4 : 0.05}>
+              <M c={variant === 3 ? "#1E1A22" : variant === 1 ? ink : accent} r={0.45} m={variant === 3 ? 0.3 : 0} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.215]}>
+              <planeGeometry args={[SHOP_W - 0.7, (SHOP_W - 0.7) * (112 / 1024)]} />
+              <meshBasicMaterial map={sign} transparent toneMapped={false} />
+            </mesh>
+          </group>
+          {/* panel samping: ubin/marmer + lencana */}
+          <mesh position={[-3.9, H / 2, 0.06]}>
+            <boxGeometry args={[1.62, H, 0.14]} />
+            <meshStandardMaterial map={tiles} roughness={variant === 3 ? 0.25 : 0.8} />
+          </mesh>
+          <mesh position={[-3.9, 2.55, 0.15]}>
+            <circleGeometry args={[0.6, 40]} />
+            <meshBasicMaterial map={badge} transparent toneMapped={false} />
+          </mesh>
+          {variant === 1 && (
+            /* kanopi bergaris */
+            <group position={[0.68, H - 0.15, 0.55]} rotation={[0.42, 0, 0]}>
+              {Array.from({ length: 10 }, (_, i) => (
+                <mesh key={i} position={[-3.4 + i * 0.755, 0, 0]}>
+                  <boxGeometry args={[0.755, 0.04, 1.1]} />
+                  <M c={i % 2 ? "#FFFFFF" : accent} r={0.9} />
+                </mesh>
+              ))}
+              {Array.from({ length: 10 }, (_, i) => (
+                <mesh key={`f${i}`} position={[-3.4 + i * 0.755, -0.08, 0.55]} rotation={[-0.42, 0, 0]}>
+                  <cylinderGeometry args={[0.375, 0.375, 0.04, 16, 1, false, Math.PI / 2, Math.PI]} />
+                  <M c={i % 2 ? "#FFFFFF" : accent} r={0.9} />
+                </mesh>
+              ))}
+            </group>
+          )}
+          {variant === 2 && (
+            /* untaian bendera segitiga + lampu tabung */
+            <group>
+              {Array.from({ length: 14 }, (_, i) => {
+                const x = -2.95 + i * 0.55;
+                const y = 3.75 - Math.sin(((i + 0.5) / 14) * Math.PI) * 0.35;
+                return (
+                  <mesh key={i} position={[x, y, 0.2]} rotation={[0, 0, Math.PI]}>
+                    <coneGeometry args={[0.16, 0.32, 3]} />
+                    <M c={[accent, "#F2A93B", "#FFFFFF", "#8FD0C5"][i % 4]} r={0.9} />
+                  </mesh>
+                );
+              })}
+              <mesh position={[-3.35, H / 2, 0.16]}>
+                <boxGeometry args={[0.07, H - 0.6, 0.07]} />
+                <meshStandardMaterial color="#FFFFFF" emissive={accent} emissiveIntensity={1.2} toneMapped={false} />
+              </mesh>
+            </group>
+          )}
+          {variant === 3 && (
+            /* lampu dinding & papan kapur */
+            <group>
+              {[-4.6, -3.2].map((x) => (
+                <group key={x} position={[x, 3.2, 0.2]}>
+                  <mesh>
+                    <cylinderGeometry args={[0.09, 0.13, 0.26, 16]} />
+                    <M c="#C9963E" m={0.7} r={0.3} />
+                  </mesh>
+                  <mesh position={[0, 0.16, 0]}>
+                    <sphereGeometry args={[0.07, 10, 8]} />
+                    <meshBasicMaterial color="#FFF1C9" toneMapped={false} />
+                  </mesh>
+                </group>
+              ))}
+              <group position={[3.4, 0, 1.0]} rotation={[0, -0.3, 0]}>
+                <mesh position={[0, 0.55, 0]} rotation={[-0.15, 0, 0]}>
+                  <boxGeometry args={[0.7, 0.95, 0.05]} />
+                  <M c="#2B2B2B" r={0.95} />
+                </mesh>
+                <mesh position={[0, 0.62, 0.035]} rotation={[-0.15, 0, 0]}>
+                  <planeGeometry args={[0.5, 0.14]} />
+                  <meshBasicMaterial color="#F7DFA0" toneMapped={false} />
+                </mesh>
+              </group>
+            </group>
+          )}
+        </>
+      )}
+      {/* pot bunga di depan etalase (gaya kanopi & lengkung) */}
+      {(variant === 1 || variant === 2) &&
+        [-2.7, 4.1].map((x, i) => (
+          <group key={x} position={[x, 0, 0.75]}>
+            <mesh position={[0, 0.3, 0]}>
+              <cylinderGeometry args={[0.28, 0.22, 0.6, 16]} />
+              <M c={i ? accent : ink} r={0.7} />
+            </mesh>
+            {[0, 1, 2, 3].map((k) => (
+              <mesh key={k} position={[Math.cos(k * 1.6) * 0.12, 0.75 + (k % 2) * 0.15, Math.sin(k * 1.6) * 0.12]}>
+                <icosahedronGeometry args={[0.2, 0]} />
+                <meshStandardMaterial color={k % 2 ? "#4E9A62" : "#6DB86A"} flatShading />
+              </mesh>
+            ))}
+            <mesh position={[0.1, 1.05, 0.05]}>
+              <sphereGeometry args={[0.07, 8, 6]} />
+              <M c="#F59AB0" />
+            </mesh>
+          </group>
+        ))}
       {/* bingkai kaca */}
       {[-3.09, 0.55, 2.05, SHOP_W / 2 - 0.08].map((x) => (
         <mesh key={x} position={[x, H / 2, 0.02]}>

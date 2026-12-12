@@ -36,7 +36,7 @@ export async function saveMember(input: MemberInput): Promise<Res<{ id: string }
   if (!input.id && pw.length < 8) return { ok: false, error: "Kata sandi minimal 8 karakter." };
   if (input.id && pw && pw.length < 8) return { ok: false, error: "Kata sandi baru minimal 8 karakter." };
   if (await one("select 1 from members where username=$1 and id<>$2", [username, input.id ?? ""])) {
-    return { ok: false, error: "Username itu sudah dipakai. Coba tambahkan nama toko, mis. sari.kaitkasih" };
+    return { ok: false, error: "Username itu sudah dipakai. Coba tambahkan nama toko, mis. sari.looma" };
   }
   const perms = JSON.stringify(normalizePerms(input.perms));
   if (input.id) {

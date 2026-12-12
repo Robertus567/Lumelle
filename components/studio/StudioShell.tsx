@@ -65,9 +65,9 @@ function webglOk() {
 }
 
 function useViewport() {
-  const [vp, setVp] = useState({ w: 1440, h: 900 });
+  const [vp, setVp] = useState({ w: 1440, h: 900, touch: false });
   useEffect(() => {
-    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight, touch: window.matchMedia("(pointer: coarse)").matches });
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
@@ -136,7 +136,7 @@ export function StudioShell({
             {children}
           </Shell2D>
         )}
-        {demo && <DemoBar staff={access.role !== "owner"} />}
+        {demo && <DemoBar staff={access.role !== "owner"} top={view === "3d"} />}
         {travel && <TravelOverlay onClose={() => setTravel(false)} editorHref={editorHref} />}
       </ToastProvider>
     </AccessProvider>
@@ -144,22 +144,27 @@ export function StudioShell({
 }
 
 /* ---------- Penanda "ruang coba" + jalan pulang ke beranda ---------- */
-function DemoBar({ staff }: { staff: boolean }) {
+function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
   const [min, setMin] = useState(false);
-  useEffect(() => setMin(sessionStorage.getItem("lumelle_demobar") === "min"), []);
+  useEffect(() => setMin(sessionStorage.getItem("lumelle_demobar") === "min" || top === true), [top]);
   // Beri ruang di bawah halaman supaya penanda tidak menutupi isi paling bawah.
   useEffect(() => {
-    document.body.style.paddingBottom = min ? "" : "92px";
+    document.body.style.paddingBottom = top ? "" : min ? "64px" : "92px";
     return () => {
       document.body.style.paddingBottom = "";
     };
-  }, [min]);
+  }, [min, top]);
   const toggle = (v: boolean) => {
     setMin(v);
     sessionStorage.setItem("lumelle_demobar", v ? "min" : "");
   };
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-[70] flex justify-center px-3 sm:bottom-4 md:justify-start md:pl-6">
+    <div
+      className={cx(
+        "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3",
+        top ? "demo-top top-[64px] md:top-[76px] md:justify-end md:pr-3" : min ? "bottom-3 justify-end pr-3 sm:bottom-4 sm:pr-5" : "bottom-3 sm:bottom-4 md:justify-start md:pl-6"
+      )}
+    >
       {min ? (
         <button
           onClick={() => toggle(false)}
@@ -433,7 +438,7 @@ function Shell2D({
     <div className="flex h-full flex-col gap-5 p-4">
       <Link href="/" className="px-2 pt-1.5"><Logo /></Link>
       <ShopCard shop={shop} access={access} onTravel={onTravel} />
-      <div className="scroll-soft -mx-1 flex-1 overflow-y-auto px-1">
+      <div className="scroll-soft -mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         <SideNav station={station} items={items} badges={badges} onPick={() => setOpen(false)} />
       </div>
       <LogoutButton />
@@ -459,17 +464,17 @@ function Shell2D({
         )}
       </AnimatePresence>
       <div className="min-w-0">
-        <div className="sticky top-0 z-30 flex h-[64px] items-center justify-between gap-3 border-b border-line/70 bg-paper/85 px-4 backdrop-blur-md md:px-8">
+        <div className="sticky top-0 z-30 flex h-[64px] items-center justify-between gap-2 border-b border-line/70 bg-paper/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <button className="btn btn-soft btn-icon btn-sm lg:hidden" onClick={() => setOpen(true)} aria-label="Buka menu">
               <Menu size={19} />
             </button>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px]" style={{ background: `${current.accent}1A`, color: current.accent }}>
+            <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-[10px] min-[400px]:grid" style={{ background: `${current.accent}1A`, color: current.accent }}>
               <current.icon size={17} />
             </span>
             <p className="truncate font-semibold text-ink">{current.label}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ViewToggle view="2d" onView={onView} size="sm" />
             <SoundToggle className="hidden sm:inline-flex" />
             <button className="btn btn-ghost btn-sm btn-icon" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
@@ -512,7 +517,9 @@ function Shell3D({
 }) {
   const router = useRouter();
   const vp = useViewport();
-  const mobile = vp.w < 768;
+  // HP miring (landscape): layar lebar tapi pendek. Pakai tata letak HP + navigasi fitur di bawah.
+  const phoneLand = vp.touch && vp.h < 560 && vp.w > vp.h;
+  const mobile = vp.w < 768 || phoneLand;
   const tour = useTour("3d");
   // Saat halaman dibuka langsung lewat alamat (mis. /studio/pesanan), panel langsung terbuka.
   const [open, setOpen] = useState(station !== "ringkasan");
@@ -587,11 +594,16 @@ function Shell3D({
   const cardKey = (lockedCard ?? card) as StationKey | null;
   const insets: Insets = useMemo(() => {
     if (mode === "jalan") return { top: 0, right: 0, bottom: 0, left: 0 };
+    if (phoneLand) return { top: 60, right: showCard ? Math.min(360, vp.w * 0.45) : 8, bottom: showCard ? 8 : 70, left: 8 };
     if (mobile) return { top: 64, right: 8, bottom: showCard ? Math.min(330, vp.h * 0.45) : 92, left: 8 };
     return { top: 76, right: showCard ? 420 : 20, bottom: 70, left: railW + 24 };
-  }, [mode, mobile, showCard, vp.h]);
+  }, [mode, mobile, phoneLand, showCard, vp.h, vp.w]);
 
   const focus: StationKey | null = open ? station : card ?? (station === "ringkasan" ? null : station);
+  useEffect(() => {
+    document.body.dataset.panel = open ? "1" : "";
+    return () => void (document.body.dataset.panel = "");
+  }, [open]);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#F3E3DE]">
@@ -701,9 +713,34 @@ function Shell3D({
         </div>
       )}
 
+      {/* HP miring: navigasi fitur di bawah layar */}
+      {phoneLand && !open && !showCard && (
+        <nav
+          aria-label="Menu studio"
+          className={cx(
+            "no-scrollbar absolute right-2 bottom-2 z-30 flex gap-1 overflow-x-auto rounded-[18px] border border-white/70 bg-white/85 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl",
+            mode === "jalan" ? "left-[188px]" : "left-2"
+          )}
+        >
+          {items.map((n) => (
+            <button
+              key={n.key}
+              onClick={() => goStation(n.key)}
+              className="relative flex shrink-0 items-center gap-1.5 rounded-[12px] px-2.5 py-1.5 text-[0.82rem] font-semibold text-ink-2 hover:bg-ink/[.06]"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-[9px]" style={{ background: `${n.accent}1F`, color: n.accent }}>
+                <n.icon size={15} />
+              </span>
+              {n.label}
+              {badges[n.key] && <span className="absolute top-1 left-7 h-2 w-2 rounded-full bg-berry" />}
+            </button>
+          ))}
+        </nav>
+      )}
+
       {/* Petunjuk bawah */}
       <AnimatePresence>
-        {!open && !showCard && (
+        {!open && !showCard && !phoneLand && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -718,7 +755,7 @@ function Shell3D({
                   Ringkasan toko <ArrowRight size={15} />
                 </button>
               </div>
-            ) : mobile ? null : (
+            ) : mobile || vp.touch ? null : (
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-[18px] bg-ink/85 px-4 py-2.5 text-[0.9rem] text-white backdrop-blur">
                 <span className="flex items-center gap-1.5">
                   {["W", "A", "S", "D"].map((k) => <kbd key={k} className="rounded-md bg-white/15 px-1.5 text-[0.8rem] font-bold">{k}</kbd>)}
@@ -734,7 +771,7 @@ function Shell3D({
 
       {/* Tombol arah untuk HP/tablet di mode jalan */}
       {mode === "jalan" && !open && !showCard && (
-        <DPad move={move} touch={mobile || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches)} />
+        <DPad move={move} touch={mobile || vp.touch} compact={phoneLand} raised={!phoneLand && mobile} />
       )}
 
       {/* Kartu fitur setelah benda diklik */}
@@ -948,7 +985,12 @@ function FocusCard({
   );
 }
 
-function DPad({ move, touch }: { move: React.RefObject<MoveInput>; touch: boolean }) {
+function DPad({ move, touch, compact, raised }: { move: React.RefObject<MoveInput>; touch: boolean; compact?: boolean; raised?: boolean }) {
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setHint(false), 5000);
+    return () => window.clearTimeout(t);
+  }, []);
   if (!touch) return null;
   const bind = (f: number, s: number) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -967,21 +1009,26 @@ function DPad({ move, touch }: { move: React.RefObject<MoveInput>; touch: boolea
     },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
-  const btn = "grid h-14 w-14 place-items-center rounded-[16px] bg-white/85 text-ink shadow-[var(--shadow-2)] backdrop-blur active:scale-95 active:bg-ink active:text-white select-none touch-none";
+  const btn = cx(
+    "grid place-items-center rounded-[16px] bg-white/85 text-ink shadow-[var(--shadow-2)] backdrop-blur active:scale-95 active:bg-ink active:text-white select-none touch-none",
+    compact ? "h-12 w-12" : "h-14 w-14"
+  );
   return (
-    <div className="absolute bottom-5 left-4 z-30 select-none" data-sfx-off>
+    <div className={cx("absolute left-3 z-30 select-none", compact ? "bottom-2" : raised ? "bottom-[76px]" : "bottom-5")} data-sfx-off>
+      {hint && (
+        <p className={cx("mb-2 w-max max-w-[200px] rounded-full bg-ink/75 px-3 py-1 text-[0.8rem] text-white transition-opacity", compact && "absolute bottom-full left-0")}>Seret layar untuk menoleh</p>
+      )}
       <div className="grid grid-cols-3 grid-rows-3 gap-1.5">
         <span />
         <button aria-label="Maju" className={btn} {...bind(1, 0)}><ChevronUp size={26} /></button>
         <span />
         <button aria-label="Ke kiri" className={btn} {...bind(0, -1)}><ChevronLeft size={26} /></button>
-        <span className="grid place-items-center text-[0.7rem] font-semibold text-ink-2">jalan</span>
+        <span />
         <button aria-label="Ke kanan" className={btn} {...bind(0, 1)}><ChevronRight size={26} /></button>
         <span />
         <button aria-label="Mundur" className={btn} {...bind(-1, 0)}><ChevronDown size={26} /></button>
         <span />
       </div>
-      <p className="mt-2 rounded-full bg-ink/75 px-3 py-1 text-center text-[0.8rem] text-white">Seret layar untuk menoleh</p>
     </div>
   );
 }

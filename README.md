@@ -77,7 +77,7 @@ npm run dev
 ```
 
 Tanpa `DATABASE_URL`, data disimpan di PGlite (`.data/pglite`) dan data demo diisi otomatis.
-Akun demo bersama: `demo@lumelle.id` / `lumelle123` (karyawan: `sari.kaitkasih` / `lumelle123`).
+Akun demo bersama: `demo@lumelle.id` / `lumelle123` (karyawan: `sari.looma` / `lumelle123`).
 
 ## Deploy ke Vercel
 

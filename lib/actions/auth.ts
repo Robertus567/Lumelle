@@ -129,7 +129,7 @@ export async function startDemo(fd?: FormData) {
   }
   // Cadangan: toko demo bersama
   if (as === "m") {
-    const m = await one<{ id: string }>("select id from members where username = 'sari.kaitkasih'");
+    const m = await one<{ id: string }>("select id from members where username = 'sari.looma'");
     if (m) {
       await createSession(m.id, "m");
       redirect(next);

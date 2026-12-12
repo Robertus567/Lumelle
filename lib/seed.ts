@@ -44,17 +44,19 @@ async function mkShop(query: Query, hash: string, email: string, name: string, s
 export async function seedDemo(query: Query, reset = false) {
   if (reset) {
     // Hanya akun demo yang dibuat ulang; akun pengguna sungguhan tidak disentuh.
-    await query("delete from users where email in ('demo@lumelle.id','tuti@lumelle.id','ani@lumelle.id')");
+    await query(
+      "delete from users where email in ('demo@lumelle.id','tuti@lumelle.id','ani@lumelle.id','knotte@lumelle.id','mochi@lumelle.id','hookia@lumelle.id')"
+    );
   }
   const exists = await query("select 1 from users where email = 'demo@lumelle.id'");
   if (exists.length) return;
 
   const hash = bcrypt.hashSync("lumelle123", 10);
-  await seedKaitKasih(query, { hash, email: "demo@lumelle.id", slug: "kait-dan-kasih", published: true, suffix: "kaitkasih" });
+  await seedKaitKasih(query, { hash, email: "demo@lumelle.id", slug: "looma", published: true, suffix: "looma" });
   const mk = async (email: string, name: string, shop: ShopSeed) => (await mkShop(query, hash, email, name, shop)).sid;
   const tuti = await mk("tuti@lumelle.id", "Tuti Rahayu", {
-    name: "Rajutan Bu Tuti",
-    slug: "rajutan-bu-tuti",
+    name: "Veloop",
+    slug: "veloop",
     tagline: "Tas dan dompet rajut untuk sehari-hari",
     city: "Semarang",
     whatsapp: "081200000001",
@@ -66,8 +68,8 @@ export async function seedDemo(query: Query, reset = false) {
     site: defaultSite(),
   });
   const ani = await mk("ani@lumelle.id", "Ani Lestari", {
-    name: "Benang Ani",
-    slug: "benang-ani",
+    name: "Purlie",
+    slug: "purlie",
     tagline: "Amigurumi lucu dan gantungan kunci",
     city: "Ungaran",
     whatsapp: "081200000002",
@@ -79,7 +81,50 @@ export async function seedDemo(query: Query, reset = false) {
     site: defaultSite(),
   });
 
+  const knotte = await mk("knotte@lumelle.id", "Nadia Putri", {
+    name: "Knotté",
+    slug: "knotte",
+    tagline: "Aksesori rajut minimalis untuk gaya harian",
+    city: "Bandung",
+    whatsapp: "081200000003",
+    hours_per_day: 4,
+    days_per_week: 5,
+    hourly_wage: 12000,
+    published: true,
+    theme: "galeri",
+    site: defaultSite(),
+  });
+  const mochi = await mk("mochi@lumelle.id", "Sekar Ayu", {
+    name: "Mochi Yarn",
+    slug: "mochi-yarn",
+    tagline: "Amigurumi pastel serba imut",
+    city: "Yogyakarta",
+    whatsapp: "081200000004",
+    hours_per_day: 5,
+    days_per_week: 6,
+    hourly_wage: 11000,
+    published: true,
+    theme: "ceria",
+    site: defaultSite(),
+  });
+  const hookia = await mk("hookia@lumelle.id", "Bima Pratama", {
+    name: "Hookia",
+    slug: "hookia",
+    tagline: "Bucket hat & cardigan rajut buatan tangan",
+    city: "Surabaya",
+    whatsapp: "081200000005",
+    hours_per_day: 6,
+    days_per_week: 5,
+    hourly_wage: 13000,
+    published: true,
+    theme: "laut",
+    site: defaultSite(),
+  });
+
   for (const [sid, list] of [
+    [knotte, [["Scrunchie Rajut Set", "aksesori", "Tiga ikat rambut rajut warna netral.", "krem, cokelat, hitam", "aksesori", 45000, 39000, 1.5, 12, false], ["Tote Bag Minimalis", "tas", "Tote rajut tebal dengan tali panjang.", "krem", "tas", 185000, 170000, 12, 2, true]]],
+    [mochi, [["Amigurumi Kelinci Mochi", "boneka", "Kelinci pastel bulat yang empuk.", "pink, krem", "amigurumi", 95000, 85000, 5, 4, false], ["Gantungan Kunci Awan", "gantungan", "Awan mungil tersenyum.", "putih, biru muda", "gantungan", 25000, 22000, 1, 18, false]]],
+    [hookia, [["Bucket Hat Rajut", "topi", "Topi bucket rajut yang adem untuk jalan-jalan.", "hijau, krem", "topi", 135000, 120000, 6, 5, false], ["Cardigan Granny Square", "pakaian", "Cardigan motif granny square, bisa pilih warna.", "warna-warni", "pakaian", 420000, 380000, 28, 0, true]]],
     [tuti, [["Dompet Koin Kerang", "dompet", "Dompet koin mungil dengan resleting.", "krem", "dompet", 45000, 39000, 2.5, 5, false], ["Tas Selempang Pantai", "tas", "Tas selempang ringan untuk jalan-jalan.", "putih, biru", "tas", 160000, 150000, 10, 1, true]]],
     [ani, [["Amigurumi Penyu", "boneka", "Penyu kecil berwarna hijau laut.", "hijau", "amigurumi", 75000, 66000, 4, 3, false], ["Gantungan Kunci Ikan Badut", "gantungan", "Ikan badut oranye-putih.", "oranye, putih", "gantungan", 22000, 19000, 1, 20, false]]],
   ] as const) {
@@ -94,7 +139,7 @@ export async function seedDemo(query: Query, reset = false) {
 }
 
 /**
- * Toko contoh "Kait & Kasih" lengkap (produk, pesanan, stok, keuangan setahun, tim, tugas).
+ * Toko contoh "Looma" lengkap (produk, pesanan, stok, keuangan setahun, tim, tugas).
  * Dipakai untuk akun demo utama dan untuk "ruang coba" pribadi setiap pengunjung.
  */
 export async function seedKaitKasih(
@@ -111,7 +156,7 @@ export async function seedKaitKasih(
     }),
     makeBlock("about", {
       title: "Dari sela waktu menidurkan anak",
-      body: "Kait & Kasih lahir tahun 2019 dari hobi merajut di sela mengurus rumah. Sekarang kami merajut bersama dua tetangga, memakai benang milk cotton yang lembut dan aman untuk anak-anak.",
+      body: "Looma lahir tahun 2019 dari hobi merajut di sela mengurus rumah. Sekarang kami merajut bersama dua tetangga, memakai benang milk cotton yang lembut dan aman untuk anak-anak.",
       since: "2019",
     }),
     makeBlock("catalog"),
@@ -123,12 +168,12 @@ export async function seedKaitKasih(
   ];
 
   const { uid: rinaUid, sid: rina } = await mkShop(query, o.hash, o.email, "Rina Kartika", {
-    name: "Kait & Kasih",
+    name: "Looma",
     slug: o.slug,
-    tagline: "Crochet bertema laut, dirajut tangan di Semarang",
+    tagline: "Boneka & tas crochet bertema laut, dirajut tangan di Semarang",
     city: "Semarang",
     whatsapp: "081200000000",
-    instagram: "kaitdankasih.demo",
+    instagram: "looma.demo",
     hours_per_day: 5,
     days_per_week: 6,
     hourly_wage: 12000,

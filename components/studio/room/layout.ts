@@ -27,7 +27,7 @@ export const SPOTS: Record<StationKey, StationSpot> = {
   harga: { box: [[-7.9, 0, -3.5], [-6.3, 1.95, -1.3]], label: [-7.1, 2.35, -2.4], dir: [1, 0.55, 0.15], block: [[-7.1, -2.4, 1.2]] },
   keuangan: { box: [[-7.9, 0, 0.0], [-6.45, 1.55, 1.45]], label: [-7.15, 1.95, 0.7], dir: [1, 0.5, 0.1], block: [[-7.1, 0.7, 0.9]] },
   persediaan: { box: [[6.35, 0, -3.7], [7.95, 2.3, -1.2]], label: [7.15, 2.7, -2.45], dir: [-1, 0.45, 0.15], block: [[7.15, -2.45, 1.3]] },
-  pengguna: { box: [[7.55, 0, 0.05], [8.0, 2.5, 1.95]], label: [7.75, 2.85, 1.0], dir: [-1, 0.2, 0.05] },
+  pengguna: { box: [[7.4, 0, -1.05], [8.0, 2.35, 0.35]], label: [7.7, 2.7, -0.35], dir: [-1, 0.3, 0.08], block: [[7.6, -0.35, 0.85]] },
   tugas: { box: [[-2.6, 0, -3.3], [0.4, 1.7, -0.7]], label: [-1.1, 2.05, -2.0], dir: [0.1, 0.9, 1], block: [[-1.1, -2.0, 1.45]] },
   pengaturan: { box: [[1.9, 0, -1.5], [4.1, 1.9, 0.6]], label: [3.0, 2.2, -0.45], dir: [0.15, 0.6, 1], block: [[3.0, -0.45, 1.0]] },
 };
@@ -40,3 +40,14 @@ export function corners([a, b]: [Vec, Vec]): Vec[] {
 }
 
 export const center = ([a, b]: [Vec, Vec]): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+
+/** Pintu keluar: bukan fitur, tapi aksi "Pergi ke tokomu". */
+export const DOOR = { center: [7.95, 1.2, 1.35] as Vec, label: [7.8, 2.75, 1.35] as Vec, box: [[7.7, 0, 0.75], [8.0, 2.45, 1.95]] as [Vec, Vec] };
+
+/** Penghalang lain (sofa di depan) untuk mode jalan & rubah. */
+export const EXTRA_BLOCKS: [number, number, number][] = [
+  [-0.2, 5.55, 1.55],
+  [-2.2, 5.55, 0.9],
+  [1.8, 5.55, 0.9],
+  [-0.2, 4.15, 0.65],
+];

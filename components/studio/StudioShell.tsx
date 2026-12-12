@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Maximize2,
   Crown,
+  Store,
 } from "lucide-react";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
 import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, Badge } from "@/components/ui";
@@ -31,6 +32,8 @@ import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
 import { play } from "@/lib/client/sfx";
 import type { Insets, MoveInput } from "./room/Room3D";
+
+const TravelOverlay = dynamic(() => import("@/components/world/TravelOverlay"), { ssr: false });
 
 const Room3D = dynamic(() => import("./room/Room3D"), {
   ssr: false,
@@ -117,20 +120,24 @@ export function StudioShell({
 
   const items = useMemo(() => NAV.filter((n) => canEnter(n, access)), [access]);
   const locked = useMemo(() => NAV.filter((n) => !canEnter(n, access)).map((n) => n.key), [access]);
+  const [travel, setTravel] = useState(false);
+  const startTravel = useCallback(() => setTravel(true), []);
+  const editorHref = items.some((n) => n.key === "website") ? "/studio/website" : undefined;
 
   return (
     <AccessProvider value={access}>
       <ToastProvider>
         {view === "3d" ? (
-          <Shell3D shop={shop} access={access} station={station} items={items} locked={locked} badges={badges} notes={notes} onView={changeView}>
+          <Shell3D shop={shop} access={access} station={station} items={items} locked={locked} badges={badges} notes={notes} onView={changeView} onTravel={startTravel} traveling={travel}>
             {children}
           </Shell3D>
         ) : (
-          <Shell2D shop={shop} access={access} station={station} items={items} badges={badges} onView={changeView}>
+          <Shell2D shop={shop} access={access} station={station} items={items} badges={badges} onView={changeView} onTravel={startTravel}>
             {children}
           </Shell2D>
         )}
         {demo && <DemoBar staff={access.role !== "owner"} />}
+        {travel && <TravelOverlay onClose={() => setTravel(false)} editorHref={editorHref} />}
       </ToastProvider>
     </AccessProvider>
   );
@@ -270,7 +277,7 @@ function SideNav({
   );
 }
 
-function ShopCard({ shop, access }: { shop: ShellShop; access: ClientAccess }) {
+function ShopCard({ shop, access, onTravel }: { shop: ShellShop; access: ClientAccess; onTravel?: () => void }) {
   return (
     <div className="rounded-[16px] border border-line bg-grad-soft p-3.5">
       <p className="truncate font-display text-[1.15rem] leading-tight">{shop.name}</p>
@@ -289,6 +296,18 @@ function ShopCard({ shop, access }: { shop: ShellShop; access: ClientAccess }) {
           </span>
         )}
       </div>
+      {onTravel && (
+        <button
+          type="button"
+          onClick={() => {
+            play("whoosh");
+            onTravel();
+          }}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-[12px] bg-marigold px-3 py-2 text-[0.9rem] font-semibold text-ink transition hover:brightness-105"
+        >
+          <Store size={16} /> Pergi ke tokomu
+        </button>
+      )}
     </div>
   );
 }
@@ -395,6 +414,7 @@ function Shell2D({
   items,
   badges,
   onView,
+  onTravel,
   children,
 }: {
   shop: ShellShop;
@@ -403,6 +423,7 @@ function Shell2D({
   items: NavItem[];
   badges: Badges;
   onView: (v: View) => void;
+  onTravel: () => void;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -411,7 +432,7 @@ function Shell2D({
   const sidebar = (
     <div className="flex h-full flex-col gap-5 p-4">
       <Link href="/" className="px-2 pt-1.5"><Logo /></Link>
-      <ShopCard shop={shop} access={access} />
+      <ShopCard shop={shop} access={access} onTravel={onTravel} />
       <div className="scroll-soft -mx-1 flex-1 overflow-y-auto px-1">
         <SideNav station={station} items={items} badges={badges} onPick={() => setOpen(false)} />
       </div>
@@ -473,6 +494,8 @@ function Shell3D({
   badges,
   notes,
   onView,
+  onTravel,
+  traveling,
   children,
 }: {
   shop: ShellShop;
@@ -483,6 +506,8 @@ function Shell3D({
   badges: Badges;
   notes: number;
   onView: (v: View) => void;
+  onTravel: () => void;
+  traveling: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -575,8 +600,9 @@ function Shell3D({
         mode={mode}
         locked={locked}
         onPick={goStation}
-        paused={open}
+        paused={open || traveling}
         insets={insets}
+        onTravel={onTravel}
         move={move}
         notes={notes}
         quality={quality}
@@ -775,7 +801,7 @@ function Shell3D({
                   <X size={18} />
                 </button>
               </div>
-              <ShopCard shop={shop} access={access} />
+              <ShopCard shop={shop} access={access} onTravel={onTravel} />
               <div className="my-4 flex flex-wrap items-center gap-2">
                 <ViewToggle view="3d" onView={onView} size="sm" />
                 <SoundToggle />

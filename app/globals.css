@@ -545,3 +545,21 @@ p {
   opacity: 0.45;
   pointer-events: none;
 }
+
+@keyframes mallcard {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes travel-flash {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

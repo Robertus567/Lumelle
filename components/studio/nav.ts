@@ -47,7 +47,7 @@ export const NAV: NavItem[] = [
   { key: "keuangan", href: "/studio/keuangan", label: "Keuangan", object: "Celengan & kasir", what: "Lihat uang masuk dan keluar per hari, minggu, bulan, atau rentang tanggal pilihanmu.", icon: Wallet, group: "Toko", entry: ["keuangan.lihat"], accent: "#3C7D4E" },
   { key: "website", href: "/studio/website", label: "Website Toko", object: "Komputer etalase", what: "Buat dan terbitkan website toko sendiri lewat editor seret-lepas, tanpa koding.", icon: Globe, group: "Jual", entry: ["website.ubah"], accent: "#3E63B8" },
   { key: "tugas", href: "/studio/tugas", label: "Tim & Tugas", object: "Meja kerja tim", what: "Bagi pesanan ke anggota tim, pantau tenggat, dan tandai tugas yang sudah selesai.", icon: ListChecks, group: "Tim", entry: ["tugas.daftar", "tugas.atur"], accent: "#6A4FB0" },
-  { key: "pengguna", href: "/studio/pengguna", label: "Kelola Pengguna", object: "Rak kunci", what: "Buat akun karyawan dan atur fitur apa saja yang boleh mereka buka.", icon: KeyRound, group: "Tim", entry: "owner", accent: "#B5653A" },
+  { key: "pengguna", href: "/studio/pengguna", label: "Kelola Pengguna", object: "Loker tim", what: "Buat akun karyawan dan atur fitur apa saja yang boleh mereka buka.", icon: KeyRound, group: "Tim", entry: "owner", accent: "#B5653A" },
   { key: "pengaturan", href: "/studio/pengaturan", label: "Pengaturan", object: "Kursi santai", what: "Ubah profil toko, jam kerja, kata sandi, dan ukuran huruf.", icon: Settings, group: "Akun", entry: null, accent: "#5B5870" },
 ];
 

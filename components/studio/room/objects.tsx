@@ -1040,54 +1040,294 @@ export function StorageCabinet() {
 }
 
 /** Kelola Pengguna: pintu + papan kunci & kartu tanda pengenal */
-export function KeyRack() {
+/** Kelola Pengguna: loker tim berwarna, tiap pintu ada papan nama dan kartu tanda pengenal. */
+export function TeamLockers() {
+  const cols = [P.berry, P.teal, P.marigold];
   return (
-    <group position={[7.97, 0, 1.0]} rotation={[0, -Math.PI / 2, 0]}>
-      {/* pintu */}
-      <Block args={[1.2, 2.4, 0.06]} position={[0.2, 1.2, 0.02]} color={P.trim} radius={0.02} />
-      <Block args={[1.05, 2.28, 0.05]} position={[0.2, 1.15, 0.05]} color={P.iris} radius={0.02} />
-      {[0.6, 1.55].map((y) => (
-        <Block key={y} args={[0.8, y === 0.6 ? 0.75 : 0.9, 0.02]} position={[0.2, y, 0.085]} color="#6A5BC2" radius={0.015} />
-      ))}
-      <mesh position={[0.6, 1.1, 0.12]}>
-        <sphereGeometry args={[0.045, 12, 10]} />
-        <Mat color={P.gold} metal={0.8} rough={0.25} />
-      </mesh>
-      {/* papan kunci */}
-      <group position={[-0.75, 1.55, 0.03]}>
-        <Block args={[0.55, 0.62, 0.05]} color={P.woodLight} radius={0.02} />
-        {[0, 1, 2].map((i) => (
-          <group key={i} position={[-0.17 + i * 0.17, 0.15, 0.04]}>
-            <mesh>
-              <cylinderGeometry args={[0.012, 0.012, 0.06, 6]} />
-              <Mat color={P.metal} metal={0.6} />
-            </mesh>
-            <mesh position={[0, -0.1, 0.01]}>
-              <torusGeometry args={[0.03, 0.008, 6, 14]} />
-              <Mat color={P.gold} metal={0.8} rough={0.25} />
-            </mesh>
-            <mesh position={[0, -0.19, 0.01]}>
-              <boxGeometry args={[0.018, 0.12, 0.008]} />
-              <Mat color={P.gold} metal={0.8} rough={0.25} />
-            </mesh>
-          </group>
-        ))}
-        {[P.berry, P.teal].map((c, i) => (
-          <group key={c} position={[-0.12 + i * 0.24, -0.2, 0.04]}>
-            <mesh>
-              <boxGeometry args={[0.13, 0.17, 0.008]} />
+    <group position={[7.68, 0, -0.35]} rotation={[0, -Math.PI / 2, 0]}>
+      {/* rangka */}
+      <Block args={[1.42, 2.02, 0.5]} position={[0, 1.03, 0]} color={P.cream} radius={0.04} />
+      <Block args={[1.46, 0.08, 0.54]} position={[0, 0.04, 0]} color={P.woodDark} radius={0.02} />
+      {cols.map((c, i) => {
+        const x = -0.45 + i * 0.45;
+        return (
+          <group key={c} position={[x, 1.07, 0.255]}>
+            <Block args={[0.41, 1.86, 0.03]} color={c} radius={0.02} />
+            {/* kisi-kisi udara */}
+            {[0, 1, 2, 3].map((k) => (
+              <mesh key={k} position={[0, 0.72 - k * 0.07, 0.02]}>
+                <boxGeometry args={[0.26, 0.022, 0.01]} />
+                <Mat color="#000" rough={0.9} />
+              </mesh>
+            ))}
+            {/* papan nama */}
+            <mesh position={[0, 0.38, 0.02]}>
+              <boxGeometry args={[0.24, 0.09, 0.01]} />
               <Mat color="#FFFFFF" />
             </mesh>
-            <mesh position={[0, 0.045, 0.005]}>
-              <boxGeometry args={[0.13, 0.04, 0.002]} />
-              <Mat color={c} />
+            <mesh position={[-0.05, 0.38, 0.027]}>
+              <boxGeometry args={[0.1, 0.018, 0.004]} />
+              <Mat color={P.ink} />
             </mesh>
-            <mesh position={[0, -0.01, 0.006]}>
-              <circleGeometry args={[0.025, 12]} />
-              <Mat color={c} />
+            {/* pegangan */}
+            <mesh position={[0.14, 0.02, 0.04]}>
+              <boxGeometry args={[0.03, 0.2, 0.03]} />
+              <Mat color={P.metal} metal={0.7} rough={0.3} />
             </mesh>
+            {/* kartu pengenal tergantung di loker tengah */}
+            {i === 1 && (
+              <group position={[0.14, -0.08, 0.07]}>
+                <mesh position={[0, -0.07, 0]} rotation={[0, 0, 0.05]}>
+                  <torusGeometry args={[0.07, 0.006, 6, 18, Math.PI]} />
+                  <Mat color={P.rose} />
+                </mesh>
+                <mesh position={[0, -0.2, 0.005]}>
+                  <boxGeometry args={[0.1, 0.13, 0.006]} />
+                  <Mat color="#FFFFFF" />
+                </mesh>
+                <mesh position={[0, -0.18, 0.01]}>
+                  <circleGeometry args={[0.025, 14]} />
+                  <Mat color={P.iris} />
+                </mesh>
+              </group>
+            )}
           </group>
+        );
+      })}
+      {/* di atas loker: kotak benang & tanaman kecil */}
+      <Block args={[0.42, 0.22, 0.32]} position={[-0.38, 2.16, 0]} color={P.woodLight} radius={0.03} />
+      <YarnBall position={[-0.46, 2.32, 0.02]} color={P.rose} r={0.09} />
+      <YarnBall position={[-0.3, 2.31, -0.04]} color={P.sky} r={0.08} />
+      <Plant position={[0.42, 2.05, 0]} s={0.42} />
+    </group>
+  );
+}
+
+/** Pintu keluar: diklik untuk "Pergi ke tokomu". */
+export function TravelDoor({ glow = 0 }: { glow?: number }) {
+  return (
+    <group position={[7.97, 0, 1.35]} rotation={[0, -Math.PI / 2, 0]}>
+      <Block args={[1.3, 2.48, 0.06]} position={[0, 1.24, 0.02]} color={P.trim} radius={0.02} />
+      <Block args={[1.12, 2.34, 0.05]} position={[0, 1.18, 0.05]} color={P.iris} radius={0.02} />
+      {[0.62, 1.6].map((y) => (
+        <Block key={y} args={[0.84, y === 0.62 ? 0.78 : 0.92, 0.02]} position={[0, y, 0.085]} color="#6A5BC2" radius={0.015} />
+      ))}
+      <mesh position={[0.42, 1.12, 0.12]}>
+        <sphereGeometry args={[0.05, 12, 10]} />
+        <Mat color={P.gold} metal={0.8} rough={0.25} />
+      </mesh>
+      {/* papan "Tokomu" bercahaya di atas pintu */}
+      <group position={[0, 2.68, 0.06]}>
+        <Block args={[0.9, 0.26, 0.06]} color={P.ink} radius={0.03} />
+        <mesh position={[0, 0, 0.035]}>
+          <planeGeometry args={[0.78, 0.15]} />
+          <meshStandardMaterial color={P.marigold} emissive={P.marigold} emissiveIntensity={0.55 + glow * 0.8} roughness={0.5} />
+        </mesh>
+      </group>
+      {/* keset */}
+      <mesh position={[0, 0.012, 0.55]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[1.1, 0.62]} />
+        <Mat color={P.rose} rough={1} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Dinding depan (hanya tampil di mode jalan) dengan rak benang, ram sulam, dan lampu tumbler. */
+export function FrontWall() {
+  const wallTex = useWallTex(P.wall);
+  const W = ROOM.x * 2;
+  const z = ROOM.zFront;
+  const wain = 1.15;
+  const hoop = useMemo(
+    () =>
+      canvasTex(256, 256, (g) => {
+        g.fillStyle = "#FBF4EA";
+        g.fillRect(0, 0, 256, 256);
+        const cols = ["#E8708F", "#F2A93B", "#1E7C74", "#5B4BB5"];
+        for (let r = 0; r < 6; r++)
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2 + r * 0.2;
+            const d = 20 + r * 17;
+            g.fillStyle = cols[(i + r) % cols.length];
+            g.beginPath();
+            g.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 7, 4, a, 0, Math.PI * 2);
+            g.fill();
+          }
+        g.fillStyle = "#9B2C5E";
+        g.beginPath();
+        g.arc(128, 128, 14, 0, Math.PI * 2);
+        g.fill();
+      }),
+    []
+  );
+  const sign = useMemo(
+    () =>
+      canvasTex(512, 128, (g) => {
+        g.clearRect(0, 0, 512, 128);
+        g.font = "64px Gloock, Georgia, serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.shadowColor = "#F59AB0";
+        g.shadowBlur = 18;
+        g.fillStyle = "#FFE3EC";
+        g.fillText("rajut dengan hati", 256, 66);
+      }),
+    []
+  );
+  const lights = useMemo(() => Array.from({ length: 22 }, (_, i) => i), []);
+  return (
+    <group>
+      {/* dinding depan membelakangi matahari: beri lampu hangat sendiri */}
+      <pointLight position={[-2, 4.2, z - 3.2]} intensity={14} distance={11} decay={1.6} color="#FFE2C4" />
+      <pointLight position={[4, 4.2, z - 3.2]} intensity={10} distance={10} decay={1.6} color="#FFD8E2" />
+      <mesh position={[0, ROOM.h / 2, z]} rotation={[0, Math.PI, 0]} receiveShadow>
+        <planeGeometry args={[W, ROOM.h]} />
+        <meshStandardMaterial map={wallTex} roughness={0.95} />
+      </mesh>
+      <mesh position={[0, wain / 2, z - 0.03]}>
+        <boxGeometry args={[W, wain, 0.06]} />
+        <Mat color={P.wainscot} rough={0.7} />
+      </mesh>
+      <mesh position={[0, wain + 0.03, z - 0.07]}>
+        <boxGeometry args={[W, 0.07, 0.08]} />
+        <Mat color={P.trim} />
+      </mesh>
+      {/* rak kubus berisi benang warna-warni */}
+      <group position={[-4.6, 2.55, z - 0.22]}>
+        <Block args={[2.6, 1.42, 0.36]} color={P.woodLight} radius={0.04} />
+        {[0, 1, 2, 3].map((cx) =>
+          [0, 1].map((cy) => (
+            <group key={`${cx}-${cy}`} position={[-0.95 + cx * 0.63, 0.33 - cy * 0.66, -0.04]}>
+              <mesh>
+                <boxGeometry args={[0.56, 0.58, 0.32]} />
+                <Mat color="#B98A5E" rough={0.9} />
+              </mesh>
+              {[0, 1, 2].map((k) => (
+                <YarnBall key={k} position={[-0.15 + k * 0.15, -0.17 + (k === 1 ? 0.13 : 0), -0.05]} color={[P.rose, P.teal, P.marigold, P.iris, P.sky, P.berry, P.tealSoft, P.roseSoft][(cx * 2 + cy + k) % 8]} r={0.085} />
+              ))}
+            </group>
+          ))
+        )}
+      </group>
+      {/* tiga ram sulam */}
+      {[
+        [0.4, 3.2, 0.62],
+        [1.85, 3.55, 0.46],
+        [1.6, 2.45, 0.38],
+      ].map(([x, y, r], i) => (
+        <group key={i} position={[x, y, z - 0.06]} rotation={[0, Math.PI, 0]}>
+          <mesh>
+            <torusGeometry args={[r, 0.04, 8, 32]} />
+            <Mat color={P.woodDark} rough={0.6} />
+          </mesh>
+          <mesh position={[0, 0, -0.01]}>
+            <circleGeometry args={[r, 32]} />
+            <meshStandardMaterial map={hoop} roughness={0.95} />
+          </mesh>
+        </group>
+      ))}
+      {/* tulisan lampu neon */}
+      <group position={[4.4, 3.35, z - 0.08]} rotation={[0, Math.PI, 0]}>
+        <Block args={[3.1, 0.95, 0.05]} color="#3A2440" radius={0.08} />
+        <mesh position={[0, 0, 0.04]}>
+          <planeGeometry args={[2.9, 0.72]} />
+          <meshBasicMaterial map={sign} transparent toneMapped={false} />
+        </mesh>
+      </group>
+      {/* untaian lampu kecil */}
+      {lights.map((i) => {
+        const t = i / (lights.length - 1);
+        const x = -7 + t * 14;
+        const y = 5.15 - Math.sin(t * Math.PI * 3) ** 2 * 0.35;
+        return (
+          <mesh key={i} position={[x, y, z - 0.12]}>
+            <sphereGeometry args={[0.055, 8, 6]} />
+            <meshStandardMaterial color="#FFE7B0" emissive={i % 3 === 0 ? P.rose : "#FFD27A"} emissiveIntensity={1.4} toneMapped={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Sudut santai di depan: sofa dengan selimut rajut, meja kopi, keranjang benang. */
+export function Lounge() {
+  const z = ROOM.zFront;
+  return (
+    <group>
+      {/* sofa */}
+      <group position={[-0.2, 0, z - 0.95]} rotation={[0, Math.PI, 0]}>
+        <Block args={[3.1, 0.42, 1.0]} position={[0, 0.32, 0]} color={P.iris} radius={0.12} />
+        <Block args={[3.1, 0.75, 0.3]} position={[0, 0.78, -0.38]} color={P.iris} radius={0.12} />
+        {[-1, 1].map((sx) => (
+          <Block key={sx} args={[0.3, 0.62, 1.0]} position={[sx * 1.48, 0.55, 0]} color="#4B3DA0" radius={0.12} />
         ))}
+        {[-0.75, 0.75].map((x) => (
+          <Block key={x} args={[1.3, 0.16, 0.86]} position={[x, 0.6, 0.06]} color="#6E60C8" radius={0.07} />
+        ))}
+        {/* bantal */}
+        <Block args={[0.5, 0.48, 0.16]} position={[-0.95, 0.92, -0.16]} rotation={[0.15, 0, 0.12]} color={P.marigold} radius={0.08} />
+        <Block args={[0.46, 0.44, 0.16]} position={[0.95, 0.9, -0.16]} rotation={[0.15, 0, -0.1]} color={P.rose} radius={0.08} />
+        {/* selimut rajut terlipat di dudukan, menjuntai ke depan */}
+        <Block args={[0.85, 0.06, 0.7]} position={[0.6, 0.71, 0.1]} color={P.tealSoft} radius={0.025} />
+        <Block args={[0.85, 0.34, 0.05]} position={[0.6, 0.55, 0.46]} rotation={[0.08, 0, 0]} color={P.tealSoft} radius={0.02} />
+        {[0, 1, 2].map((k) => (
+          <mesh key={k} position={[0.6, 0.742, -0.12 + k * 0.2]}>
+            <boxGeometry args={[0.86, 0.008, 0.05]} />
+            <Mat color={P.teal} />
+          </mesh>
+        ))}
+        {[-1, 1].map((sx) =>
+          [-1, 1].map((sz) => (
+            <mesh key={`${sx}${sz}`} position={[sx * 1.45, 0.06, sz * 0.4]}>
+              <cylinderGeometry args={[0.04, 0.03, 0.12, 8]} />
+              <Mat color={P.woodDark} />
+            </mesh>
+          ))
+        )}
+      </group>
+      {/* meja kopi bundar */}
+      <group position={[-0.2, 0, z - 2.25]}>
+        <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.6, 0.6, 0.06, 32]} />
+          <Mat color={P.woodLight} rough={0.6} />
+        </mesh>
+        <mesh position={[0, 0.2, 0]}>
+          <cylinderGeometry args={[0.08, 0.16, 0.4, 12]} />
+          <Mat color={P.woodDark} />
+        </mesh>
+        <mesh position={[0.18, 0.5, 0.08]}>
+          <cylinderGeometry args={[0.06, 0.05, 0.11, 14]} />
+          <Mat color={P.cream} />
+        </mesh>
+        <mesh position={[-0.2, 0.5, -0.05]}>
+          <cylinderGeometry args={[0.055, 0.045, 0.1, 14]} />
+          <Mat color={P.roseSoft} />
+        </mesh>
+        <YarnBall position={[0.02, 0.53, -0.25]} color={P.marigold} r={0.08} tail />
+      </group>
+      {/* keranjang benang */}
+      <group position={[1.85, 0, z - 0.7]}>
+        <mesh position={[0, 0.22, 0]}>
+          <cylinderGeometry args={[0.34, 0.28, 0.44, 18, 1, true]} />
+          <meshStandardMaterial color="#B98A5E" roughness={0.95} side={THREE.DoubleSide} />
+        </mesh>
+        <YarnBall position={[-0.1, 0.44, 0.05]} color={P.berry} r={0.13} />
+        <YarnBall position={[0.12, 0.42, -0.06]} color={P.sky} r={0.12} />
+        <YarnBall position={[0.02, 0.52, 0.1]} color={P.marigold} r={0.1} />
+      </group>
+      <Plant position={[-2.5, 0, z - 0.6]} s={1.1} />
+      {/* lampu lantai */}
+      <group position={[-2.1, 0, z - 0.55]}>
+        <mesh position={[0, 0.8, 0]}>
+          <cylinderGeometry args={[0.02, 0.02, 1.6, 8]} />
+          <Mat color={P.ink} />
+        </mesh>
+        <mesh position={[0, 1.62, 0]}>
+          <cylinderGeometry args={[0.16, 0.26, 0.3, 18, 1, true]} />
+          <meshStandardMaterial color="#FFF1D6" emissive="#FFD9A0" emissiveIntensity={0.4} side={THREE.DoubleSide} />
+        </mesh>
       </group>
     </group>
   );

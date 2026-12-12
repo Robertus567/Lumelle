@@ -45,7 +45,7 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
   return (
     <div className="rise">
       <PageHeader
-        eyebrow="Rak kunci"
+        eyebrow="Loker tim"
         accent="#B5653A"
         title="Kelola Pengguna"
         desc="Buat akun untuk karyawan atau keluarga yang membantu, lalu centang fitur yang boleh mereka buka."

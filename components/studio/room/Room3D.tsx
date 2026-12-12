@@ -3,9 +3,9 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
-import { Lock } from "lucide-react";
+import { Lock, Store } from "lucide-react";
 import { NAV, type StationKey } from "../nav";
-import { SPOTS, ROOM, corners, center, type Vec } from "./layout";
+import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, corners, center, type Vec } from "./layout";
 import {
   RoomShell,
   WebsiteDesk,
@@ -15,11 +15,15 @@ import {
   PricingDesk,
   MoneyCorner,
   StorageCabinet,
-  KeyRack,
+  TeamLockers,
+  TravelDoor,
+  FrontWall,
+  Lounge,
   TeamTable,
   CozyCorner,
   Padlock,
 } from "./objects";
+import { Fox, grab } from "./Fox";
 import { play } from "@/lib/client/sfx";
 
 export type Insets = { top: number; right: number; bottom: number; left: number };
@@ -38,6 +42,8 @@ type Props = {
   quality: "low" | "high";
   /** Dipasang di halaman lain (Beranda): roda mouse & sentuhan tetap menggulir halaman. */
   embed?: boolean;
+  /** Pintu diklik: pergi ke toko (animasi terbang). */
+  onTravel?: () => void;
 };
 
 const STATION_MESH: Record<StationKey, React.FC<{ notes?: number }>> = {
@@ -48,7 +54,7 @@ const STATION_MESH: Record<StationKey, React.FC<{ notes?: number }>> = {
   harga: PricingDesk,
   keuangan: MoneyCorner,
   persediaan: StorageCabinet,
-  pengguna: KeyRack,
+  pengguna: TeamLockers,
   tugas: TeamTable,
   pengaturan: CozyCorner,
 };
@@ -182,14 +188,14 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   const pitch = useRef(-0.08);
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
-  const blocks = useMemo(() => Object.values(SPOTS).flatMap((s) => s.block ?? []), []);
+  const blocks = useMemo(() => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS], []);
 
   useEffect(() => {
     applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
   }, [camera, size.width, size.height, insets]);
 
   useEffect(() => {
-    camera.position.set(0.4, 1.62, 4.6);
+    camera.position.set(0.4, 1.62, 2.7);
     yaw.current = 0;
     pitch.current = -0.1;
     const el = gl.domElement;
@@ -203,6 +209,11 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     };
     const mv = (e: PointerEvent) => {
       if (!drag) return;
+      if (grab.active) {
+        lx = e.clientX;
+        ly = e.clientY;
+        return;
+      }
       const k = e.pointerType === "mouse" ? 0.0042 : 0.0065;
       yaw.current -= (e.clientX - lx) * k;
       pitch.current = THREE.MathUtils.clamp(pitch.current - (e.clientY - ly) * k, -1.1, 0.8);
@@ -328,6 +339,56 @@ function Station({
   );
 }
 
+/* ---------- Pintu: pergi ke tokomu ---------- */
+function Door({ onTravel, label, mode }: { onTravel?: () => void; label: React.RefObject<HTMLDivElement | null>; mode: "lihat" | "jalan" }) {
+  const [hot, setHot] = useState(false);
+  const glow = useRef(0);
+  const [g, setG] = useState(0);
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame((_, dt) => {
+    const t = hot ? 1 : 0;
+    const n = glow.current + (t - glow.current) * Math.min(1, dt * 8);
+    if (Math.abs(n - glow.current) > 0.01) {
+      glow.current = n;
+      setG(n);
+    }
+    const el = label.current;
+    if (el) {
+      v.set(...(DOOR.label as Vec));
+      const dist = v.distanceTo(camera.position);
+      v.project(camera);
+      const half = el.offsetWidth / 2 + 10;
+      const x = THREE.MathUtils.clamp(((v.x + 1) / 2) * size.width, half, Math.max(half, size.width - half));
+      const y = THREE.MathUtils.clamp(((1 - v.y) / 2) * size.height, 60, size.height - 20);
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      el.dataset.behind = v.z > 1 || (mode === "jalan" && dist > 7.5) ? "1" : "0";
+    }
+  });
+  const go = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (!onTravel) return;
+    play("whoosh");
+    onTravel();
+  };
+  return (
+    <group
+      onClick={go}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        setHot(true);
+        if (onTravel) document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        setHot(false);
+        document.body.style.cursor = "";
+      }}
+    >
+      <TravelDoor glow={g} />
+    </group>
+  );
+}
+
 /* ---------- Label DOM yang mengikuti benda ---------- */
 function LabelProjector({ els, mode }: { els: React.RefObject<Partial<Record<StationKey, HTMLElement | null>>>; mode: "lihat" | "jalan" }) {
   const { camera, size } = useThree();
@@ -366,10 +427,12 @@ function ShadowOnce({ on }: { on: boolean }) {
   return null;
 }
 
-export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed }: Props) {
+export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel }: Props) {
   const [hovered, setHovered] = useState<StationKey | null>(null);
   const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
   const labelEls = useRef<Partial<Record<StationKey, HTMLElement | null>>>({});
+  const foxLabel = useRef<HTMLDivElement>(null);
+  const doorLabel = useRef<HTMLDivElement>(null);
   const shadows = quality === "high";
   const lockedSet = useMemo(() => new Set(locked), [locked]);
   const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
@@ -418,6 +481,10 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
         {shadows && <ShadowOnce on={shadows} />}
         <Suspense fallback={null}>
           <RoomShell quality={quality} />
+          {mode === "jalan" && <FrontWall />}
+          <Lounge />
+          <Door onTravel={onTravel} label={doorLabel} mode={mode} />
+          <Fox mode={mode} label={foxLabel} enabled={!paused} />
           {visible.map((n) => {
             const Mesh = STATION_MESH[n.key];
             const isLocked = lockedSet.has(n.key);
@@ -443,6 +510,31 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
 
       {/* Label nama fitur di atas benda */}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden={!showLabels}>
+        <div
+          ref={foxLabel}
+          className="absolute top-0 left-0 mb-1 whitespace-nowrap rounded-full bg-[#EE7A33] px-3 py-1 text-[0.8rem] font-semibold text-white opacity-0 shadow-[0_8px_20px_-10px_rgba(36,27,47,.7)] transition-opacity duration-200 will-change-transform"
+        />
+        {onTravel && (
+          <div ref={doorLabel} className="absolute top-0 left-0 will-change-transform data-[behind=1]:invisible">
+            <button
+              type="button"
+              tabIndex={showLabels ? 0 : -1}
+              onClick={() => {
+                play("whoosh");
+                onTravel();
+              }}
+              className={
+                "mb-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-marigold py-1.5 pr-3.5 pl-2 text-[0.88rem] font-semibold text-ink shadow-[0_10px_24px_-12px_rgba(36,27,47,.6)] transition-all duration-300 hover:scale-105 " +
+                (showLabels ? "pointer-events-auto opacity-100" : "pointer-events-none translate-y-1 opacity-0")
+              }
+            >
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-white">
+                <Store size={13} />
+              </span>
+              Pergi ke tokomu
+            </button>
+          </div>
+        )}
         {visible.map((n) => {
           const isLocked = lockedSet.has(n.key);
           const hot = hovered === n.key;

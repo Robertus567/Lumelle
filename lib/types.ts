@@ -80,3 +80,16 @@ export type Transaction = {
   tx_date: string;
   order_id: string | null;
 };
+
+/** Toko yang tampil di mal 3D (Jelajah & perjalanan dari ruang kerja). */
+export type MallShop = {
+  name: string;
+  slug: string;
+  tagline: string;
+  city: string;
+  theme: string;
+  published: boolean;
+  products: number;
+  categories: string | null;
+  own?: boolean;
+};

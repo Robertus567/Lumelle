@@ -2,7 +2,7 @@
  * Efek suara kecil yang disintesis langsung dengan Web Audio (tanpa file audio, tanpa unduhan).
  * Volume sengaja pelan. Bisa dimatikan; pilihan disimpan di perangkat.
  */
-export type Sfx = "hover" | "click" | "open" | "close" | "success" | "error" | "toggle" | "step" | "focus";
+export type Sfx = "hover" | "click" | "open" | "close" | "success" | "error" | "toggle" | "step" | "focus" | "pat" | "lift" | "drop" | "whoosh" | "thud" | "chime";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -106,6 +106,32 @@ export function play(s: Sfx) {
         break;
       case "step":
         noise(0.06, 0.035, 300, 160);
+        break;
+      case "pat":
+        // dengkur kecil + "nyit" senang
+        tone(260, 300, 0.12, 0.05, "triangle");
+        tone(980, 1400, 0.09, 0.035, "sine", 0.08);
+        tone(1250, 1750, 0.1, 0.03, "sine", 0.16);
+        break;
+      case "lift":
+        tone(500, 1100, 0.2, 0.045, "sine");
+        break;
+      case "drop":
+        tone(420, 180, 0.12, 0.06, "triangle");
+        noise(0.08, 0.03, 600, 200, 0.02);
+        break;
+      case "whoosh":
+        noise(0.42, 0.075, 280, 3200);
+        tone(160, 90, 0.35, 0.03, "sine");
+        break;
+      case "thud":
+        tone(110, 55, 0.22, 0.09, "sine");
+        noise(0.12, 0.05, 900, 180);
+        break;
+      case "chime":
+        tone(659, 659, 0.2, 0.04, "sine");
+        tone(988, 988, 0.24, 0.04, "sine", 0.08);
+        tone(1319, 1319, 0.36, 0.035, "sine", 0.16);
         break;
     }
   } catch {

@@ -1,0 +1,20 @@
+import { requireShop } from "@/lib/auth";
+import { getOrders, getProducts } from "@/lib/data";
+import { schedule, weeklyCapacity } from "@/lib/capacity";
+import { OrdersView } from "@/components/studio/pages/OrdersView";
+
+export const metadata = { title: "Pesanan" };
+
+export default async function Pesanan() {
+  const shop = await requireShop();
+  const [orders, products] = await Promise.all([getOrders(shop.id), getProducts(shop.id)]);
+  const sched = schedule(orders, shop.hours_per_day, shop.days_per_week);
+  return (
+    <OrdersView
+      orders={orders}
+      finish={Object.fromEntries(sched.map((s) => [s.id, { finish: s.finish, late: s.late }]))}
+      capacity={{ hoursPerDay: shop.hours_per_day, daysPerWeek: shop.days_per_week, weekly: weeklyCapacity(shop.hours_per_day, shop.days_per_week) }}
+      products={products.map((p) => ({ name: p.name, price: p.price, hours: p.hours }))}
+    />
+  );
+}

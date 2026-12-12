@@ -1,0 +1,43 @@
+"use client";
+import { useState, useTransition } from "react";
+import { Sparkles } from "lucide-react";
+import { aiWeeklyAdvice, type Advice } from "@/lib/actions/ai";
+import { AiSource, YarnLoader } from "@/components/ui";
+
+export function WeeklyAdvice() {
+  const [res, setRes] = useState<{ data: Advice; source: "ai" | "cache" | "hemat"; note?: string } | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <section className="card overflow-hidden">
+      <div className="bg-sea p-6 text-paper">
+        <p className="flex items-center gap-2 text-[0.9375rem] font-semibold text-sea-soft"><Sparkles size={17} /> Pendamping mingguan</p>
+        <h2 className="mt-2 font-display text-[1.5rem] leading-tight font-semibold">{res ? res.data.headline : "Apa yang paling penting minggu ini?"}</h2>
+      </div>
+      <div className="p-6">
+        {res ? (
+          <>
+            <ul className="grid gap-4">
+              {res.data.tips.map((t, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sea-soft text-[0.85rem] font-bold text-sea-deep">{i + 1}</span>
+                  <div>
+                    <p className="font-semibold">{t.title}</p>
+                    <p className="mt-0.5 text-ink-2">{t.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5"><AiSource source={res.source} note={res.note} /></div>
+          </>
+        ) : (
+          <>
+            <p className="text-ink-2">AI membaca angka tokomu (bukan data pembeli) lalu memberi maksimal tiga saran. Jawabannya disimpan sepekan supaya hemat kuota.</p>
+            <button className="btn btn-dark mt-5 w-full" disabled={pending} onClick={() => start(async () => setRes(await aiWeeklyAdvice()))}>
+              {pending ? <YarnLoader /> : <><Sparkles size={18} /> Minta saran minggu ini</>}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,84 @@
+import "server-only";
+import { SCHEMA_VERSION, SCHEMA_STATEMENTS } from "./schema";
+
+type Row = Record<string, unknown>;
+type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
+
+type Db = { query: Query; kind: "postgres" | "pglite" };
+
+const g = globalThis as unknown as { __lumelleDb?: Promise<Db> };
+
+async function connect(): Promise<Db> {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    const postgres = (await import("postgres")).default;
+    const sql = postgres(url, {
+      prepare: false,
+      max: 3,
+      idle_timeout: 20,
+      connect_timeout: 15,
+      ssl: url.includes("localhost") ? false : "require",
+    });
+    const query: Query = async (text, params = []) =>
+      (await sql.unsafe(text, params as never[])) as unknown as Row[];
+    return { query, kind: "postgres" };
+  }
+  const { PGlite } = await import("@electric-sql/pglite");
+  const dir = process.env.VERCEL ? "/tmp/lumelle-pglite" : ".data/pglite";
+  if (process.env.VERCEL) {
+    console.warn(
+      "[lumelle] DATABASE_URL belum diisi. Memakai database sementara di /tmp (data bisa hilang)."
+    );
+  }
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(dir, { recursive: true });
+  const db = new PGlite(dir);
+  await db.waitReady;
+  const query: Query = async (text, params = []) => (await db.query(text, params)).rows as Row[];
+  return { query, kind: "pglite" };
+}
+
+async function migrate(db: Db) {
+  await db.query(
+    "create table if not exists lumelle_meta (key text primary key, value text not null)"
+  );
+  const rows = await db.query("select value from lumelle_meta where key = 'schema'");
+  if (rows[0]?.value === String(SCHEMA_VERSION)) return;
+  for (const stmt of SCHEMA_STATEMENTS) await db.query(stmt);
+  await db.query(
+    "insert into lumelle_meta (key, value) values ('schema', $1) on conflict (key) do update set value = excluded.value",
+    [String(SCHEMA_VERSION)]
+  );
+  if (process.env.SEED_DEMO !== "false") {
+    const { seedDemo } = await import("./seed");
+    await seedDemo(db.query);
+  }
+}
+
+async function init(): Promise<Db> {
+  const db = await connect();
+  await migrate(db);
+  return db;
+}
+
+export async function getDb(): Promise<Db> {
+  if (!g.__lumelleDb) {
+    g.__lumelleDb = init().catch((e) => {
+      g.__lumelleDb = undefined;
+      throw e;
+    });
+  }
+  return g.__lumelleDb;
+}
+
+export async function q<T = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+  const db = await getDb();
+  return (await db.query(text, params)) as T[];
+}
+
+export async function one<T = Row>(text: string, params: unknown[] = []): Promise<T | null> {
+  const rows = await q<T>(text, params);
+  return rows[0] ?? null;
+}
+
+export const newId = () => crypto.randomUUID();

@@ -1,0 +1,213 @@
+"use server";
+import { requireShop } from "../auth";
+import { askGemini, aiUsageToday, S } from "../gemini";
+import { parseCostText, parseOrderText, type ParsedOrder } from "../parse";
+import type { CostItem } from "../pricing";
+import { q } from "../db";
+import { isoDate } from "../format";
+
+type Src = "ai" | "cache" | "hemat";
+type Out<T> = { data: T; source: Src; note?: string };
+
+export async function getAiStatus() {
+  const shop = await requireShop();
+  const u = await aiUsageToday(shop.id);
+  return { enabled: !!process.env.GEMINI_API_KEY, ...u };
+}
+
+/* 1. Harga Adil: ketikan bebas -> daftar bahan (AI hanya membaca, hitungan oleh kode) */
+export async function aiReadCosts(text: string): Promise<Out<{ items: CostItem[]; units: number; hoursPerUnit: number }>> {
+  const shop = await requireShop();
+  const input = text.trim().slice(0, 800);
+  const local = parseCostText(input);
+  const r = await askGemini<{ items: CostItem[]; units: number; total_hours: number }>({
+    shopId: shop.id,
+    feature: "biaya",
+    system:
+      "Kamu membaca catatan belanja pengrajin crochet berbahasa Indonesia santai. Ambil setiap bahan beserta jumlah, satuan, dan TOTAL harga bahan itu dalam rupiah (angka bulat, '15rb' = 15000, '2 gulung @15rb' = 30000). units = jumlah produk jadi dari bahan tersebut (default 1). total_hours = total jam kerja yang disebut (0 jika tidak ada). Jangan mengarang bahan yang tidak disebut.",
+    parts: [{ text: input }],
+    schema: S.obj({
+      items: S.arr(S.obj({ name: S.str(), qty: S.num(), unit: S.str(), price: S.int("total rupiah") })),
+      units: S.int(),
+      total_hours: S.num(),
+    }),
+    maxTokens: 500,
+  });
+  if (r.ok && Array.isArray(r.data.items)) {
+    const units = Math.max(1, Math.round(r.data.units || 1));
+    return {
+      data: {
+        items: r.data.items.filter((i) => i && i.price > 0).slice(0, 20),
+        units,
+        hoursPerUnit: Math.round(((r.data.total_hours || 0) / units) * 100) / 100,
+      },
+      source: r.source,
+    };
+  }
+  return { data: local, source: "hemat", note: r.ok ? undefined : r.message };
+}
+
+/* 2. Lembar Produk dari Foto: satu foto kecil -> semua isian kartu katalog sekaligus */
+export type PhotoSheet = {
+  name: string;
+  category: string;
+  description: string;
+  colors: string;
+  tags: string;
+  difficulty: "mudah" | "sedang" | "sulit";
+  est_hours: number;
+  care: string;
+};
+
+export async function aiProductFromPhoto(dataUrl: string, hint: string): Promise<Out<PhotoSheet | null>> {
+  const shop = await requireShop();
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m || m[2].length > 400_000) {
+    return { data: null, source: "hemat", note: "Foto tidak valid atau terlalu besar." };
+  }
+  const r = await askGemini<PhotoSheet>({
+    shopId: shop.id,
+    feature: "foto",
+    kind: "vision",
+    system:
+      "Kamu asisten katalog untuk pengrajin crochet Indonesia. Lihat foto karya rajut lalu isi lembar produk dalam Bahasa Indonesia yang hangat, jujur, tidak berlebihan, tanpa emoji. Deskripsi 2–3 kalimat untuk pembeli (bahan yang terlihat, ukuran perkiraan, kegunaan). category salah satu: boneka, tas, dompet, gantungan, topi, syal, tatakan, bunga, aksesori, lainnya. tags 3–5 kata kunci dipisah koma. est_hours perkiraan jam merajut untuk satu buah. Jika foto bukan karya rajut, isi name dengan 'Bukan karya rajut'.",
+    parts: [
+      { inlineData: { mimeType: m[1], data: m[2] } },
+      { text: hint ? `Catatan pengrajin: ${hint.slice(0, 200)}` : "Isi lembar produk." },
+    ],
+    schema: S.obj({
+      name: S.str(),
+      category: S.enum(["boneka", "tas", "dompet", "gantungan", "topi", "syal", "tatakan", "bunga", "aksesori", "lainnya"]),
+      description: S.str(),
+      colors: S.str(),
+      tags: S.str(),
+      difficulty: S.enum(["mudah", "sedang", "sulit"]),
+      est_hours: S.num(),
+      care: S.str("cara merawat singkat"),
+    }),
+    maxTokens: 450,
+  });
+  if (r.ok) return { data: r.data, source: r.source };
+  return { data: null, source: "hemat", note: r.message };
+}
+
+/* 3. Rapikan chat WA -> kartu pesanan */
+export async function aiReadOrderChat(text: string): Promise<Out<ParsedOrder>> {
+  const shop = await requireShop();
+  const input = text.trim().slice(0, 1200);
+  const local = parseOrderText(input);
+  const today = isoDate(new Date());
+  const r = await askGemini<ParsedOrder>({
+    shopId: shop.id,
+    feature: "chat",
+    cacheKeyExtra: today,
+    system: `Hari ini ${today}. Kamu merapikan chat pesanan crochet (Bahasa Indonesia santai) menjadi kartu pesanan. customer_name: nama pemesan jika disebut, kosong jika tidak. title: produk + warna singkat. quantity: angka. colors: warna dipisah koma. due_date: format YYYY-MM-DD atau kosong jika tidak disebut. details: ringkasan permintaan khusus (ukuran, warna, catatan) maksimal 2 kalimat. Jangan mengarang data pribadi.`,
+    parts: [{ text: input }],
+    schema: S.obj({
+      customer_name: S.str(),
+      title: S.str(),
+      quantity: S.int(),
+      colors: S.str(),
+      due_date: S.str(),
+      details: S.str(),
+    }),
+    maxTokens: 350,
+  });
+  if (r.ok) {
+    const d = r.data;
+    return {
+      data: {
+        customer_name: d.customer_name || local.customer_name,
+        title: d.title || local.title,
+        quantity: Math.max(1, Math.round(d.quantity || local.quantity)),
+        colors: d.colors || local.colors,
+        due_date: /^\d{4}-\d{2}-\d{2}$/.test(d.due_date || "") ? d.due_date : local.due_date,
+        details: d.details || local.details,
+      },
+      source: r.source,
+    };
+  }
+  return { data: local, source: "hemat", note: r.message };
+}
+
+/* 4. Tulis profil toko untuk Website (sekali, lalu disimpan di blok) */
+export type ProfileCopy = { eyebrow: string; title: string; subtitle: string; about_title: string; about_body: string };
+
+export async function aiWriteProfile(answers: { since: string; special: string; buyers: string; tone: string }): Promise<Out<ProfileCopy>> {
+  const shop = await requireShop();
+  const a = {
+    since: answers.since.slice(0, 60),
+    special: answers.special.slice(0, 300),
+    buyers: answers.buyers.slice(0, 200),
+    tone: answers.tone.slice(0, 30),
+  };
+  const fallback: ProfileCopy = {
+    eyebrow: `Rajutan tangan dari ${shop.city || "rumah kami"}`,
+    title: `${shop.name}: dirajut sabar, dibuat untuk dipakai lama.`,
+    subtitle: a.special ? `${a.special.replace(/\.$/, "")}. Bisa custom warna dan ukuran.` : "Setiap karya dirajut satu per satu dan bisa custom warna serta ukuran.",
+    about_title: a.since ? `Merajut sejak ${a.since}` : "Cerita kami",
+    about_body: `${shop.name} berawal dari kecintaan pada benang dan kait.${a.special ? " " + a.special.replace(/\.$/, "") + "." : ""}${a.buyers ? ` Karya kami banyak dipilih untuk ${a.buyers.replace(/\.$/, "")}.` : ""} Setiap pesanan dikerjakan dengan tangan dan dicek sebelum dikirim.`,
+  };
+  const r = await askGemini<ProfileCopy>({
+    shopId: shop.id,
+    feature: "profil",
+    cacheKeyExtra: shop.name + shop.city,
+    system:
+      "Kamu penulis profil usaha kecil. Tulis teks website untuk toko crochet dalam Bahasa Indonesia yang hangat, konkret, dan jujur. Hindari klise seperti 'kualitas terbaik', 'terpercaya', 'nomor satu', dan jangan memakai emoji. eyebrow ≤ 6 kata. title ≤ 12 kata. subtitle ≤ 25 kata. about_title ≤ 6 kata. about_body 3–4 kalimat.",
+    parts: [
+      {
+        text: `Nama toko: ${shop.name}\nKota: ${shop.city || "-"}\nMulai merajut: ${a.since || "-"}\nYang spesial: ${a.special || "-"}\nPembeli biasanya: ${a.buyers || "-"}\nGaya bahasa: ${a.tone || "hangat"}`,
+      },
+    ],
+    schema: S.obj({ eyebrow: S.str(), title: S.str(), subtitle: S.str(), about_title: S.str(), about_body: S.str() }),
+    maxTokens: 450,
+  });
+  if (r.ok) return { data: r.data, source: r.source };
+  return { data: fallback, source: "hemat", note: r.message };
+}
+
+/* 5. Saran mingguan dari angka toko (cache per minggu) */
+export type Advice = { headline: string; tips: { title: string; body: string }[] };
+
+export async function aiWeeklyAdvice(): Promise<Out<Advice>> {
+  const shop = await requireShop();
+  const [stats] = await q<{ active: number; late: number; unpaid: number; low: number; income: number; expense: number; products: number; underpriced: number }>(
+    `select
+      (select count(*) from orders where shop_id=$1 and status in ('baru','dikerjakan'))::int as active,
+      (select count(*) from orders where shop_id=$1 and status in ('baru','dikerjakan') and due_date < current_date)::int as late,
+      (select count(*) from orders where shop_id=$1 and status in ('siap','selesai') and paid = false)::int as unpaid,
+      (select count(*) from materials where shop_id=$1 and qty <= min_qty)::int as low,
+      (select coalesce(sum(amount),0) from transactions where shop_id=$1 and kind='masuk' and tx_date >= current_date - 30)::int as income,
+      (select coalesce(sum(amount),0) from transactions where shop_id=$1 and kind='keluar' and tx_date >= current_date - 30)::int as expense,
+      (select count(*) from products where shop_id=$1)::int as products,
+      (select count(*) from products where shop_id=$1 and hpp > 0 and price < hpp)::int as underpriced`,
+    [shop.id]
+  );
+  const tips: Advice["tips"] = [];
+  if (stats.underpriced) tips.push({ title: "Ada harga di bawah modal", body: `${stats.underpriced} produk dijual lebih murah dari harga pokoknya. Buka Harga Adil dan perbarui harganya.` });
+  if (stats.late) tips.push({ title: "Pesanan melewati tenggat", body: `${stats.late} pesanan sudah lewat tanggal janji. Kabari pembeli lebih dulu dan tawarkan tanggal baru yang jujur.` });
+  if (stats.low) tips.push({ title: "Benang hampir habis", body: `${stats.low} bahan di gudang di bawah batas aman. Kulakan sekarang supaya pesanan tidak tertunda.` });
+  if (stats.unpaid) tips.push({ title: "Tagihan belum lunas", body: `${stats.unpaid} pesanan sudah jadi tapi belum dibayar. Kirim pengingat sopan lewat WhatsApp.` });
+  if (stats.active === 0) tips.push({ title: "Papan pesanan kosong", body: "Bagikan link website tokomu ke grup WhatsApp dan status supaya ada pesanan baru." });
+  const fallback: Advice = {
+    headline: tips.length ? "Ini yang paling perlu diurus minggu ini" : "Tokomu dalam kondisi baik minggu ini",
+    tips: tips.length ? tips.slice(0, 3) : [{ title: "Pertahankan ritme", body: "Semua pesanan tepat waktu dan stok aman. Coba tambahkan satu produk baru ke katalog." }],
+  };
+  const week = isoDate(new Date()).slice(0, 8) + String(Math.ceil(new Date().getDate() / 7));
+  const r = await askGemini<Advice>({
+    shopId: shop.id,
+    feature: "saran",
+    cacheKeyExtra: week + shop.id,
+    system:
+      "Kamu pendamping usaha untuk pengrajin crochet rumahan. Dari angka berikut, beri judul singkat dan maksimal 3 saran yang sangat konkret dan bisa dikerjakan minggu ini. Bahasa Indonesia sederhana, ramah, tanpa istilah bisnis rumit, tanpa emoji. Setiap body maksimal 2 kalimat.",
+    parts: [
+      {
+        text: `Pesanan aktif: ${stats.active}\nTerlambat: ${stats.late}\nSudah jadi tapi belum dibayar: ${stats.unpaid}\nBahan hampir habis: ${stats.low}\nPemasukan 30 hari: Rp${stats.income}\nPengeluaran 30 hari: Rp${stats.expense}\nJumlah produk: ${stats.products}\nProduk di bawah harga pokok: ${stats.underpriced}`,
+      },
+    ],
+    schema: S.obj({ headline: S.str(), tips: S.arr(S.obj({ title: S.str(), body: S.str() })) }),
+    maxTokens: 400,
+  });
+  if (r.ok && Array.isArray(r.data.tips)) return { data: { headline: r.data.headline, tips: r.data.tips.slice(0, 3) }, source: r.source };
+  return { data: fallback, source: "hemat", note: r.ok ? undefined : r.message };
+}

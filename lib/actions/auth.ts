@@ -1,6 +1,7 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { one, q, newId } from "../db";
 import { createSession, destroySession } from "../auth";
@@ -48,23 +49,115 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
-  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  const ident = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
-  const user = await one<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [
-    email,
-  ]);
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    return { error: "Email atau kata sandi tidak cocok.", fields: { email } };
+  if (!ident || !password) return { error: "Isi email/username dan kata sandi.", fields: { email: ident } };
+  if (ident.includes("@")) {
+    const user = await one<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [ident]);
+    if (user && (await bcrypt.compare(password, user.password_hash))) {
+      await createSession(user.id, "o");
+      redirect("/studio");
+    }
+    return { error: "Email atau kata sandi tidak cocok.", fields: { email: ident } };
   }
-  await createSession(user.id);
-  redirect("/studio");
+  const m = await one<{ id: string; password_hash: string; active: boolean }>(
+    "select id, password_hash, active from members where username = $1",
+    [ident]
+  );
+  if (m && (await bcrypt.compare(password, m.password_hash))) {
+    if (!m.active) return { error: "Akun ini sedang dinonaktifkan oleh pemilik toko.", fields: { email: ident } };
+    await createSession(m.id, "m");
+    redirect("/studio");
+  }
+  return { error: "Username atau kata sandi tidak cocok.", fields: { email: ident } };
 }
 
-export async function loginDemo() {
+/* ================= Ruang coba (demo pribadi per pengunjung) ================= */
+const TRY_DOMAIN = "coba.lumelle.id";
+const TRY_COOKIE = "lumelle_coba";
+
+/**
+ * Setiap pengunjung mendapat salinan toko contoh sendiri, jadi bebas menambah, mengubah,
+ * dan menghapus tanpa mengganggu pengunjung lain. Salinan lama dihapus otomatis setelah 2 hari.
+ */
+async function ensureSandbox(): Promise<{ ownerId: string; staffId: string | null } | null> {
+  const jar = await cookies();
+  const prev = jar.get(TRY_COOKIE)?.value;
+  if (prev) {
+    const r = await one<{ uid: string; mid: string | null }>(
+      `select u.id as uid, (select m.id from members m where m.shop_id = s.id and m.username like 'sari.%' limit 1) as mid
+         from users u join shops s on s.user_id = u.id
+        where u.id = $1 and u.email like $2`,
+      [prev, `%@${TRY_DOMAIN}`]
+    );
+    if (r) return { ownerId: r.uid, staffId: r.mid };
+  }
+  try {
+    await q("delete from users where email like $1 and created_at < now() - interval '2 days'", [`%@${TRY_DOMAIN}`]);
+    const busy = await one<{ n: number }>("select count(*)::int as n from users where email like $1 and created_at > now() - interval '1 hour'", [`%@${TRY_DOMAIN}`]);
+    if ((busy?.n ?? 0) > 300) return null; // terlalu ramai: pakai toko demo bersama
+    const suffix = newId().replace(/-/g, "").slice(0, 10);
+    const { seedKaitKasih } = await import("../seed");
+    const hash = bcrypt.hashSync(newId(), 6); // kata sandi acak, tidak dipakai untuk masuk
+    const r = await seedKaitKasih((t, p) => q(t, p), {
+      hash,
+      email: `tamu-${suffix}@${TRY_DOMAIN}`,
+      slug: `coba-${suffix}`,
+      published: true,
+      suffix: `coba${suffix}`,
+    });
+    jar.set(TRY_COOKIE, r.userId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 2 });
+    return { ownerId: r.userId, staffId: r.staffId };
+  } catch (e) {
+    console.error("[lumelle] gagal menyiapkan ruang coba", e);
+    return null;
+  }
+}
+
+const SAFE_NEXT = /^\/studio(\/[a-z]+)?$/;
+
+/** Masuk ke ruang coba. form: as = "o" (pemilik) | "m" (karyawan), next = /studio/... */
+export async function startDemo(fd?: FormData) {
+  const as = fd?.get("as") === "m" ? "m" : "o";
+  const nextRaw = String(fd?.get("next") ?? "/studio");
+  const next = SAFE_NEXT.test(nextRaw) ? nextRaw : "/studio";
+  const box = await ensureSandbox();
+  if (box) {
+    if (as === "m" && box.staffId) await createSession(box.staffId, "m");
+    else await createSession(box.ownerId, "o");
+    redirect(next);
+  }
+  // Cadangan: toko demo bersama
+  if (as === "m") {
+    const m = await one<{ id: string }>("select id from members where username = 'sari.kaitkasih'");
+    if (m) {
+      await createSession(m.id, "m");
+      redirect(next);
+    }
+  }
   const user = await one<{ id: string }>("select id from users where email = 'demo@lumelle.id'");
   if (!user) redirect("/daftar");
-  await createSession(user.id);
-  redirect("/studio");
+  await createSession(user.id, "o");
+  redirect(next);
+}
+
+export async function loginDemo(fd?: FormData) {
+  const f = fd ?? new FormData();
+  f.set("as", "o");
+  await startDemo(f);
+}
+
+/** Masuk sebagai karyawan contoh (akses terbatas) untuk melihat perbedaan tampilan. */
+export async function loginDemoStaff(fd?: FormData) {
+  const f = fd ?? new FormData();
+  f.set("as", "m");
+  await startDemo(f);
+}
+
+/** Keluar dari ruang coba dan kembali ke beranda (salinan tetap disimpan 2 hari). */
+export async function leaveDemo() {
+  await destroySession();
+  redirect("/");
 }
 
 export async function logout() {

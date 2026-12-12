@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_STATEMENTS = [
   `create table if not exists users (
@@ -90,38 +90,6 @@ export const SCHEMA_STATEMENTS = [
     order_id text,
     created_at timestamptz not null default now()
   )`,
-  `create table if not exists collectives (
-    id text primary key,
-    name text not null,
-    code text not null unique,
-    owner_shop_id text not null references shops(id) on delete cascade,
-    created_at timestamptz not null default now()
-  )`,
-  `create table if not exists collective_members (
-    collective_id text not null references collectives(id) on delete cascade,
-    shop_id text not null references shops(id) on delete cascade,
-    joined_at timestamptz not null default now(),
-    primary key (collective_id, shop_id)
-  )`,
-  `create table if not exists group_orders (
-    id text primary key,
-    collective_id text not null references collectives(id) on delete cascade,
-    coordinator_shop_id text not null references shops(id) on delete cascade,
-    title text not null,
-    client_name text not null default '',
-    quantity integer not null,
-    unit_price integer not null default 0,
-    hours_per_unit real not null default 1,
-    due_date date not null,
-    created_at timestamptz not null default now()
-  )`,
-  `create table if not exists group_allocations (
-    id text primary key,
-    group_order_id text not null references group_orders(id) on delete cascade,
-    shop_id text not null references shops(id) on delete cascade,
-    quantity integer not null,
-    status text not null default 'dikerjakan'
-  )`,
   `create table if not exists ai_usage (
     shop_id text not null,
     day date not null,
@@ -133,4 +101,46 @@ export const SCHEMA_STATEMENTS = [
     value jsonb not null,
     created_at timestamptz not null default now()
   )`,
+  `drop table if exists group_allocations`,
+  `drop table if exists group_orders`,
+  `drop table if exists collective_members`,
+  `drop table if exists collectives`,
+  `alter table materials add column if not exists kind text not null default 'bahan'`,
+  `alter table transactions add column if not exists category text not null default 'Lainnya'`,
+  `create table if not exists members (
+    id text primary key,
+    shop_id text not null references shops(id) on delete cascade,
+    name text not null,
+    username text not null unique,
+    password_hash text not null,
+    title text not null default '',
+    phone text not null default '',
+    perms jsonb not null default '[]'::jsonb,
+    active boolean not null default true,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists members_shop on members(shop_id)`,
+  `create table if not exists shop_options (
+    shop_id text not null references shops(id) on delete cascade,
+    kind text not null,
+    name text not null,
+    created_at timestamptz not null default now(),
+    primary key (shop_id, kind, name)
+  )`,
+  `create table if not exists tasks (
+    id text primary key,
+    shop_id text not null references shops(id) on delete cascade,
+    order_id text not null references orders(id) on delete cascade,
+    assignee_id text not null,
+    quantity integer not null default 1,
+    due_date date,
+    note text not null default '',
+    status text not null default 'todo',
+    started_at timestamptz,
+    done_at timestamptz,
+    created_by text not null default '',
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists tasks_shop on tasks(shop_id)`,
+  `create index if not exists tasks_assignee on tasks(assignee_id)`,
 ];

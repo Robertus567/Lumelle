@@ -9,8 +9,8 @@ export function WeeklyAdvice() {
   const [pending, start] = useTransition();
   return (
     <section className="card overflow-hidden">
-      <div className="bg-sea p-6 text-paper">
-        <p className="flex items-center gap-2 text-[0.9375rem] font-semibold text-sea-soft"><Sparkles size={17} /> Pendamping mingguan</p>
+      <div className="bg-grad-cool p-6 text-white">
+        <p className="flex items-center gap-2 text-[0.9375rem] font-semibold text-white/85"><Sparkles size={17} /> Pendamping mingguan</p>
         <h2 className="mt-2 font-display text-[1.5rem] leading-tight font-semibold">{res ? res.data.headline : "Apa yang paling penting minggu ini?"}</h2>
       </div>
       <div className="p-6">
@@ -19,7 +19,7 @@ export function WeeklyAdvice() {
             <ul className="grid gap-4">
               {res.data.tips.map((t, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sea-soft text-[0.85rem] font-bold text-sea-deep">{i + 1}</span>
+                  <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-iris-soft text-[0.85rem] font-bold text-iris-deep">{i + 1}</span>
                   <div>
                     <p className="font-semibold">{t.title}</p>
                     <p className="mt-0.5 text-ink-2">{t.body}</p>
@@ -32,7 +32,7 @@ export function WeeklyAdvice() {
         ) : (
           <>
             <p className="text-ink-2">AI membaca angka tokomu (bukan data pembeli) lalu memberi maksimal tiga saran. Jawabannya disimpan sepekan supaya hemat kuota.</p>
-            <button className="btn btn-dark mt-5 w-full" disabled={pending} onClick={() => start(async () => setRes(await aiWeeklyAdvice()))}>
+            <button className="btn btn-cool mt-5 w-full" disabled={pending} onClick={() => start(async () => { try { setRes(await aiWeeklyAdvice()); } catch { setRes({ data: { headline: "Saran belum bisa dimuat", tips: [{ title: "Coba lagi sebentar lagi", body: "Koneksi ke asisten sedang terganggu. Data tokomu aman." }] }, source: "hemat" }); } })}>
               {pending ? <YarnLoader /> : <><Sparkles size={18} /> Minta saran minggu ini</>}
             </button>
           </>

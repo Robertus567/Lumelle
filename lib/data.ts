@@ -1,22 +1,25 @@
 import "server-only";
 import { one, q } from "./db";
 import type { Material, Order, Product, Shop, Transaction } from "./types";
+import { DEFAULT_CATEGORIES, DEFAULT_UNITS, mergeOptions, type OptionKind } from "./options";
+import { normalizePerms, type Perm } from "./perms";
 
 const ORDER_COLS = `id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours,
-  due_date::text as due_date, status, source, paid, allocation_id, created_at::text as created_at`;
+  due_date::text as due_date, status, source, paid, allocation_id, created_at::text as created_at,
+  (select coalesce(sum(t.quantity),0) from tasks t where t.order_id = orders.id)::int as assigned`;
 
 export const getProducts = (shopId: string) =>
-  q<Product>("select id, shop_id, name, category, description, colors, tags, price, hpp, hours, stock, made_to_order, visible, image_id, created_at::text as created_at from products where shop_id=$1 order by products.created_at desc", [shopId]);
+  q<Product>("select id, shop_id, name, category, description, colors, tags, price, hpp, hours::float as hours, stock, made_to_order, visible, image_id, created_at::text as created_at from products where shop_id=$1 order by products.created_at desc", [shopId]);
 
 export const getOrders = (shopId: string) =>
   q<Order>(`select ${ORDER_COLS} from orders where shop_id=$1 order by coalesce(orders.due_date, date '2999-01-01'), orders.created_at`, [shopId]);
 
 export const getMaterials = (shopId: string) =>
-  q<Material>("select id, shop_id, name, color, unit, qty, min_qty, price_per_unit from materials where shop_id=$1 order by name, color", [shopId]);
+  q<Material>("select id, shop_id, name, color, unit, qty::float as qty, min_qty::float as min_qty, price_per_unit, kind from materials where shop_id=$1 order by kind, name, color", [shopId]);
 
 export const getTransactions = (shopId: string) =>
   q<Transaction>(
-    "select id, shop_id, kind, amount, note, tx_date::text as tx_date, order_id from transactions where shop_id=$1 order by tx_date desc, created_at desc limit 200",
+    "select id, shop_id, kind, amount, note, category, tx_date::text as tx_date, order_id from transactions where shop_id=$1 order by tx_date desc, created_at desc limit 200",
     [shopId]
   );
 
@@ -45,55 +48,90 @@ export async function getDashboard(shopId: string) {
   return s;
 }
 
-export type CollectiveView = {
+export async function getOptions(shopId: string, kind: OptionKind) {
+  const custom = await q<{ name: string }>("select name from shop_options where shop_id=$1 and kind=$2 order by created_at", [shopId, kind]);
+  const used =
+    kind === "kategori"
+      ? await q<{ name: string }>("select distinct category as name from products where shop_id=$1", [shopId])
+      : await q<{ name: string }>("select distinct unit as name from materials where shop_id=$1", [shopId]);
+  return mergeOptions(
+    kind === "kategori" ? DEFAULT_CATEGORIES : DEFAULT_UNITS,
+    custom.map((c) => c.name),
+    used.map((u) => u.name)
+  ).map((o) => ({ ...o, saved: custom.some((c) => c.name === o.name) }));
+}
+
+export type MemberRow = {
   id: string;
   name: string;
-  code: string;
-  owner_shop_id: string;
-  members: { shop_id: string; name: string; city: string; hours_per_day: number; days_per_week: number; load: number }[];
-  orders: {
-    id: string;
-    title: string;
-    client_name: string;
-    quantity: number;
-    unit_price: number;
-    hours_per_unit: number;
-    due_date: string;
-    coordinator: string;
-    allocations: { id: string; shop_id: string; name: string; quantity: number; status: string }[];
-  }[];
+  username: string;
+  title: string;
+  phone: string;
+  perms: Perm[];
+  active: boolean;
+  created_at: string;
 };
 
-export async function getCollectives(shopId: string): Promise<CollectiveView[]> {
-  const cols = await q<{ id: string; name: string; code: string; owner_shop_id: string }>(
-    `select c.id, c.name, c.code, c.owner_shop_id from collectives c
-     join collective_members m on m.collective_id = c.id where m.shop_id = $1 order by c.created_at`,
+export async function getMembers(shopId: string): Promise<MemberRow[]> {
+  const rows = await q<MemberRow & { perms: unknown }>(
+    "select id, name, username, title, phone, perms, active, created_at::text as created_at from members where shop_id=$1 order by created_at",
     [shopId]
   );
-  const out: CollectiveView[] = [];
-  for (const c of cols) {
-    const members = await q<CollectiveView["members"][number]>(
-      `select s.id as shop_id, s.name, s.city, s.hours_per_day, s.days_per_week,
-        coalesce((select sum(o.est_hours) from orders o where o.shop_id=s.id and o.status in ('baru','dikerjakan')),0)::float as load
-       from collective_members m join shops s on s.id=m.shop_id where m.collective_id=$1 order by m.joined_at`,
-      [c.id]
-    );
-    const orders = await q<Omit<CollectiveView["orders"][number], "allocations">>(
-      `select g.id, g.title, g.client_name, g.quantity, g.unit_price, g.hours_per_unit, g.due_date::text as due_date, s.name as coordinator
-       from group_orders g join shops s on s.id = g.coordinator_shop_id where g.collective_id=$1 order by g.due_date`,
-      [c.id]
-    );
-    const withAlloc = [];
-    for (const o of orders) {
-      const allocations = await q<CollectiveView["orders"][number]["allocations"][number]>(
-        `select a.id, a.shop_id, s.name, a.quantity, a.status from group_allocations a join shops s on s.id=a.shop_id where a.group_order_id=$1 order by a.quantity desc`,
-        [o.id]
-      );
-      withAlloc.push({ ...o, allocations });
-    }
-    out.push({ ...c, members, orders: withAlloc });
-  }
-  return out;
+  return rows.map((r) => ({ ...r, perms: normalizePerms(r.perms) }));
+}
+
+export type TaskRow = {
+  id: string;
+  order_id: string;
+  assignee_id: string;
+  quantity: number;
+  due_date: string | null;
+  note: string;
+  status: "todo" | "proses" | "selesai";
+  started_at: string | null;
+  done_at: string | null;
+  created_at: string;
+  order_title: string;
+  order_details: string;
+  order_qty: number;
+  order_price: number;
+  order_status: string;
+  order_due: string | null;
+  customer_name: string;
+  customer_contact: string;
+};
+
+export const getTasks = (shopId: string, assigneeId?: string) =>
+  q<TaskRow>(
+    `select t.id, t.order_id, t.assignee_id, t.quantity, t.due_date::text as due_date, t.note, t.status,
+            to_char(t.started_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') as started_at,
+            to_char(t.done_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') as done_at, t.created_at::text as created_at,
+            o.title as order_title, o.details as order_details, o.quantity as order_qty, o.price_total as order_price,
+            o.status as order_status, o.due_date::text as order_due, o.customer_name, o.customer_contact
+     from tasks t join orders o on o.id=t.order_id
+     where t.shop_id=$1 and ($2::text is null or t.assignee_id=$2)
+     order by (t.status='selesai'), coalesce(t.due_date, date '2999-01-01'), t.created_at`,
+    [shopId, assigneeId ?? null]
+  );
+
+/* ---------- Keuangan per rentang tanggal (dihitung di database, akurat) ---------- */
+
+export const getTransactionsRange = (shopId: string, from: string, to: string) =>
+  q<Transaction>(
+    `select id, shop_id, kind, amount, note, category, tx_date::text as tx_date, order_id from transactions
+     where shop_id=$1 and tx_date between $2::date and $3::date order by tx_date desc, created_at desc`,
+    [shopId, from, to]
+  );
+
+export async function getFinanceTotals(shopId: string, from: string, to: string) {
+  const [r] = await q<{ income: number; expense: number; count: number }>(
+    `select coalesce(sum(amount) filter (where kind='masuk'),0)::bigint::float as income,
+            coalesce(sum(amount) filter (where kind='keluar'),0)::bigint::float as expense,
+            count(*)::int as count
+     from transactions where shop_id=$1 and tx_date between $2::date and $3::date`,
+    [shopId, from, to]
+  );
+  return r;
 }
 
 export const getPublicShop = (slug: string) =>
@@ -108,7 +146,7 @@ export const getDirectory = (term: string) =>
        (select count(*) from products p where p.shop_id=s.id and p.visible)::int as products,
        (select string_agg(distinct p.category, ', ') from products p where p.shop_id=s.id and p.visible) as categories
      from shops s
-     where s.published = true and ($1 = '' or s.name ilike $2 or s.city ilike $2 or s.tagline ilike $2
+     where s.published = true and not exists (select 1 from users u where u.id = s.user_id and u.email like '%@coba.lumelle.id') and ($1 = '' or s.name ilike $2 or s.city ilike $2 or s.tagline ilike $2
        or exists (select 1 from products p where p.shop_id=s.id and p.visible and (p.name ilike $2 or p.category ilike $2 or p.tags ilike $2)))
      order by s.created_at limit 60`,
     [term, `%${term}%`]

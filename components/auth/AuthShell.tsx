@@ -4,7 +4,7 @@ import { Logo } from "@/components/ui";
 export function AuthShell({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
     <main className="paper-grain grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
-      <aside className="relative hidden overflow-hidden bg-sea p-12 text-paper lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative hidden overflow-hidden bg-grad-dusk p-12 text-paper lg:flex lg:flex-col lg:justify-between">
         <Link href="/" className="relative z-10 [&_span]:!text-paper"><Logo /></Link>
         <svg className="absolute inset-0 h-full w-full opacity-[.13]" preserveAspectRatio="none" viewBox="0 0 400 600" aria-hidden>
           {Array.from({ length: 22 }).map((_, i) => (

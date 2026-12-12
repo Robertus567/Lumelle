@@ -1,5 +1,6 @@
 "use server";
-import { requireShop } from "../auth";
+import { requireShop, guard } from "../auth";
+import { DEFAULT_CATEGORIES, cleanOption } from "../options";
 import { askGemini, aiUsageToday, S } from "../gemini";
 import { parseCostText, parseOrderText, type ParsedOrder } from "../parse";
 import type { CostItem } from "../pricing";
@@ -17,7 +18,9 @@ export async function getAiStatus() {
 
 /* 1. Harga Adil: ketikan bebas -> daftar bahan (AI hanya membaca, hitungan oleh kode) */
 export async function aiReadCosts(text: string): Promise<Out<{ items: CostItem[]; units: number; hoursPerUnit: number }>> {
-  const shop = await requireShop();
+  const actor = await guard("harga.pakai");
+  if (!actor) throw new Error("Akses ditolak");
+  const shop = actor.shop;
   const input = text.trim().slice(0, 800);
   const local = parseCostText(input);
   const r = await askGemini<{ items: CostItem[]; units: number; total_hours: number }>({
@@ -59,25 +62,29 @@ export type PhotoSheet = {
   care: string;
 };
 
-export async function aiProductFromPhoto(dataUrl: string, hint: string): Promise<Out<PhotoSheet | null>> {
-  const shop = await requireShop();
+export async function aiProductFromPhoto(dataUrl: string, hint: string, categories: string[] = []): Promise<Out<PhotoSheet | null>> {
+  const actor = await guard("produk.kelola");
+  if (!actor) throw new Error("Akses ditolak");
+  const shop = actor.shop;
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m || m[2].length > 400_000) {
     return { data: null, source: "hemat", note: "Foto tidak valid atau terlalu besar." };
   }
+  const cats = Array.from(new Set([...DEFAULT_CATEGORIES, ...categories.map(cleanOption).filter(Boolean)])).slice(0, 40);
   const r = await askGemini<PhotoSheet>({
+    cacheKeyExtra: cats.join(","),
     shopId: shop.id,
     feature: "foto",
     kind: "vision",
     system:
-      "Kamu asisten katalog untuk pengrajin crochet Indonesia. Lihat foto karya rajut lalu isi lembar produk dalam Bahasa Indonesia yang hangat, jujur, tidak berlebihan, tanpa emoji. Deskripsi 2–3 kalimat untuk pembeli (bahan yang terlihat, ukuran perkiraan, kegunaan). category salah satu: boneka, tas, dompet, gantungan, topi, syal, tatakan, bunga, aksesori, lainnya. tags 3–5 kata kunci dipisah koma. est_hours perkiraan jam merajut untuk satu buah. Jika foto bukan karya rajut, isi name dengan 'Bukan karya rajut'.",
+      `Kamu asisten katalog untuk pengrajin crochet Indonesia. Lihat foto karya rajut lalu isi lembar produk dalam Bahasa Indonesia yang hangat, jujur, tidak berlebihan, tanpa emoji. Deskripsi 2–3 kalimat untuk pembeli (bahan yang terlihat, ukuran perkiraan, kegunaan). category salah satu: ${cats.join(", ")}. tags 3–5 kata kunci dipisah koma. est_hours perkiraan jam merajut untuk satu buah. Jika foto bukan karya rajut, isi name dengan 'Bukan karya rajut'.`,
     parts: [
       { inlineData: { mimeType: m[1], data: m[2] } },
       { text: hint ? `Catatan pengrajin: ${hint.slice(0, 200)}` : "Isi lembar produk." },
     ],
     schema: S.obj({
       name: S.str(),
-      category: S.enum(["boneka", "tas", "dompet", "gantungan", "topi", "syal", "tatakan", "bunga", "aksesori", "lainnya"]),
+      category: S.enum(cats),
       description: S.str(),
       colors: S.str(),
       tags: S.str(),
@@ -93,7 +100,9 @@ export async function aiProductFromPhoto(dataUrl: string, hint: string): Promise
 
 /* 3. Rapikan chat WA -> kartu pesanan */
 export async function aiReadOrderChat(text: string): Promise<Out<ParsedOrder>> {
-  const shop = await requireShop();
+  const actor = await guard("pesanan.kelola");
+  if (!actor) throw new Error("Akses ditolak");
+  const shop = actor.shop;
   const input = text.trim().slice(0, 1200);
   const local = parseOrderText(input);
   const today = isoDate(new Date());
@@ -134,7 +143,9 @@ export async function aiReadOrderChat(text: string): Promise<Out<ParsedOrder>> {
 export type ProfileCopy = { eyebrow: string; title: string; subtitle: string; about_title: string; about_body: string };
 
 export async function aiWriteProfile(answers: { since: string; special: string; buyers: string; tone: string }): Promise<Out<ProfileCopy>> {
-  const shop = await requireShop();
+  const actor = await guard("website.ubah");
+  if (!actor) throw new Error("Akses ditolak");
+  const shop = actor.shop;
   const a = {
     since: answers.since.slice(0, 60),
     special: answers.special.slice(0, 300),
@@ -170,7 +181,9 @@ export async function aiWriteProfile(answers: { since: string; special: string; 
 export type Advice = { headline: string; tips: { title: string; body: string }[] };
 
 export async function aiWeeklyAdvice(): Promise<Out<Advice>> {
-  const shop = await requireShop();
+  const actor = await guard("owner");
+  if (!actor) throw new Error("Akses ditolak");
+  const shop = actor.shop;
   const [stats] = await q<{ active: number; late: number; unpaid: number; low: number; income: number; expense: number; products: number; underpriced: number }>(
     `select
       (select count(*) from orders where shop_id=$1 and status in ('baru','dikerjakan'))::int as active,
@@ -186,7 +199,7 @@ export async function aiWeeklyAdvice(): Promise<Out<Advice>> {
   const tips: Advice["tips"] = [];
   if (stats.underpriced) tips.push({ title: "Ada harga di bawah modal", body: `${stats.underpriced} produk dijual lebih murah dari harga pokoknya. Buka Harga Adil dan perbarui harganya.` });
   if (stats.late) tips.push({ title: "Pesanan melewati tenggat", body: `${stats.late} pesanan sudah lewat tanggal janji. Kabari pembeli lebih dulu dan tawarkan tanggal baru yang jujur.` });
-  if (stats.low) tips.push({ title: "Benang hampir habis", body: `${stats.low} bahan di gudang di bawah batas aman. Kulakan sekarang supaya pesanan tidak tertunda.` });
+  if (stats.low) tips.push({ title: "Benang hampir habis", body: `${stats.low} barang di persediaan di bawah batas aman. Kulakan sekarang supaya pesanan tidak tertunda.` });
   if (stats.unpaid) tips.push({ title: "Tagihan belum lunas", body: `${stats.unpaid} pesanan sudah jadi tapi belum dibayar. Kirim pengingat sopan lewat WhatsApp.` });
   if (stats.active === 0) tips.push({ title: "Papan pesanan kosong", body: "Bagikan link website tokomu ke grup WhatsApp dan status supaya ada pesanan baru." });
   const fallback: Advice = {

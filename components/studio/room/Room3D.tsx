@@ -1,0 +1,487 @@
+"use client";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-three/drei";
+import * as THREE from "three";
+import { Lock } from "lucide-react";
+import { NAV, type StationKey } from "../nav";
+import { SPOTS, ROOM, corners, center, type Vec } from "./layout";
+import {
+  RoomShell,
+  WebsiteDesk,
+  WallCalendar,
+  Corkboard,
+  ProductShelf,
+  PricingDesk,
+  MoneyCorner,
+  StorageCabinet,
+  KeyRack,
+  TeamTable,
+  CozyCorner,
+  Padlock,
+} from "./objects";
+import { play } from "@/lib/client/sfx";
+
+export type Insets = { top: number; right: number; bottom: number; left: number };
+export type MoveInput = { f: number; s: number };
+
+type Props = {
+  focus: StationKey | null;
+  mode: "lihat" | "jalan";
+  locked: StationKey[];
+  hiddenStations?: StationKey[];
+  onPick: (k: StationKey) => void;
+  paused: boolean;
+  insets: Insets;
+  move: React.RefObject<MoveInput>;
+  notes: number;
+  quality: "low" | "high";
+  /** Dipasang di halaman lain (Beranda): roda mouse & sentuhan tetap menggulir halaman. */
+  embed?: boolean;
+};
+
+const STATION_MESH: Record<StationKey, React.FC<{ notes?: number }>> = {
+  website: WebsiteDesk,
+  ringkasan: WallCalendar,
+  pesanan: ({ notes }) => <Corkboard notes={notes} />,
+  produk: ProductShelf,
+  harga: PricingDesk,
+  keuangan: MoneyCorner,
+  persediaan: StorageCabinet,
+  pengguna: KeyRack,
+  tugas: TeamTable,
+  pengaturan: CozyCorner,
+};
+
+const v3 = (v: Vec) => new THREE.Vector3(...v);
+
+/* ---------- Hitung jarak kamera supaya semua titik muat di area bebas layar ---------- */
+function applyOffset(cam: THREE.PerspectiveCamera, W: number, H: number, ins: Insets) {
+  const dx = ins.left - ins.right;
+  const dy = ins.top - ins.bottom;
+  const fw = W + Math.abs(dx);
+  const fh = H + Math.abs(dy);
+  cam.setViewOffset(fw, fh, dx >= 0 ? 0 : -dx, dy >= 0 ? 0 : -dy, W, H);
+  cam.updateProjectionMatrix();
+}
+
+function fitDistance(points: THREE.Vector3[], target: THREE.Vector3, dir: THREE.Vector3, fov: number, W: number, H: number, ins: Insets, pad = 18) {
+  const cam = new THREE.PerspectiveCamera(fov, W / H, 0.05, 300);
+  applyOffset(cam, W, H, ins);
+  const p = new THREE.Vector3();
+  const ok = (d: number) => {
+    cam.position.copy(target).addScaledVector(dir, d);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    for (const pt of points) {
+      p.copy(pt).project(cam);
+      if (p.z > 1) return false;
+      const x = ((p.x + 1) / 2) * W;
+      const y = ((1 - p.y) / 2) * H;
+      if (x < ins.left + pad || x > W - ins.right - pad || y < ins.top + pad || y > H - ins.bottom - pad) return false;
+    }
+    return true;
+  };
+  let lo = 0.5;
+  let hi = 90;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/* ---------- Kamera: mode lihat (terbang ke benda) ---------- */
+function ViewRig({ focus, insets, enabled, embed }: { focus: StationKey | null; insets: Insets; enabled: boolean; embed?: boolean }) {
+  const ref = useRef<CameraControls>(null);
+  const { size, camera } = useThree();
+  const token = useRef(0);
+
+  useEffect(() => {
+    applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
+  }, [camera, size.width, size.height, insets]);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !embed) return;
+    const A = CameraControlsImpl.ACTION;
+    c.mouseButtons.wheel = A.NONE;
+    c.mouseButtons.right = A.NONE;
+    c.mouseButtons.middle = A.NONE;
+    c.touches.one = A.NONE;
+    c.touches.two = A.NONE;
+    c.touches.three = A.NONE;
+  }, [embed]);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !enabled) return;
+    const my = ++token.current;
+    const W = size.width;
+    const H = size.height;
+    const cam = camera as THREE.PerspectiveCamera;
+    let target: THREE.Vector3;
+    let dir: THREE.Vector3;
+    let points: THREE.Vector3[];
+    if (focus && focus !== "ringkasan") {
+      const s = SPOTS[focus];
+      target = v3(center(s.box));
+      dir = v3(s.dir).normalize();
+      points = corners(s.box).map(v3);
+    } else {
+      const all = Object.values(SPOTS).flatMap((s) => corners(s.box));
+      const box = new THREE.Box3().setFromPoints(all.map(v3));
+      target = box.getCenter(new THREE.Vector3());
+      target.y = 1.2;
+      const freeAspect = Math.max(0.3, (W - insets.left - insets.right) / Math.max(1, H - insets.top - insets.bottom));
+      const t = THREE.MathUtils.clamp((freeAspect - 0.55) / (1.7 - 0.55), 0, 1);
+      dir = new THREE.Vector3().lerpVectors(new THREE.Vector3(0.02, 1.55, 1), new THREE.Vector3(0.16, 0.6, 1), t).normalize();
+      points = all.map(v3);
+    }
+    const d = fitDistance(points, target, dir, cam.fov, W, H, insets, focus ? 24 : 12);
+    const pos = target.clone().addScaledVector(dir, d);
+    // Jangan menembus dinding saat fokus ke benda di dinding samping
+    pos.x = THREE.MathUtils.clamp(pos.x, -ROOM.x + 0.3, ROOM.x - 0.3);
+    c.minAzimuthAngle = -Infinity;
+    c.maxAzimuthAngle = Infinity;
+    c.minPolarAngle = 0;
+    c.maxPolarAngle = Math.PI;
+    c.minDistance = 0.1;
+    c.maxDistance = 200;
+    void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, true).then(() => {
+      if (token.current !== my) return;
+      const az = Math.atan2(dir.x, dir.z);
+      const polar = Math.acos(THREE.MathUtils.clamp(dir.y, -1, 1));
+      c.minAzimuthAngle = az - 0.5;
+      c.maxAzimuthAngle = az + 0.5;
+      c.minPolarAngle = Math.max(0.15, polar - 0.35);
+      c.maxPolarAngle = Math.min(1.45, polar + 0.2);
+      c.minDistance = d * 0.55;
+      c.maxDistance = d * 1.25;
+    });
+  }, [focus, insets, size.width, size.height, camera, enabled]);
+
+  return (
+    <CameraControls
+      ref={ref}
+      enabled={enabled}
+      makeDefault
+      smoothTime={0.55}
+      draggingSmoothTime={0.12}
+      truckSpeed={0}
+      dollySpeed={0.4}
+    />
+  );
+}
+
+/* ---------- Kamera: mode jalan (WASD/panah, seret untuk menoleh) ---------- */
+function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: Insets }) {
+  const { camera, gl, size } = useThree();
+  const yaw = useRef(0);
+  const pitch = useRef(-0.08);
+  const keys = useRef<Record<string, boolean>>({});
+  const stepT = useRef(0);
+  const blocks = useMemo(() => Object.values(SPOTS).flatMap((s) => s.block ?? []), []);
+
+  useEffect(() => {
+    applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
+  }, [camera, size.width, size.height, insets]);
+
+  useEffect(() => {
+    camera.position.set(0.4, 1.62, 4.6);
+    yaw.current = 0;
+    pitch.current = -0.1;
+    const el = gl.domElement;
+    let drag = false;
+    let lx = 0;
+    let ly = 0;
+    const down = (e: PointerEvent) => {
+      drag = true;
+      lx = e.clientX;
+      ly = e.clientY;
+    };
+    const mv = (e: PointerEvent) => {
+      if (!drag) return;
+      const k = e.pointerType === "mouse" ? 0.0042 : 0.0065;
+      yaw.current -= (e.clientX - lx) * k;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - (e.clientY - ly) * k, -1.1, 0.8);
+      lx = e.clientX;
+      ly = e.clientY;
+    };
+    const up = () => (drag = false);
+    const kd = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        keys.current[k] = true;
+        e.preventDefault();
+      }
+    };
+    const ku = (e: KeyboardEvent) => (keys.current[e.key.toLowerCase()] = false);
+    const blur = () => (keys.current = {});
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    window.addEventListener("blur", blur);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+      window.removeEventListener("blur", blur);
+    };
+  }, [camera, gl]);
+
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.05);
+    const k = keys.current;
+    let f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) + (move.current?.f ?? 0);
+    let s = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0) + (move.current?.s ?? 0);
+    f = THREE.MathUtils.clamp(f, -1, 1);
+    s = THREE.MathUtils.clamp(s, -1, 1);
+    const speed = 2.8;
+    if (f || s) {
+      const fx = -Math.sin(yaw.current);
+      const fz = -Math.cos(yaw.current);
+      let nx = camera.position.x + (fx * f + -fz * s) * speed * dt;
+      let nz = camera.position.z + (fz * f + fx * s) * speed * dt;
+      nx = THREE.MathUtils.clamp(nx, -ROOM.x + 0.55, ROOM.x - 0.55);
+      nz = THREE.MathUtils.clamp(nz, ROOM.zBack + 0.6, ROOM.zFront - 0.3);
+      for (const [bx, bz, r] of blocks) {
+        const dx = nx - bx;
+        const dz = nz - bz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < r) {
+          nx = bx + (dx / (dist || 1)) * r;
+          nz = bz + (dz / (dist || 1)) * r;
+        }
+      }
+      camera.position.x = nx;
+      camera.position.z = nz;
+      stepT.current += dt;
+      camera.position.y = 1.62 + Math.sin(stepT.current * 11) * 0.025;
+      if (stepT.current > 0.42) {
+        stepT.current = 0;
+        play("step");
+      }
+    }
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
+    camera.quaternion.slerp(q, 1 - Math.exp(-dt * 18));
+  });
+  return null;
+}
+
+/* ---------- Stasiun yang bisa diklik ---------- */
+function Station({
+  k,
+  locked,
+  active,
+  hovered,
+  setHovered,
+  onPick,
+  children,
+}: {
+  k: StationKey;
+  locked: boolean;
+  active: boolean;
+  hovered: boolean;
+  setHovered: (k: StationKey | null) => void;
+  onPick: (k: StationKey) => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const c = useMemo(() => v3(center(SPOTS[k].box)), [k]);
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const t = hovered && !active ? 1.03 : 1;
+    const s = THREE.MathUtils.damp(g.scale.x, t, 12, dt);
+    g.scale.setScalar(s);
+    // skala dari titik tengah benda, bukan dari titik nol dunia
+    g.position.set(c.x * (1 - s), 0, c.z * (1 - s));
+  });
+  return (
+    <group
+      ref={ref}
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation();
+        setHovered(k);
+        document.body.style.cursor = locked ? "not-allowed" : "pointer";
+      }}
+      onPointerOut={() => {
+        setHovered(null);
+        document.body.style.cursor = "";
+      }}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
+        if (e.delta > 6) return; // bukan klik, melainkan seret kamera
+        onPick(k);
+      }}
+    >
+      {children}
+    </group>
+  );
+}
+
+/* ---------- Label DOM yang mengikuti benda ---------- */
+function LabelProjector({ els, mode }: { els: React.RefObject<Partial<Record<StationKey, HTMLElement | null>>>; mode: "lihat" | "jalan" }) {
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    for (const [key, el] of Object.entries(els.current ?? {})) {
+      if (!el) continue;
+      const s = SPOTS[key as StationKey];
+      v.set(...s.label);
+      const dist = v.distanceTo(camera.position);
+      v.project(camera);
+      const behind = v.z > 1 || (mode === "jalan" && dist > 7.5);
+      const x = ((v.x + 1) / 2) * size.width;
+      const y = ((1 - v.y) / 2) * size.height;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      el.dataset.behind = behind ? "1" : "0";
+    }
+  });
+  return null;
+}
+
+function ShadowOnce({ on }: { on: boolean }) {
+  const { gl } = useThree();
+  const n = useRef(0);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    n.current = 0;
+  }, [gl, on]);
+  useFrame(() => {
+    if (n.current < 4) {
+      gl.shadowMap.needsUpdate = true;
+      n.current++;
+    }
+  });
+  return null;
+}
+
+export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed }: Props) {
+  const [hovered, setHovered] = useState<StationKey | null>(null);
+  const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
+  const labelEls = useRef<Partial<Record<StationKey, HTMLElement | null>>>({});
+  const shadows = quality === "high";
+  const lockedSet = useMemo(() => new Set(locked), [locked]);
+  const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
+  const showLabels = mode === "jalan" || !focus || focus === "ringkasan";
+
+  useEffect(() => () => void (document.body.style.cursor = ""), []);
+
+  const pick = (k: StationKey) => {
+    play(lockedSet.has(k) ? "error" : "focus");
+    onPick(k);
+  };
+
+  return (
+    <div className="absolute inset-0">
+      <Canvas
+        shadows={shadows ? "soft" : false}
+        dpr={dpr}
+        frameloop={paused ? "never" : "always"}
+        camera={{ fov: 46, near: 0.05, far: 120, position: [2, 9, 14] }}
+        gl={{ antialias: quality === "high", powerPreference: "high-performance", preserveDrawingBuffer: false }}
+        onPointerMissed={() => setHovered(null)}
+        style={{ touchAction: embed ? "pan-y" : "none" }}
+      >
+        <color attach="background" args={["#F3E3DE"]} />
+        <fog attach="fog" args={["#F3E3DE", 26, 60]} />
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(quality === "high" ? 1.6 : 1.25)} flipflops={2} />
+        <hemisphereLight args={["#FFF6EC", "#C9A487", 1.15]} />
+        <ambientLight intensity={0.35} />
+        <directionalLight
+          position={[-6, 11, 7]}
+          intensity={1.55}
+          color="#FFF1DE"
+          castShadow={shadows}
+          shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-11}
+          shadow-camera-right={11}
+          shadow-camera-top={9}
+          shadow-camera-bottom={-9}
+          shadow-camera-near={1}
+          shadow-camera-far={40}
+          shadow-bias={-0.0006}
+          shadow-normalBias={0.03}
+        />
+        <pointLight position={[-1.1, 3.9, -2.0]} intensity={6} distance={7} color="#FFD9A0" />
+        <pointLight position={[3.0, 3.9, -0.6]} intensity={5} distance={6} color="#FFD3DD" />
+        {shadows && <ShadowOnce on={shadows} />}
+        <Suspense fallback={null}>
+          <RoomShell quality={quality} />
+          {visible.map((n) => {
+            const Mesh = STATION_MESH[n.key];
+            const isLocked = lockedSet.has(n.key);
+            return (
+              <Station
+                key={n.key}
+                k={n.key}
+                locked={isLocked}
+                active={focus === n.key}
+                hovered={hovered === n.key}
+                setHovered={setHovered}
+                onPick={pick}
+              >
+                <Mesh notes={notes} />
+                {isLocked && <Padlock position={[SPOTS[n.key].label[0], SPOTS[n.key].label[1] - 0.35, SPOTS[n.key].label[2] + 0.05]} />}
+              </Station>
+            );
+          })}
+        </Suspense>
+        {mode === "jalan" ? <WalkRig move={move} insets={insets} /> : <ViewRig focus={focus} insets={insets} enabled={!paused} embed={embed} />}
+        <LabelProjector els={labelEls} mode={mode} />
+      </Canvas>
+
+      {/* Label nama fitur di atas benda */}
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden={!showLabels}>
+        {visible.map((n) => {
+          const isLocked = lockedSet.has(n.key);
+          const hot = hovered === n.key;
+          return (
+            <div
+              key={n.key}
+              ref={(el) => {
+                labelEls.current[n.key] = el;
+              }}
+              className="absolute top-0 left-0 will-change-transform data-[behind=1]:invisible"
+            >
+              <button
+                type="button"
+                tabIndex={showLabels ? 0 : -1}
+                onClick={() => pick(n.key)}
+                onPointerEnter={() => setHovered(n.key)}
+                onPointerLeave={() => setHovered(null)}
+                className={
+                  "mb-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full py-1.5 pr-3.5 pl-2 text-[0.88rem] font-semibold shadow-[0_10px_24px_-12px_rgba(36,27,47,.6)] transition-all duration-300 " +
+                  (showLabels ? "pointer-events-auto opacity-100" : "pointer-events-none translate-y-1 opacity-0") +
+                  (isLocked
+                    ? " bg-[#ece8ef]/95 text-[#6f6880]"
+                    : hot
+                      ? " scale-105 bg-ink text-white"
+                      : " bg-white/95 text-ink")
+                }
+              >
+                <span
+                  className="grid h-6 w-6 place-items-center rounded-full text-white"
+                  style={{ background: isLocked ? "#8c8699" : n.accent }}
+                >
+                  {isLocked ? <Lock size={13} /> : <n.icon size={13} />}
+                </span>
+                {n.label}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

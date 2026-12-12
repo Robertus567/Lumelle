@@ -52,6 +52,7 @@ export type Order = {
   due_date: string | null;
   status: OrderStatus;
   source: "web" | "manual" | "chat" | "kolektif";
+  assigned?: number;
   paid: boolean;
   allocation_id: string | null;
   created_at: string;
@@ -66,6 +67,7 @@ export type Material = {
   qty: number;
   min_qty: number;
   price_per_unit: number;
+  kind: "bahan" | "alat";
 };
 
 export type Transaction = {
@@ -74,6 +76,7 @@ export type Transaction = {
   kind: "masuk" | "keluar";
   amount: number;
   note: string;
+  category: string;
   tx_date: string;
   order_id: string | null;
 };

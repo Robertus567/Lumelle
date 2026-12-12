@@ -45,13 +45,17 @@ async function migrate(db: Db) {
   const rows = await db.query("select value from lumelle_meta where key = 'schema'");
   if (rows[0]?.value === String(SCHEMA_VERSION)) return;
   for (const stmt of SCHEMA_STATEMENTS) await db.query(stmt);
-  await db.query(
-    "insert into lumelle_meta (key, value) values ('schema', $1) on conflict (key) do update set value = excluded.value",
+  // Hanya satu proses yang "menang" menaikkan versi; dia yang menyiapkan data demo.
+  const won = await db.query(
+    `insert into lumelle_meta (key, value) values ('schema', $1)
+     on conflict (key) do update set value = excluded.value where lumelle_meta.value <> excluded.value
+     returning key`,
     [String(SCHEMA_VERSION)]
   );
-  if (process.env.SEED_DEMO !== "false") {
+  if (won.length && process.env.SEED_DEMO !== "false") {
     const { seedDemo } = await import("./seed");
-    await seedDemo(db.query);
+    // Versi skema berubah: data demo lama dibuat ulang supaya sesuai fitur terbaru.
+    await seedDemo(db.query, rows.length > 0);
   }
 }
 

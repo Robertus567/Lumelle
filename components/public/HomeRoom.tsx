@@ -1,0 +1,245 @@
+"use client";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, MousePointerClick, RotateCcw, UserRound, BadgeCheck } from "lucide-react";
+import { NAV, navOf, type StationKey } from "@/components/studio/nav";
+import { startDemo } from "@/lib/actions/auth";
+import { YarnLoader, cx } from "@/components/ui";
+import { play } from "@/lib/client/sfx";
+import type { Insets, MoveInput } from "@/components/studio/room/Room3D";
+
+const Room3D = dynamic(() => import("@/components/studio/room/Room3D"), {
+  ssr: false,
+  loading: () => (
+    <div className="absolute inset-0 grid place-items-center">
+      <div className="flex flex-col items-center gap-3 text-berry">
+        <YarnLoader size={36} />
+        <p className="text-[0.95rem] font-medium text-ink-2">Menata ruang rajut…</p>
+      </div>
+    </div>
+  ),
+});
+
+/** Contoh singkat apa yang bisa dicoba di tiap benda (data toko contoh "Kait & Kasih"). */
+const TRY: Record<StationKey, string> = {
+  ringkasan: "Lihat pesanan, tugas, stok, dan uang hari ini dalam satu layar.",
+  pesanan: "Ada 6 pesanan contoh. Coba geser tahapnya atau tempel chat WhatsApp jadi pesanan.",
+  produk: "Rak berisi 6 karya. Coba tambah produk baru, AI bantu menulis deskripsinya.",
+  harga: "Hitung harga Boneka Beruang: bahan, jam merajut, dan untung dihitung otomatis.",
+  persediaan: "Ada benang yang hampir habis. Coba catat pembelian, otomatis masuk Keuangan.",
+  keuangan: "Riwayat uang setahun penuh. Coba filter 7 hari, 1 bulan, atau 1 tahun.",
+  website: "Ubah website toko dengan seret-lepas, lalu lihat hasilnya di HP dan laptop.",
+  tugas: "Bagi pesanan 20 gantungan kunci ke Sari dan Dimas, lalu lihat rekapnya.",
+  pengguna: "Buat akun karyawan dan centang fitur apa saja yang boleh mereka buka.",
+  pengaturan: "Ubah profil toko, jam kerja, ukuran huruf, dan suara.",
+};
+
+function webglOk() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [onScreen, setOnScreen] = useState(false);
+  const [gl, setGl] = useState<boolean | null>(null);
+  const [focus, setFocus] = useState<StationKey | null>(null);
+  const [size, setSize] = useState({ w: 1000, h: 560 });
+  const [going, setGoing] = useState<string | null>(null);
+  const move = useRef<MoveInput>({ f: 0, s: 0 });
+
+  useEffect(() => {
+    setGl(webglOk());
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        setOnScreen(e.isIntersecting);
+        if (e.isIntersecting) setNear(true);
+      },
+      { rootMargin: "300px 0px" }
+    );
+    io.observe(el);
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => {
+      io.disconnect();
+      ro.disconnect();
+    };
+  }, []);
+
+  const wide = size.w >= 760;
+  const insets: Insets = useMemo(
+    () =>
+      focus
+        ? wide
+          ? { top: 24, right: 380, bottom: 24, left: 24 }
+          : { top: 16, right: 12, bottom: 236, left: 12 }
+        : { top: wide ? 30 : 56, right: 12, bottom: wide ? 70 : 96, left: 12 },
+    [focus, wide]
+  );
+
+  const item = focus ? navOf(focus) : null;
+
+  return (
+    <div
+      ref={box}
+      className="relative h-[560px] overflow-hidden rounded-[30px] bg-[#F3E3DE] shadow-[0_40px_80px_-40px_rgba(20,10,30,.7)] ring-1 ring-white/20 sm:h-[600px] lg:h-[640px]"
+    >
+      {gl === false ? (
+        <div className="grid h-full place-items-center p-6">{fallback}</div>
+      ) : (
+        near && (
+          <Room3D
+            focus={focus}
+            mode="lihat"
+            locked={[]}
+            onPick={(k) => setFocus((f) => (f === k ? f : k))}
+            paused={!onScreen}
+            insets={insets}
+            move={move}
+            notes={4}
+            quality="low"
+            embed
+          />
+        )
+      )}
+
+      {/* Petunjuk saat belum memilih */}
+      <AnimatePresence>
+        {!focus && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+          >
+            <p className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[0.9rem] font-semibold text-ink shadow-[var(--shadow-2)]">
+              <MousePointerClick size={16} className="text-berry" /> Klik benda mana saja untuk mencobanya
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!focus && (
+        <div className="absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-center gap-2 bg-gradient-to-t from-[#2a1830]/55 to-transparent p-4 pt-10">
+          <DemoButton next="/studio" as="o" going={going} setGoing={setGoing} className="btn-primary">
+            Masuk ke ruang coba <ArrowRight size={18} />
+          </DemoButton>
+          <DemoButton next="/studio" as="m" going={going} setGoing={setGoing} className="border border-white/60 bg-white/15 text-white backdrop-blur hover:bg-white/25">
+            <UserRound size={17} /> Coba sebagai karyawan
+          </DemoButton>
+        </div>
+      )}
+
+      {/* Kartu fitur terpilih */}
+      <AnimatePresence>
+        {item && (
+          <motion.aside
+            key={item.key}
+            initial={wide ? { opacity: 0, x: 24 } : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={wide ? { opacity: 0, x: 24 } : { opacity: 0, y: 24 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className={cx(
+              "absolute z-30 rounded-[24px] bg-white text-ink shadow-[var(--shadow-3)]", wide ? "p-5" : "p-4",
+              wide ? "top-1/2 right-5 w-[340px] -translate-y-1/2" : "inset-x-3 bottom-3"
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white" style={{ background: item.accent }}>
+                <item.icon size={21} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[0.8rem] font-semibold tracking-wide text-ink-3 uppercase">{item.object}</p>
+                <h3 className="font-display text-[1.45rem] leading-tight">{item.label}</h3>
+              </div>
+            </div>
+            {wide && <p className="mt-3 text-[0.98rem] leading-relaxed text-ink-2">{item.what}</p>}
+            <p className="mt-3 flex gap-2 rounded-[14px] bg-paper-2 p-3 text-[0.9rem] leading-snug text-ink-2">
+              <BadgeCheck size={17} className="mt-0.5 shrink-0 text-teal" />
+              <span>{TRY[item.key]}</span>
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <DemoButton next={item.href} as="o" going={going} setGoing={setGoing} className="btn-primary flex-1">
+                Coba {item.label} <ArrowRight size={17} />
+              </DemoButton>
+              <button
+                className="btn btn-ghost btn-icon"
+                onClick={() => {
+                  play("close");
+                  setFocus(null);
+                }}
+                aria-label="Lihat seluruh ruangan"
+                title="Lihat seluruh ruangan"
+              >
+                <RotateCcw size={18} />
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-9 gap-1">
+              {NAV.filter((n) => n.key !== item.key)
+                .slice(0, 9)
+                .map((n) => (
+                  <button
+                    key={n.key}
+                    onClick={() => {
+                      play("focus");
+                      setFocus(n.key);
+                    }}
+                    className="grid aspect-square w-full place-items-center rounded-[9px] transition-transform hover:scale-110"
+                    style={{ background: `${n.accent}1A`, color: n.accent }}
+                    title={n.label}
+                    aria-label={`Lihat ${n.label}`}
+                  >
+                    <n.icon size={16} />
+                  </button>
+                ))}
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {going && (
+        <div className="absolute inset-0 z-40 grid place-items-center bg-[#2a1830]/55 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 rounded-[22px] bg-white px-7 py-6 text-center shadow-[var(--shadow-3)]">
+            <YarnLoader size={34} className="text-berry" />
+            <p className="font-semibold">Menyiapkan toko contoh untukmu…</p>
+            <p className="max-w-[260px] text-[0.88rem] text-ink-2">Semua data milikmu sendiri, bebas diubah. Ada tombol untuk kembali ke Beranda.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DemoButton({
+  next,
+  as,
+  going,
+  setGoing,
+  className,
+  children,
+}: {
+  next: string;
+  as: "o" | "m";
+  going: string | null;
+  setGoing: (v: string) => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <form action={startDemo} onSubmit={() => setGoing(next)} className={cx("flex", className?.includes("flex-1") && "flex-1")}>
+      <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="as" value={as} />
+      <button className={cx("btn w-full", className)} disabled={!!going} data-sfx="click">
+        {children}
+      </button>
+    </form>
+  );
+}

@@ -1,198 +1,278 @@
 import Link from "next/link";
-import { ArrowRight, Store, Gauge, HeartHandshake, Sparkles, Leaf, Archive, Box, MousePointerClick } from "lucide-react";
+import {
+  ArrowRight,
+  ClipboardList,
+  ShoppingBag,
+  Scale,
+  Boxes,
+  Wallet,
+  ListChecks,
+  Globe,
+  KeyRound,
+  UserPlus,
+  Camera,
+  Share2,
+  Smartphone,
+  BadgePercent,
+  Footprints,
+  MousePointerClick,
+  Lock,
+  Sparkles,
+  CheckCircle2,
+} from "lucide-react";
 import { PublicHeader, PublicFooter } from "@/components/public/PublicHeader";
+import { AiShowcase } from "@/components/public/AiShowcase";
+import { ProductArt } from "@/components/ProductArt";
 import { loginDemo } from "@/lib/actions/auth";
+import { HomeRoom } from "@/components/public/HomeRoom";
 
-const pillars = [
-  {
-    icon: Store,
-    tag: "Memperluas akses pasar",
-    title: "Toko yang bisa ditemukan",
-    body: "Setiap pengrajin menerbitkan website toko sendiri lewat editor seret-lepas, tercantum di direktori Jelajah, dan menerima permintaan pesanan dari siapa saja.",
-    items: ["Website toko + 4 tema", "Lembar produk dari satu foto", "Formulir pesan & tombol WhatsApp"],
-    tone: "bg-coral-soft/70",
-  },
-  {
-    icon: Gauge,
-    tag: "Efisiensi operasional",
-    title: "Kerja rapi tanpa catatan tercecer",
-    body: "Pesanan, harga, stok benang, dan uang masuk-keluar tersimpan di satu tempat. Lumelle menghitung, mengingatkan, dan menjaga janji tanggal selesai tetap jujur.",
-    items: ["Harga Adil (gaji pengrajin ikut dihitung)", "Papan pesanan + penjaga kapasitas", "Gudang benang & keuangan otomatis"],
-    tone: "bg-sea-soft/80",
-  },
-  {
-    icon: HeartHandshake,
-    tag: "Ekonomi lokal yang inklusif",
-    title: "Pesanan besar dikerjakan bersama",
-    body: "Pengrajin rumahan membentuk kolektif. Pesanan ratusan buah dibagi otomatis sesuai sisa waktu tiap anggota, supaya tidak ada yang kewalahan dan tidak ada yang tertinggal.",
-    items: ["Pesanan Keroyokan", "Pembagian hasil sesuai porsi", "Mode Mudah: huruf & tombol lebih besar"],
-    tone: "bg-mustard-soft/80",
-  },
+const FEATURES = [
+  { icon: ClipboardList, color: "#9B2C5E", title: "Pesanan", body: "Semua pesanan dari chat, website, dan catatan sendiri ada di satu daftar. Kelihatan mana yang harus dikerjakan dulu." },
+  { icon: ShoppingBag, color: "#3E7CC2", title: "Produk", body: "Katalog karyamu dengan foto. Tinggal foto, detailnya bisa diisi otomatis oleh AI." },
+  { icon: Scale, color: "#D9841C", title: "Harga Adil", body: "Hitung harga jual dari bahan, lama merajut, dan untung. Tenagamu ikut dibayar, tidak rugi diam-diam." },
+  { icon: Boxes, color: "#5B4BB5", title: "Persediaan", body: "Catat benang, bahan, dan alat. Diberi tanda kalau hampir habis, belanjanya langsung tercatat." },
+  { icon: Wallet, color: "#1E7C74", title: "Keuangan", body: "Uang masuk dan keluar beserta grafiknya. Lihat per minggu, per bulan, atau setahun." },
+  { icon: ListChecks, color: "#6A4FB0", title: "Tim & Tugas", body: "Bagi pesanan ke karyawan, lengkap dengan tenggat dan kontak pembeli. Pantau siapa mengerjakan apa." },
+  { icon: Globe, color: "#E8708F", title: "Website Toko", body: "Bikin website toko sendiri dengan seret-taruh. Pembeli bisa langsung memesan dari sana." },
+  { icon: KeyRound, color: "#B5653A", title: "Kelola Pengguna", body: "Buat akun untuk karyawan dan atur fitur apa saja yang boleh mereka buka." },
+];
+
+const STEPS = [
+  { icon: UserPlus, title: "Daftar gratis", body: "Isi nama toko, email, dan kata sandi. Selesai dalam satu menit." },
+  { icon: Camera, title: "Foto karyamu", body: "Tambahkan produk. AI membantu menulis nama dan deskripsinya." },
+  { icon: Share2, title: "Bagikan & terima pesanan", body: "Terbitkan website toko, bagikan link-nya, lalu pantau pesanan dari studio." },
 ];
 
 export default function Home() {
   return (
-    <div className="paper-grain">
+    <div className="bg-paper">
       <PublicHeader />
       <main>
-        {/* Hero */}
-        <section className="mx-auto grid max-w-6xl gap-14 px-5 pt-16 pb-24 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:pt-24">
-          <div className="rise">
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-[0.95rem] font-semibold text-ink-2">
-              <span className="h-2 w-2 rounded-full bg-coral" /> Untuk pengrajin crochet & rajut Indonesia
-            </p>
-            <h1 className="font-display text-[2.9rem] leading-[1.02] font-semibold text-ink sm:text-[3.6rem] lg:text-[4.3rem]">
-              Rajutanmu layak dihargai, dan layak <em className="font-medium text-coral not-italic [font-style:italic]">ditemukan</em>.
-            </h1>
-            <p className="mt-7 max-w-xl text-[1.18rem] leading-relaxed text-ink-2">
-              Lumelle adalah studio digital untuk usaha crochet rumahan: hitung harga yang adil, atur pesanan dan benang, rajut bersama
-              kolektif, lalu terbitkan website toko sendiri tanpa bisa coding.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <Link href="/daftar" className="btn btn-primary">
-                Buka studio gratis <ArrowRight size={18} />
-              </Link>
-              <form action={loginDemo}>
-                <button className="btn btn-ghost">Coba akun demo</button>
-              </form>
+        {/* Sampul */}
+        <section className="relative overflow-hidden">
+          <div className="bg-aurora pointer-events-none absolute inset-0 opacity-70" />
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-5 pt-12 pb-20 md:px-8 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:pt-20 lg:pb-28">
+            <div className="rise">
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-[0.92rem] font-semibold text-berry-deep shadow-[var(--shadow-1)]">
+                <span className="h-2 w-2 rounded-full bg-grad" /> Untuk usaha rajut & crochet rumahan
+              </p>
+              <h1 className="font-display text-[2.6rem] leading-[1.04] text-ink sm:text-[3.4rem] lg:text-[4rem]">
+                Urus toko rajutmu dari <span className="text-grad">satu tempat</span>, tanpa ribet.
+              </h1>
+              <p className="mt-6 max-w-xl text-[1.13rem] leading-relaxed text-ink-2">
+                Catat pesanan, hitung harga jual yang tidak bikin rugi, pantau benang, bagi tugas ke tim, sampai punya website toko sendiri. Ada AI yang siap membantu, dan semuanya gratis.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                <form action={loginDemo}>
+                  <button className="btn btn-primary">
+                    Coba langsung, tanpa daftar <ArrowRight size={18} />
+                  </button>
+                </form>
+                <a href="#ruang" className="btn btn-ghost">
+                  Lihat ruang 3D
+                </a>
+              </div>
+              <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[0.93rem] font-medium text-ink-2">
+                <li className="flex items-center gap-1.5"><Smartphone size={16} className="text-teal" /> Bisa di HP, tanpa pasang aplikasi</li>
+                <li className="flex items-center gap-1.5"><BadgePercent size={16} className="text-marigold-deep" /> Bukan marketplace, tanpa potongan</li>
+              </ul>
             </div>
-            <p className="mt-5 text-[0.95rem] text-ink-3">Bukan marketplace: tidak ada potongan, tidak ada pembayaran di dalam aplikasi.</p>
-          </div>
 
-          {/* Komposisi kartu: potongan nyata dari aplikasi */}
-          <div className="relative mx-auto w-full max-w-[500px]" aria-hidden>
-            <div className="card relative z-10 w-[86%] -rotate-[2.5deg] p-6 shadow-[var(--shadow-3)]">
-              <p className="text-[0.9rem] font-semibold uppercase tracking-[0.12em] text-coral">Harga Adil</p>
-              <p className="mt-1 font-display text-[1.4rem] font-semibold">Boneka Beruang Madu</p>
-              <div className="mt-4 space-y-2.5 text-[0.98rem]">
-                <div className="flex justify-between"><span className="text-ink-2">Bahan</span><span className="tabular font-semibold">Rp37.000</span></div>
-                <div className="-mx-3 flex justify-between rounded-xl bg-coral-soft px-3 py-2"><span className="font-semibold text-coral-deep">Gaji kamu (8 jam)</span><span className="tabular font-bold text-coral-deep">Rp96.000</span></div>
-                <div className="flex justify-between"><span className="text-ink-2">Listrik & kemasan</span><span className="tabular font-semibold">Rp6.650</span></div>
-              </div>
-              <div className="stitch-line my-4" />
-              <div className="flex items-end justify-between">
-                <span className="text-ink-2">Saran harga</span>
-                <span className="font-display text-[1.8rem] font-semibold tabular">Rp165.000</span>
-              </div>
-            </div>
-            <div className="relative -mt-8 grid grid-cols-[1.15fr_1fr] items-start gap-4">
-              <div className="card relative z-20 mt-14 rotate-[1.5deg] p-5 shadow-[var(--shadow-3)]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="chip bg-sea-soft text-sea-deep">Keroyokan</span>
-                  <span className="text-[0.9rem] font-semibold text-ink-2">60 pcs</span>
+            {/* Kolase studio */}
+            <div className="relative mx-auto h-[420px] w-full max-w-[480px] sm:h-[460px]" aria-hidden>
+              <div className="float-y absolute top-0 left-[6%] w-[62%] rotate-[-4deg] overflow-hidden rounded-[24px] bg-white shadow-[var(--shadow-3)]">
+                <ProductArt category="boneka" seed="Beruang" className="block aspect-[4/3] w-full" />
+                <div className="p-4">
+                  <p className="font-semibold">Boneka Beruang Madu</p>
+                  <p className="text-[0.9rem] font-bold text-berry">Rp205.000</p>
                 </div>
-                {[["Kait & Kasih", 18, "#C4523A"], ["Bu Tuti", 24, "#24585A"], ["Benang Ani", 18, "#D39A35"]].map(([n, q, c]) => (
-                  <div key={n as string} className="mt-3">
-                    <div className="flex justify-between text-[0.95rem]"><span className="font-medium">{n}</span><span className="tabular text-ink-2">{q} pcs</span></div>
-                    <div className="mt-1.5 h-2 rounded-full bg-paper-2"><div className="h-2 rounded-full" style={{ width: `${(Number(q) / 24) * 100}%`, background: c as string }} /></div>
-                  </div>
-                ))}
               </div>
-              <div className="card relative z-30 ml-auto w-full -rotate-[2deg] overflow-hidden shadow-[var(--shadow-3)]">
-                <div className="flex items-center gap-1.5 border-b border-line bg-paper-2 px-3 py-2.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#e3b3a6]" /><span className="h-2.5 w-2.5 rounded-full bg-[#ead29f]" /><span className="h-2.5 w-2.5 rounded-full bg-[#b5d3c8]" />
+              <div className="absolute top-[22%] right-0 w-[56%] rotate-[3deg] rounded-[22px] bg-white p-4 shadow-[var(--shadow-3)]" style={{ animation: "float-y 7s ease-in-out infinite", animationDelay: "-2s" }}>
+                <p className="flex items-center gap-2 text-[0.8rem] font-bold tracking-[0.12em] text-teal uppercase">
+                  <ClipboardList size={14} /> Pesanan baru
+                </p>
+                <p className="mt-2 font-semibold">20 gantungan stroberi</p>
+                <p className="text-[0.88rem] text-ink-2">Dita · tenggat 28 Des</p>
+                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-paper-2">
+                  <span className="w-[40%] bg-teal" />
+                  <span className="w-[30%] bg-iris/60" />
                 </div>
-                <div className="bg-[#F6EFE4] p-5">
-                  <p className="text-[0.85rem] font-semibold text-[#6B5D52]">/s/kait-dan-kasih</p>
-                  <p className="mt-2 font-display text-[1.3rem] leading-tight font-semibold text-[#2B2420]">Rajutan tangan untuk dipeluk lama.</p>
-                  <span className="mt-4 inline-flex rounded-full bg-[#B5502F] px-3.5 py-1.5 text-[0.85rem] font-semibold text-white">Lihat karya</span>
+                <p className="mt-1.5 text-[0.78rem] text-ink-3">8 selesai · 6 dikerjakan Sari</p>
+              </div>
+              <div className="absolute bottom-[4%] left-0 w-[58%] rotate-[2deg] rounded-[22px] bg-grad-dusk p-4 text-white shadow-[var(--shadow-3)]" style={{ animation: "float-y 8s ease-in-out infinite", animationDelay: "-4s" }}>
+                <p className="text-[0.8rem] font-semibold text-white/80">Sisa bersih bulan ini</p>
+                <p className="font-display text-[2rem] leading-none">Rp2,4 jt</p>
+                <div className="mt-3 flex h-12 items-end gap-1.5">
+                  {[30, 52, 40, 68, 58, 85, 74].map((h, i) => (
+                    <span key={i} className="flex-1 rounded-t-[4px] bg-white/80" style={{ height: `${h}%` }} />
+                  ))}
                 </div>
+              </div>
+              <div className="absolute right-[4%] bottom-[14%] flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-[0.9rem] font-semibold shadow-[var(--shadow-3)]">
+                <Sparkles size={16} className="text-iris" /> AI mengisi detail produk
               </div>
             </div>
           </div>
         </section>
 
-        {/* Tiga pilar sesuai fokus subtema */}
-        <section id="fitur" className="border-y border-line bg-card/60">
-          <div className="mx-auto max-w-6xl px-5 py-24 md:px-8">
+        {/* Alur pertama kali */}
+        <section className="mx-auto max-w-6xl px-5 py-20 md:px-8">
+          <div className="max-w-2xl">
+            <p className="eyebrow text-teal">Baru pertama kali?</p>
+            <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Mulai dalam tiga langkah</h2>
+            <p className="mt-3 text-[1.08rem] text-ink-2">Tidak perlu paham teknologi. Setiap halaman di studio juga punya petunjuk &ldquo;Cara pakai&rdquo; yang bisa dibuka kapan saja.</p>
+          </div>
+          <ol className="mt-10 grid gap-5 md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="card card-hover relative overflow-hidden p-6">
+                <span className="absolute -top-4 -right-2 font-display text-[6rem] leading-none text-paper-2 select-none">{i + 1}</span>
+                <span className="relative grid h-12 w-12 place-items-center rounded-[14px] bg-grad text-white shadow-[var(--shadow-2)]">
+                  <s.icon size={22} />
+                </span>
+                <h3 className="relative mt-5 text-[1.25rem] font-semibold">{s.title}</h3>
+                <p className="relative mt-2 text-ink-2">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Fitur */}
+        <section className="bg-grad-soft py-20">
+          <div className="mx-auto max-w-6xl px-5 md:px-8">
             <div className="max-w-2xl">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-coral">Satu studio, tiga dampak</p>
-              <h2 className="mt-3 font-display text-[2.4rem] leading-[1.08] font-semibold md:text-[3rem]">Dibuat untuk cara kerja pengrajin rumahan</h2>
+              <p className="eyebrow text-berry">Semua di satu tempat</p>
+              <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Yang bisa kamu lakukan di Lumelle</h2>
             </div>
-            <div className="mt-14 grid gap-6 lg:grid-cols-3">
-              {pillars.map((p) => (
-                <article key={p.tag} className={`card card-hover p-7 ${p.tone}`}>
-                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-card text-ink shadow-[var(--shadow-1)]">
-                    <p.icon size={24} />
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.map((f) => (
+                <article key={f.title} className="card card-hover group p-5">
+                  <span className="grid h-11 w-11 place-items-center rounded-[13px] text-white transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" style={{ background: f.color }}>
+                    <f.icon size={20} />
                   </span>
-                  <p className="mt-6 text-[0.95rem] font-semibold text-ink-2">{p.tag}</p>
-                  <h3 className="mt-1 font-display text-[1.65rem] leading-tight font-semibold">{p.title}</h3>
-                  <p className="mt-3 leading-relaxed text-ink-2">{p.body}</p>
-                  <ul className="mt-6 space-y-2.5">
-                    {p.items.map((i) => (
-                      <li key={i} className="flex items-start gap-2.5 font-medium">
-                        <span className="mt-[9px] h-1.5 w-3 shrink-0 rounded-full bg-ink/70" />
-                        {i}
-                      </li>
-                    ))}
-                  </ul>
+                  <h3 className="mt-4 text-[1.12rem] font-semibold">{f.title}</h3>
+                  <p className="mt-1.5 text-[0.96rem] leading-relaxed text-ink-2">{f.body}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Peran AI */}
-        <section id="ai" className="mx-auto max-w-6xl px-5 py-24 md:px-8">
-          <div className="grid gap-14 lg:grid-cols-[1fr_1.1fr] lg:items-start">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-coral">Peran AI</p>
-              <h2 className="mt-3 font-display text-[2.4rem] leading-[1.08] font-semibold md:text-[3rem]">AI yang bekerja di balik layar, bukan chatbot</h2>
-              <p className="mt-5 text-[1.1rem] leading-relaxed text-ink-2">
-                AI Gemini hanya dipanggil saat kamu menekan tombolnya, sekali jalan, dan jawabannya disimpan. Kalau kuota habis, Lumelle tetap
-                bekerja dengan Mode Hemat. Semua hitungan uang dikerjakan kode, sehingga tidak pernah salah hitung.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-2.5">
-                <span className="chip bg-sea-soft text-sea-deep"><Sparkles size={15} />1 tombol = 1 panggilan</span>
-                <span className="chip bg-paper-2 text-ink-2"><Archive size={15} />Jawaban disimpan</span>
-                <span className="chip bg-warn-soft text-warn"><Leaf size={15} />Mode Hemat tanpa AI</span>
-              </div>
+        {/* AI */}
+        <section id="ai" className="relative overflow-hidden bg-grad-cool-soft py-20">
+          <div className="mx-auto max-w-6xl px-5 md:px-8">
+            <div className="max-w-2xl">
+              <p className="eyebrow text-iris">Dibantu AI</p>
+              <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Kerjaan ketik-mengetik, biar AI yang bantu</h2>
+              <p className="mt-3 text-[1.08rem] text-ink-2">Pilih contoh di bawah untuk melihat apa yang bisa dikerjakan AI. Kamu tinggal memeriksa hasilnya.</p>
             </div>
-            <ol className="grid gap-4">
-              {[
-                ["Lembar Produk dari Foto", "Satu foto kecil (dikompres di HP) menjadi nama, deskripsi, warna, tag, dan perkiraan waktu rajut."],
-                ["Harga Adil", "Ketik belanjaan seperti chat WhatsApp. AI hanya membaca daftar bahan, lalu kode menghitung harga."],
-                ["Rapikan Chat Pesanan", "Tempel chat pembeli yang panjang, jadi kartu pesanan lengkap dengan jumlah, warna, dan tenggat."],
-                ["Tulis Profil Toko & Saran Mingguan", "Teks website yang hangat, plus tiga hal paling penting untuk diurus minggu ini."],
-              ].map(([t, b], i) => (
-                <li key={t} className="card card-hover flex gap-5 p-6">
-                  <span className="font-display text-[2rem] leading-none font-semibold text-coral tabular">{i + 1}</span>
-                  <div>
-                    <h3 className="text-[1.15rem] font-semibold">{t}</h3>
-                    <p className="mt-1.5 leading-relaxed text-ink-2">{b}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <div className="mt-10">
+              <AiShowcase />
+            </div>
           </div>
         </section>
 
-        {/* Studio 3D */}
-        <section className="mx-auto max-w-6xl px-5 pb-24 md:px-8">
-          <div className="card relative overflow-hidden bg-ink p-10 text-paper md:p-14">
-            <svg className="absolute -right-16 -bottom-24 h-[380px] w-[380px] opacity-20" viewBox="0 0 200 200" aria-hidden>
-              <circle cx="100" cy="100" r="92" fill="#C4523A" />
-              {[40, 70, 100, 130, 160].map((y) => (
-                <path key={y} d={`M10 ${y}q45-24 90 0t90 0`} stroke="#1E2433" strokeWidth="6" fill="none" />
-              ))}
-            </svg>
-            <div className="relative max-w-2xl">
-              <p className="flex items-center gap-2 text-[0.95rem] font-semibold text-[#f0b9a9]"><Box size={18} /> Studio 3D atau 2D, kamu yang pilih</p>
-              <h2 className="mt-4 font-display text-[2.3rem] leading-[1.1] font-semibold md:text-[2.8rem]">Masuk ke ruang kerjamu sendiri</h2>
-              <p className="mt-4 text-[1.1rem] leading-relaxed text-paper/80">
-                Rak produk, papan pesanan, keranjang benang, sampai meja kolektif ada di satu ruangan. Klik menu di kiri, kamera berjalan ke
-                benda yang sesuai. Lebih suka tampilan biasa? Ganti ke 2D kapan saja.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <form action={loginDemo}>
-                  <button className="btn btn-primary"><MousePointerClick size={18} /> Masuk ke studio demo</button>
-                </form>
+        {/* Ruang 3D interaktif */}
+        <section id="ruang" className="relative scroll-mt-16 overflow-hidden bg-grad-dusk py-20 text-white">
+          <div className="pointer-events-none absolute -top-32 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+          <div className="relative mx-auto max-w-6xl px-5 md:px-8">
+            <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+              <div>
+                <p className="eyebrow text-white/80">Coba langsung di sini</p>
+                <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Masuk ke ruang rajut 3D, tanpa daftar</h2>
+                <p className="mt-4 max-w-xl text-[1.08rem] leading-relaxed text-white/85">
+                  Setiap fitur adalah benda di ruangan ini. Klik salah satunya, lalu tekan <b>Coba</b>. Kamu akan masuk ke toko contoh milikmu sendiri, bebas diutak-atik, dan bisa kembali ke Beranda kapan saja.
+                </p>
               </div>
+              <ul className="grid gap-3 text-[0.98rem]">
+                {[
+                  { icon: MousePointerClick, t: "Klik benda untuk melihat fiturnya, lalu tekan Coba" },
+                  { icon: Footprints, t: "Di dalam studio ada mode jalan: W A S D di laptop, tombol arah di HP" },
+                  { icon: Lock, t: "Masuk sebagai karyawan untuk melihat fitur yang digembok" },
+                ].map((x) => (
+                  <li key={x.t} className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-white/15">
+                      <x.icon size={18} />
+                    </span>
+                    {x.t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-10">
+              <HomeRoom fallback={<RoomSketch />} />
+            </div>
+          </div>
+        </section>
+
+        {/* Ajakan */}
+        <section className="mx-auto max-w-6xl px-5 py-20 md:px-8">
+          <div className="relative overflow-hidden rounded-[32px] bg-grad p-8 text-white shadow-[var(--shadow-3)] sm:p-12">
+            <div className="pointer-events-none absolute -right-16 -bottom-20 h-72 w-72 rounded-full bg-white/15 blur-2xl" />
+            <h2 className="max-w-2xl font-display text-[2.1rem] leading-tight sm:text-[2.7rem]">Siap merapikan usaha rajutmu?</h2>
+            <ul className="mt-5 grid gap-2 text-[1.02rem] text-white/90 sm:grid-cols-2">
+              {["Gratis, tanpa potongan penjualan", "Coba dulu di toko contoh", "Bisa dipakai bersama karyawan", "Tetap jalan walau AI sedang sibuk"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <CheckCircle2 size={18} /> {t}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/daftar" className="btn bg-white text-berry-deep hover:brightness-95">
+                Daftar gratis <ArrowRight size={18} />
+              </Link>
+              <form action={loginDemo}>
+                <button className="btn border border-white/50 text-white hover:bg-white/10">Coba toko contoh</button>
+              </form>
+              <Link href="/faq" className="btn text-white/90 hover:bg-white/10">
+                Masih ragu? Baca FAQ
+              </Link>
             </div>
           </div>
         </section>
       </main>
       <PublicFooter />
     </div>
+  );
+}
+
+/** Ilustrasi ruangan (SVG ringan, bukan 3D sungguhan) */
+function RoomSketch() {
+  return (
+    <svg viewBox="0 0 520 380" className="w-full drop-shadow-[0_30px_40px_rgba(0,0,0,.25)]" role="img" aria-label="Ilustrasi ruang kerja 3D Lumelle">
+      <path d="M60 120 260 20 460 120 460 280 260 370 60 280Z" fill="#FBE3EC" />
+      <path d="M60 120 260 20 260 200 60 290Z" fill="#F7D3E0" />
+      <path d="M260 20 460 120 460 290 260 200Z" fill="#E7E3FA" />
+      <path d="M60 290 260 200 460 290 260 375Z" fill="#F2C46B" opacity=".55" />
+      <ellipse cx="260" cy="292" rx="110" ry="48" fill="#E8708F" opacity=".45" />
+      {/* papan gabus */}
+      <path d="M150 105 230 68 230 130 150 167Z" fill="#C48A57" />
+      <path d="M160 108l20-9v18l-20 9z" fill="#fff" />
+      <path d="M190 96l20-9v18l-20 9z" fill="#F2C46B" />
+      <path d="M170 135l20-9v18l-20 9z" fill="#94BDEB" />
+      {/* rak */}
+      <path d="M330 80 400 112 400 220 330 188Z" fill="#9B2C5E" />
+      {[110, 140, 170].map((y) => (
+        <path key={y} d={`M330 ${y - 30 + 30} 400 ${y + 2}`} stroke="#5E1638" strokeWidth="4" />
+      ))}
+      <circle cx="352" cy="118" r="9" fill="#F2A93B" />
+      <circle cx="378" cy="160" r="9" fill="#6CC3B6" />
+      {/* meja */}
+      <path d="M200 250 260 222 320 250 260 278Z" fill="#1E7C74" />
+      <path d="M200 250v20l60 28v-20zM320 250v20l-60 28v-20z" fill="#0F4A45" />
+      <rect x="244" y="214" width="32" height="20" rx="3" fill="#3E7CC2" />
+      {/* bola benang */}
+      <circle cx="140" cy="300" r="16" fill="#5B4BB5" />
+      <path d="M128 292q12 8 24 0M126 302q14 8 28 0" stroke="#A99BEA" strokeWidth="2" fill="none" />
+      <circle cx="390" cy="300" r="13" fill="#E8708F" />
+      {/* label */}
+      <g fontFamily="system-ui" fontSize="13" fontWeight="700">
+        <rect x="150" y="40" width="78" height="26" rx="13" fill="#fff" />
+        <text x="189" y="57" textAnchor="middle" fill="#9B2C5E">Pesanan</text>
+        <rect x="345" y="50" width="72" height="26" rx="13" fill="#fff" />
+        <text x="381" y="67" textAnchor="middle" fill="#3E7CC2">Produk</text>
+        <rect x="218" y="182" width="84" height="26" rx="13" fill="#fff" />
+        <text x="260" y="199" textAnchor="middle" fill="#1E7C74">Tim & Tugas</text>
+      </g>
+    </svg>
   );
 }

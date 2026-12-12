@@ -44,7 +44,7 @@ export async function aiUsageToday(shopId: string) {
   return { used: row?.count ?? 0, limit: DAILY_LIMIT };
 }
 
-async function bump(shopId: string) {
+export async function bump(shopId: string) {
   await q(
     `insert into ai_usage (shop_id, day, count) values ($1, $2, 1)
      on conflict (shop_id, day) do update set count = ai_usage.count + 1`,
@@ -75,6 +75,8 @@ export async function askGemini<T>(opts: {
   kind?: "text" | "vision";
   maxTokens?: number;
   cacheKeyExtra?: string;
+  dailyLimit?: number;
+  temperature?: number;
 }): Promise<AiResult<T>> {
   if (!aiEnabled()) return { ok: false, reason: "no-key", message: "Kunci AI belum dipasang. Memakai Mode Hemat." };
 
@@ -87,15 +89,16 @@ export async function askGemini<T>(opts: {
   if (cached) return { ok: true, data: cached.value, source: "cache" };
 
   const usage = await aiUsageToday(opts.shopId);
-  if (usage.used >= usage.limit) {
-    return { ok: false, reason: "limit", message: `Jatah AI hari ini (${usage.limit}x) sudah terpakai. Coba lagi besok.` };
+  const limit = opts.dailyLimit ?? usage.limit;
+  if (usage.used >= limit) {
+    return { ok: false, reason: "limit", message: `Jatah AI hari ini (${limit}x) sudah terpakai. Coba lagi besok.` };
   }
 
   const kind = opts.kind ?? "text";
   const baseConfig: Record<string, unknown> = {
     responseMimeType: "application/json",
     responseSchema: opts.schema,
-    temperature: 0.4,
+    temperature: opts.temperature ?? 0.4,
     maxOutputTokens: opts.maxTokens ?? 700,
   };
   // Thinking dimatikan/diminimalkan supaya hemat token. Model 2.5 memakai thinkingBudget, model 3.x memakai thinkingLevel.

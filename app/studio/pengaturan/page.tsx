@@ -1,11 +1,20 @@
-import { requireShop } from "@/lib/auth";
+import { requireActor, accessOf } from "@/lib/auth";
+import { can } from "@/lib/perms";
 import { aiUsageToday, aiEnabled } from "@/lib/gemini";
 import { SettingsView } from "@/components/studio/pages/SettingsView";
 
 export const metadata = { title: "Pengaturan" };
 
 export default async function Pengaturan() {
-  const shop = await requireShop();
-  const usage = await aiUsageToday(shop.id);
-  return <SettingsView shop={shop} ai={{ enabled: aiEnabled(), ...usage }} />;
+  const actor = await requireActor();
+  const shop = actor.shop;
+  const usage = actor.role === "owner" ? await aiUsageToday(shop.id) : null;
+  return (
+    <SettingsView
+      shop={shop}
+      me={{ name: actor.name, username: actor.username, role: actor.role }}
+      canShop={can(accessOf(actor), "pengaturan.toko")}
+      ai={usage ? { enabled: aiEnabled(), ...usage } : null}
+    />
+  );
 }

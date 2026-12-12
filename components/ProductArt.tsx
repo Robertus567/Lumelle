@@ -1,12 +1,12 @@
 /** Ilustrasi produk buatan sendiri (SVG), dipakai saat pengrajin belum mengunggah foto. */
 
 const PALETTES = [
-  { bg: "#F6DFD6", a: "#C4523A", b: "#E9A48F", c: "#7A3626" },
-  { bg: "#D8E8E3", a: "#24585A", b: "#7FB8AD", c: "#18403F" },
-  { bg: "#F6E8C9", a: "#C08425", b: "#E8C374", c: "#7A5414" },
-  { bg: "#E9E1F2", a: "#6D5598", b: "#B7A6D3", c: "#43345F" },
-  { bg: "#F3DCE3", a: "#B84466", b: "#E6A0B4", c: "#6E2339" },
-];
+  { bg: "#FBE3EC", a: "#9B2C5E", b: "#E8708F", c: "#5E1638" },
+  { bg: "#DDF1EE", a: "#1E7C74", b: "#6CC3B6", c: "#0F4A45" },
+  { bg: "#FDEFD6", a: "#D9841C", b: "#F2C46B", c: "#7A4708" },
+  { bg: "#E7E3FA", a: "#5B4BB5", b: "#A99BEA", c: "#33287A" },
+  { bg: "#DFEBFA", a: "#3E7CC2", b: "#94BDEB", c: "#1E4677" },
+]
 
 function pick(seed: string) {
   let h = 0;
@@ -18,9 +18,9 @@ function pick(seed: string) {
 function Stitches({ color }: { color: string }) {
   return (
     <g opacity=".22" stroke={color} strokeWidth="2" fill="none" strokeLinecap="round">
-      {Array.from({ length: 6 }).map((_, r) =>
-        Array.from({ length: 7 }).map((__, c) => (
-          <path key={`${r}-${c}`} d={`M${18 + c * 28} ${22 + r * 30}q7 -9 14 0`} />
+      {Array.from({ length: 8 }).map((_, r) =>
+        Array.from({ length: 14 }).map((__, c) => (
+          <path key={`${r}-${c}`} d={`M${18 + (c - 3) * 28} ${22 + (r - 1) * 30}q7 -9 14 0`} />
         ))
       )}
     </g>
@@ -122,8 +122,8 @@ export function ProductArt({ category, seed, className }: { category: string; se
     }
   })();
   return (
-    <svg viewBox="0 0 200 200" className={className} role="img" aria-label={`Ilustrasi ${category}`}>
-      <rect width="200" height="200" fill={p.bg} />
+    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" className={className} role="img" aria-label={`Ilustrasi ${category}`}>
+      <rect x="-100" y="-100" width="400" height="400" fill={p.bg} />
       <Stitches color={p.a} />
       {shape}
     </svg>
@@ -143,7 +143,7 @@ export function ProductImage({
 }) {
   if (imageId) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`/api/img/${imageId}`} alt={name} loading="lazy" decoding="async" className={className + " object-cover"} />;
+    return <img src={`/api/img/${imageId}`} alt={name} loading="lazy" decoding="async" className={(className ?? "") + " object-cover object-center"} />;
   }
   return <ProductArt category={category} seed={name} className={className} />;
 }

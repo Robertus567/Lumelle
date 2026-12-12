@@ -16,7 +16,7 @@ export default async function Jelajah({ searchParams }: { searchParams: Promise<
     <div className="paper-grain min-h-dvh">
       <PublicHeader />
       <main className="mx-auto max-w-6xl px-5 py-16 md:px-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-coral">Direktori pengrajin</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-berry">Direktori pengrajin</p>
         <h1 className="mt-3 max-w-3xl font-display text-[2.6rem] leading-[1.05] font-semibold md:text-[3.4rem]">Pesan langsung ke tangan yang merajutnya</h1>
         <form className="mt-10 flex max-w-2xl gap-3" role="search">
           <label className="relative flex-1">
@@ -49,7 +49,7 @@ export default async function Jelajah({ searchParams }: { searchParams: Promise<
                       {s.city && <span className="inline-flex items-center gap-1.5"><MapPin size={16} />{s.city}</span>}
                       <span>{s.products} produk</span>
                     </div>
-                    {s.categories && <p className="mt-3 text-[0.95rem] font-medium capitalize text-coral">{s.categories}</p>}
+                    {s.categories && <p className="mt-3 text-[0.95rem] font-medium capitalize text-berry">{s.categories}</p>}
                   </div>
                 </Link>
               );

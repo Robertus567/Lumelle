@@ -1,25 +1,44 @@
 "use client";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
-import { Plus, MessageSquareText, Sparkles, Leaf, GripVertical, ArrowRight, MessageCircle, Trash2, CalendarClock, AlertTriangle, Users, Globe } from "lucide-react";
+import Link from "next/link";
+import {
+  Plus,
+  MessageSquareText,
+  Sparkles,
+  Leaf,
+  ArrowRight,
+  MessageCircle,
+  Trash2,
+  CalendarClock,
+  AlertTriangle,
+  Globe,
+  PenLine,
+  Search,
+  Users,
+  Check,
+  Undo2,
+  Pencil,
+} from "lucide-react";
 import type { Order, OrderStatus } from "@/lib/types";
 import { rupiah, tanggal, hours, waLink, isoDate } from "@/lib/format";
 import { finishDate } from "@/lib/capacity";
 import { parseOrderText } from "@/lib/parse";
 import { saveOrder, setOrderStatus, setOrderPaid, deleteOrder } from "@/lib/actions/studio";
 import { aiReadOrderChat } from "@/lib/actions/ai";
-import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx } from "@/components/ui";
+import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx, HowTo, Empty, useConfirm, Segmented } from "@/components/ui";
+import { useAccess } from "../access";
 
-const COLS: { key: OrderStatus; label: string; hint: string; dot: string }[] = [
-  { key: "baru", label: "Baru masuk", hint: "Cek & konfirmasi ke pembeli", dot: "bg-coral" },
-  { key: "dikerjakan", label: "Dirajut", hint: "Sedang dikerjakan", dot: "bg-mustard" },
-  { key: "siap", label: "Siap kirim", hint: "Tinggal dikemas", dot: "bg-sea" },
-  { key: "selesai", label: "Selesai", hint: "Sudah diterima pembeli", dot: "bg-ok" },
+export const STAGES: { key: OrderStatus; label: string; short: string; color: string; next?: string }[] = [
+  { key: "baru", label: "Baru masuk", short: "Baru", color: "#D9534F", next: "Mulai dirajut" },
+  { key: "dikerjakan", label: "Sedang dirajut", short: "Dirajut", color: "#E09A2D", next: "Tandai siap kirim" },
+  { key: "siap", label: "Siap kirim", short: "Siap", color: "#1E7C74", next: "Tandai selesai" },
+  { key: "selesai", label: "Selesai", short: "Selesai", color: "#23794A" },
 ];
 
 type Cap = { hoursPerDay: number; daysPerWeek: number; weekly: number };
 type Prod = { name: string; price: number; hours: number };
+type Tab = "aktif" | OrderStatus | "semua";
 
 export function OrdersView({
   orders,
@@ -32,120 +51,175 @@ export function OrdersView({
   capacity: Cap;
   products: Prod[];
 }) {
+  const { can } = useAccess();
+  const canEdit = can("pesanan.kelola");
+  const canMoney = can("pesanan.bayar");
   const [items, setItems] = useState(orders);
   useEffect(() => setItems(orders), [orders]);
+  const [tab, setTab] = useState<Tab>("aktif");
+  const [term, setTerm] = useState("");
   const [form, setForm] = useState<Partial<Order> | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const router = useRouter();
   const toast = useToast();
   const [, start] = useTransition();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
 
   const activeHours = useMemo(
     () => items.filter((o) => o.status === "baru" || o.status === "dikerjakan").reduce((s, o) => s + Number(o.est_hours), 0),
     [items]
   );
   const loadPct = Math.round((activeHours / Math.max(1, capacity.weekly)) * 100);
+  const count = (t: Tab) => items.filter((o) => (t === "semua" ? true : t === "aktif" ? o.status !== "selesai" : o.status === t)).length;
 
-  const move = (id: string, status: OrderStatus) => {
-    const o = items.find((x) => x.id === id);
-    if (!o || o.status === status) return;
-    setItems((x) => x.map((y) => (y.id === id ? { ...y, status } : y)));
+  const shown = items
+    .filter((o) => (tab === "semua" ? true : tab === "aktif" ? o.status !== "selesai" : o.status === tab))
+    .filter((o) => {
+      const t = term.trim().toLowerCase();
+      return !t || `${o.title} ${o.customer_name} ${o.details}`.toLowerCase().includes(t);
+    })
+    .sort((a, b) => {
+      const sa = STAGES.findIndex((s) => s.key === a.status);
+      const sb = STAGES.findIndex((s) => s.key === b.status);
+      if (tab === "semua" || tab === "aktif") if (sa !== sb) return sa - sb;
+      return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
+    });
+
+  const move = (o: Order, status: OrderStatus) => {
+    setItems((x) => x.map((y) => (y.id === o.id ? { ...y, status } : y)));
     start(async () => {
-      const r = await setOrderStatus(id, status);
+      const r = await setOrderStatus(o.id, status);
       if (!r.ok) toast(r.error, "bad");
-      else toast(`Dipindah ke “${COLS.find((c) => c.key === status)!.label}”`);
+      else toast(`“${o.title}” → ${STAGES.find((c) => c.key === status)!.label}`);
       router.refresh();
     });
   };
 
-  const onDragEnd = (e: DragEndEvent) => {
-    if (e.over) move(String(e.active.id), e.over.id as OrderStatus);
-  };
+  const pay = (o: Order, paid: boolean) =>
+    start(async () => {
+      setItems((x) => x.map((y) => (y.id === o.id ? { ...y, paid } : y)));
+      const r = await setOrderPaid(o.id, paid);
+      if (!r.ok) toast(r.error, "bad");
+      else toast(paid ? "Tercatat lunas dan masuk ke Keuangan" : "Tanda lunas dibatalkan");
+      router.refresh();
+    });
 
   return (
     <div className="rise">
       <PageHeader
         eyebrow="Papan gabus"
         title="Pesanan"
-        desc="Seret kartu ke kolom berikutnya saat pekerjaan maju. Pesanan dari website masuk otomatis ke kolom “Baru masuk”."
+        accent="#D9534F"
+        desc="Semua pesanan di satu tempat. Pesanan dari website tokomu masuk otomatis ke tahap Baru."
         action={
-          <>
-            <button className="btn btn-ghost" onClick={() => setChatOpen(true)}>
-              <MessageSquareText size={18} /> Tempel chat
-            </button>
-            <button className="btn btn-primary" onClick={() => setForm({})}>
-              <Plus size={19} /> Pesanan baru
-            </button>
-          </>
+          canEdit && (
+            <>
+              <button className="btn btn-ghost" onClick={() => setChatOpen(true)}>
+                <MessageSquareText size={18} /> Tempel chat
+              </button>
+              <button className="btn btn-primary" onClick={() => setForm({})}>
+                <Plus size={19} /> Pesanan baru
+              </button>
+            </>
+          )
         }
       />
 
+      <HowTo
+        id="pesanan"
+        steps={[
+          <>Tekan <b>Pesanan baru</b>, atau <b>Tempel chat</b> pembeli dan biarkan AI mengisi formulirnya.</>,
+          <>Setiap pesanan punya 4 tahap. Tekan tombol <b>Mulai dirajut</b>, <b>Tandai siap kirim</b>, lalu <b>Tandai selesai</b> saat pekerjaan maju.</>,
+          <>Centang <b>Lunas</b> saat pembeli sudah bayar. Uangnya otomatis tercatat di Keuangan.</>,
+        ]}
+      />
+
       {/* Penjaga kapasitas */}
-      <section className={cx("card mb-7 flex flex-wrap items-center gap-6 p-5", loadPct > 200 ? "bg-bad-soft/60" : loadPct > 100 ? "bg-warn-soft/50" : "")}>
+      <section className={cx("card mb-6 grid gap-4 p-4 sm:p-5 @3xl:grid-cols-[auto_1fr_auto] @3xl:items-center", loadPct > 200 ? "bg-bad-soft/60" : loadPct > 100 ? "bg-warn-soft/60" : "")}>
         <div className="flex items-center gap-3">
-          <CalendarClock className={loadPct > 200 ? "text-bad" : "text-sea"} />
+          <span className={cx("grid h-10 w-10 place-items-center rounded-[12px]", loadPct > 100 ? "bg-warn-soft text-warn" : "bg-teal-soft text-teal")}>
+            <CalendarClock size={20} />
+          </span>
           <div>
-            <p className="font-semibold">Penjaga kapasitas</p>
-            <p className="text-[0.9375rem] text-ink-2">
-              {capacity.hoursPerDay} jam/hari · {capacity.daysPerWeek} hari/minggu = {hours(capacity.weekly)} per minggu
-            </p>
+            <p className="font-semibold leading-tight">Penjaga kapasitas</p>
+            <p className="text-[0.88rem] text-ink-2">{capacity.hoursPerDay} jam/hari · {capacity.daysPerWeek} hari/minggu</p>
           </div>
         </div>
-        <div className="min-w-[220px] flex-1">
-          <div className="flex justify-between text-[0.9375rem] font-semibold">
-            <span>Antrian {hours(activeHours)}</span>
-            <span className={loadPct > 200 ? "text-bad" : "text-ink-2"}>≈ {(activeHours / Math.max(1, capacity.weekly)).toLocaleString("id-ID", { maximumFractionDigits: 1 })} minggu kerja</span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap justify-between gap-x-3 text-[0.9rem] font-semibold">
+            <span>Antrian kerja {hours(activeHours)}</span>
+            <span className={loadPct > 200 ? "text-bad" : "text-ink-2"}>
+              ≈ {(activeHours / Math.max(1, capacity.weekly)).toLocaleString("id-ID", { maximumFractionDigits: 1 })} minggu
+            </span>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-paper-2">
-            <div className={cx("h-full rounded-full transition-all duration-700", loadPct > 200 ? "bg-bad" : loadPct > 100 ? "bg-warn" : "bg-sea")} style={{ width: `${Math.min(100, loadPct)}%` }} />
+            <div className={cx("h-full rounded-full transition-all duration-700", loadPct > 200 ? "bg-bad" : loadPct > 100 ? "bg-warn" : "bg-teal")} style={{ width: `${Math.min(100, loadPct)}%` }} />
           </div>
         </div>
-        <p className="text-[0.9375rem] text-ink-2">
-          Pesanan baru paling cepat selesai <strong className="text-ink">{tanggal(isoDate(finishDate(activeHours + 1, capacity.hoursPerDay, capacity.daysPerWeek)))}</strong>
+        <p className="text-[0.9rem] text-ink-2">
+          Pesanan baru paling cepat selesai <b className="text-ink">{tanggal(isoDate(finishDate(activeHours + 1, capacity.hoursPerDay, capacity.daysPerWeek)))}</b>
         </p>
       </section>
 
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-4 @4xl:grid @4xl:grid-cols-4 @4xl:overflow-visible">
-          {COLS.map((c) => (
-            <Column key={c.key} col={c} count={items.filter((o) => o.status === c.key).length}>
-              {items
-                .filter((o) => o.status === c.key)
-                .map((o) => (
-                  <OrderCard
-                    key={o.id}
-                    o={o}
-                    plan={finish[o.id]}
-                    onNext={() => {
-                      const i = COLS.findIndex((x) => x.key === o.status);
-                      if (i < COLS.length - 1) move(o.id, COLS[i + 1].key);
-                    }}
-                    onEdit={() => setForm(o)}
-                    onPaid={(paid) =>
-                      start(async () => {
-                        setItems((x) => x.map((y) => (y.id === o.id ? { ...y, paid } : y)));
-                        await setOrderPaid(o.id, paid);
-                        toast(paid ? "Tercatat lunas & masuk Keuangan" : "Status lunas dibatalkan");
-                        router.refresh();
-                      })
-                    }
-                  />
-                ))}
-            </Column>
+      {/* Tab tahap + cari */}
+      <div className="mb-4 flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+        <Segmented
+          label="Tahap pesanan"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "aktif", label: <>Belum selesai <Count n={count("aktif")} /></> },
+            ...STAGES.map((s) => ({
+              value: s.key as Tab,
+              label: (
+                <>
+                  <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                  {s.short} <Count n={count(s.key)} />
+                </>
+              ),
+            })),
+            { value: "semua", label: <>Semua <Count n={count("semua")} /></> },
+          ]}
+        />
+        <label className="relative block @3xl:w-[280px]">
+          <Search size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
+          <input className="input min-h-[44px] pl-10" placeholder="Cari pesanan atau pemesan" value={term} onChange={(e) => setTerm(e.target.value)} />
+        </label>
+      </div>
+
+      {shown.length === 0 ? (
+        <Empty
+          title={term ? "Tidak ada yang cocok" : "Belum ada pesanan di sini"}
+          desc={term ? "Coba kata lain atau pilih tab Semua." : "Pesanan dari website, chat, atau catatan manual akan muncul di sini."}
+          action={canEdit && !term ? <button className="btn btn-primary" onClick={() => setForm({})}><Plus size={18} /> Pesanan baru</button> : undefined}
+        />
+      ) : (
+        <ul className="grid gap-3">
+          {shown.map((o) => (
+            <OrderRow
+              key={o.id}
+              o={o}
+              plan={finish[o.id]}
+              canEdit={canEdit}
+              canMoney={canMoney}
+              onMove={(s) => move(o, s)}
+              onEdit={() => setForm(o)}
+              onPaid={(p) => pay(o, p)}
+            />
           ))}
-        </div>
-      </DndContext>
+        </ul>
+      )}
 
       <OrderForm
         initial={form}
         capacity={capacity}
         activeHours={activeHours}
         products={products}
+        canMoney={canMoney}
+        canDelete={can("pesanan.hapus")}
         onClose={() => setForm(null)}
-        onSaved={() => {
+        onSaved={(msg) => {
           setForm(null);
-          toast("Pesanan tersimpan");
+          toast(msg);
           router.refresh();
         }}
       />
@@ -171,93 +245,129 @@ export function OrdersView({
   );
 }
 
-function Column({ col, count, children }: { col: (typeof COLS)[number]; count: number; children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: col.key });
-  return (
-    <section
-      ref={setNodeRef}
-      aria-label={col.label}
-      className={cx(
-        "flex min-h-[340px] w-[290px] shrink-0 snap-start flex-col rounded-[22px] border p-3 transition-all duration-300 @4xl:w-auto",
-        isOver ? "border-coral bg-coral-soft/40 shadow-[inset_0_0_0_2px_var(--color-coral)]" : "border-line bg-paper-2/55"
-      )}
-    >
-      <header className="mb-3 flex items-center justify-between gap-2 px-2 pt-1">
-        <div>
-          <p className="flex items-center gap-2 font-semibold"><span className={cx("h-2.5 w-2.5 rounded-full", col.dot)} />{col.label}</p>
-          <p className="text-[0.875rem] text-ink-3">{col.hint}</p>
-        </div>
-        <span className="grid h-8 min-w-8 place-items-center rounded-full bg-card px-2 text-[0.9375rem] font-bold tabular">{count}</span>
-      </header>
-      <div className="grid gap-3">{children}</div>
-    </section>
-  );
+function Count({ n }: { n: number }) {
+  return <span className="rounded-full bg-black/10 px-1.5 text-[0.75rem] tabular">{n}</span>;
 }
 
-function OrderCard({
+function OrderRow({
   o,
   plan,
-  onNext,
+  canEdit,
+  canMoney,
+  onMove,
   onEdit,
   onPaid,
 }: {
   o: Order;
   plan?: { finish: string; late: boolean };
-  onNext: () => void;
+  canEdit: boolean;
+  canMoney: boolean;
+  onMove: (s: OrderStatus) => void;
   onEdit: () => void;
   onPaid: (v: boolean) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: o.id });
+  const si = STAGES.findIndex((s) => s.key === o.status);
+  const stage = STAGES[si];
+  const next = STAGES[si + 1];
+  const prev = STAGES[si - 1];
   const phone = /^[0-9+\s-]{8,}/.test(o.customer_contact) ? o.customer_contact : "";
-  const SourceIcon = o.source === "web" ? Globe : o.source === "kolektif" ? Users : o.source === "chat" ? MessageSquareText : null;
+  const overdue = o.due_date && o.status !== "selesai" && o.status !== "siap" && o.due_date < isoDate(new Date());
   return (
-    <article
-      ref={setNodeRef}
-      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0) rotate(1.5deg)` } : undefined}
-      className={cx(
-        "rounded-2xl border border-line bg-card p-4 shadow-[var(--shadow-1)] transition-shadow duration-300 hover:shadow-[var(--shadow-2)]",
-        isDragging && "z-50 shadow-[var(--shadow-3)] ring-2 ring-coral"
-      )}
-    >
-      <div className="flex items-start gap-2">
-        <button {...listeners} {...attributes} className="-ml-1 mt-0.5 cursor-grab rounded-lg p-1 text-ink-3 hover:bg-paper-2 hover:text-ink active:cursor-grabbing" aria-label={`Seret ${o.title}`}>
-          <GripVertical size={18} />
-        </button>
-        <button onClick={onEdit} className="min-w-0 flex-1 text-left">
-          <h3 className="leading-snug font-semibold">{o.title}</h3>
-          <p className="mt-0.5 text-[0.9375rem] text-ink-2">
-            {o.customer_name} · {o.quantity} pcs
+    <li className="card card-hover relative overflow-hidden">
+      <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: stage.color }} />
+      <div className="grid gap-4 p-4 pl-5 sm:p-5 sm:pl-6 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] @4xl:items-center">
+        {/* judul & pemesan */}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge className="!px-2" tone="plain">
+              <span className="h-2 w-2 rounded-full" style={{ background: stage.color }} />
+              {stage.label}
+            </Badge>
+            {o.source === "web" && <Badge tone="sky"><Globe size={12} /> Website</Badge>}
+            {o.source === "chat" && <Badge tone="teal"><MessageSquareText size={12} /> Chat</Badge>}
+            {o.source === "manual" && <Badge tone="plain"><PenLine size={12} /> Manual</Badge>}
+          </div>
+          <button onClick={onEdit} className="mt-2 block max-w-full text-left">
+            <h3 className="truncate text-[1.08rem] font-semibold leading-snug hover:underline">{o.title}</h3>
+          </button>
+          <p className="mt-0.5 truncate text-[0.92rem] text-ink-2">
+            {o.customer_name} · {o.quantity} pcs{o.customer_contact ? ` · ${o.customer_contact}` : ""}
           </p>
-        </button>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {SourceIcon && <Badge tone="sea"><SourceIcon size={13} />{o.source === "web" ? "Website" : o.source === "kolektif" ? "Kolektif" : "Chat"}</Badge>}
-        {plan?.late && <Badge tone="bad"><AlertTriangle size={13} />Telat</Badge>}
-        {o.due_date && <Badge>Tenggat {tanggal(o.due_date)}</Badge>}
-      </div>
-      {plan && (o.status === "baru" || o.status === "dikerjakan") && (
-        <p className="mt-2.5 text-[0.9rem] text-ink-2">Perkiraan selesai: <strong className="text-ink">{tanggal(plan.finish)}</strong> · {hours(o.est_hours)}</p>
-      )}
-      <div className="stitch-line my-3" />
-      <div className="flex items-center justify-between gap-2">
-        <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold">
-          <input type="checkbox" checked={o.paid} onChange={(e) => onPaid(e.target.checked)} className="h-5 w-5 accent-[#2F7A4F]" />
-          {o.price_total ? rupiah(o.price_total) : "Rp—"} {o.paid ? <span className="text-ok">lunas</span> : null}
-        </label>
-        <div className="flex items-center gap-1">
+          {o.details && <p className="mt-1 line-clamp-1 text-[0.88rem] text-ink-3">{o.details}</p>}
+        </div>
+
+        {/* waktu */}
+        <div className="flex flex-wrap items-center gap-2 @4xl:flex-col @4xl:items-start @4xl:gap-1">
+          {o.due_date ? (
+            <Badge tone={overdue ? "bad" : "plain"}>
+              {overdue && <AlertTriangle size={12} />}Tenggat {tanggal(o.due_date)}
+            </Badge>
+          ) : (
+            <Badge>Tanpa tenggat</Badge>
+          )}
+          {plan && (o.status === "baru" || o.status === "dikerjakan") && (
+            <span className={cx("text-[0.86rem]", plan.late ? "font-semibold text-bad" : "text-ink-2")}>
+              Perkiraan selesai {tanggal(plan.finish)} · {hours(o.est_hours)}
+            </span>
+          )}
+          {(o.assigned ?? 0) > 0 && (
+            <Link href="/studio/tugas" className="inline-flex items-center gap-1 text-[0.86rem] font-semibold text-iris hover:underline">
+              <Users size={13} /> Tim: {o.assigned}/{o.quantity} pcs dibagi
+            </Link>
+          )}
+        </div>
+
+        {/* uang */}
+        <div className="flex items-center gap-3 @4xl:block">
+          {canMoney ? (
+            <>
+              <p className="font-display text-[1.25rem] tabular">{o.price_total ? rupiah(o.price_total) : "Rp —"}</p>
+              <label className="mt-0.5 inline-flex cursor-pointer items-center gap-2 text-[0.88rem] font-semibold">
+                <input type="checkbox" checked={o.paid} onChange={(e) => onPaid(e.target.checked)} className="h-[18px] w-[18px] accent-[#23794A]" />
+                <span className={o.paid ? "text-ok" : "text-ink-2"}>{o.paid ? "Lunas" : "Belum lunas"}</span>
+              </label>
+            </>
+          ) : (
+            <span className="text-[0.86rem] text-ink-3">Harga hanya untuk pemilik/admin</span>
+          )}
+        </div>
+
+        {/* aksi */}
+        <div className="flex flex-wrap items-center gap-1.5 @4xl:justify-end">
           {phone && (
-            <a href={waLink(phone, `Halo ${o.customer_name}, ini kabar pesanan ${o.title}.`)} target="_blank" rel="noopener noreferrer" className="grid h-9 w-9 place-items-center rounded-xl text-sea transition-colors hover:bg-sea-soft" aria-label="Chat WhatsApp">
+            <a href={waLink(phone, `Halo ${o.customer_name}, ini kabar pesanan ${o.title}.`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm btn-icon text-teal" title="Chat WhatsApp" aria-label="Chat WhatsApp">
               <MessageCircle size={18} />
             </a>
           )}
-          {o.status !== "selesai" && (
-            <button onClick={onNext} className="grid h-9 w-9 place-items-center rounded-xl text-ink-2 transition-colors hover:bg-ink hover:text-paper" aria-label="Pindah ke kolom berikutnya">
-              <ArrowRight size={18} />
-            </button>
+          {canEdit && (
+            <>
+              <button onClick={onEdit} className="btn btn-ghost btn-sm btn-icon" title="Ubah" aria-label="Ubah pesanan">
+                <Pencil size={16} />
+              </button>
+              {prev && (
+                <button onClick={() => onMove(prev.key)} className="btn btn-ghost btn-sm btn-icon" title={`Kembalikan ke ${prev.label}`} aria-label={`Kembalikan ke ${prev.label}`}>
+                  <Undo2 size={16} />
+                </button>
+              )}
+              {next && (
+                <button onClick={() => onMove(next.key)} className="btn btn-dark btn-sm">
+                  {next.key === "selesai" ? <Check size={16} /> : <ArrowRight size={16} />} {stage.next}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
-    </article>
+      {/* langkah tahap */}
+      <div className="flex border-t border-line/70 bg-paper/50">
+        {STAGES.map((s, i) => (
+          <div key={s.key} className="flex-1 px-2 py-1.5 text-center text-[0.75rem] font-semibold" style={{ color: i <= si ? s.color : "#b8b0bf" }}>
+            <span className="mx-auto mb-1 block h-1 rounded-full" style={{ background: i <= si ? s.color : "#e6dde3" }} />
+            {s.short}
+          </div>
+        ))}
+      </div>
+    </li>
   );
 }
 
@@ -266,6 +376,8 @@ function OrderForm({
   capacity,
   activeHours,
   products,
+  canMoney,
+  canDelete,
   onClose,
   onSaved,
 }: {
@@ -273,14 +385,15 @@ function OrderForm({
   capacity: Cap;
   activeHours: number;
   products: Prod[];
+  canMoney: boolean;
+  canDelete: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (msg: string) => void;
 }) {
   const [d, setD] = useState<Partial<Order>>({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
-  const toast = useToast();
+  const [ask, confirmNode] = useConfirm();
   useEffect(() => {
     if (initial) setD({ quantity: 1, est_hours: 2, ...initial });
     setErr("");
@@ -300,20 +413,67 @@ function OrderForm({
     }));
   };
 
+  const submit = async () => {
+    setBusy(true);
+    setErr("");
+    const r = await saveOrder({
+      id: initial?.id,
+      customer_name: d.customer_name ?? "",
+      customer_contact: d.customer_contact ?? "",
+      title: d.title ?? "",
+      details: d.details ?? "",
+      quantity: d.quantity ?? 1,
+      price_total: canMoney ? d.price_total ?? 0 : undefined,
+      est_hours: d.est_hours ?? 1,
+      due_date: d.due_date ?? null,
+      source: d.source === "web" || d.source === "chat" ? d.source : "manual",
+    });
+    setBusy(false);
+    if (!r.ok) setErr(r.error);
+    else onSaved(isNew ? "Pesanan baru tersimpan" : "Perubahan pesanan tersimpan");
+  };
+
   return (
-    <Modal open={!!initial} onClose={onClose} title={isNew ? "Pesanan baru" : "Ubah pesanan"} wide>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Nama pemesan *">
-          <input className="input" value={d.customer_name ?? ""} onChange={(e) => set("customer_name", e.target.value)} maxLength={80} />
+    <Modal
+      open={!!initial}
+      onClose={onClose}
+      title={isNew ? "Pesanan baru" : "Ubah pesanan"}
+      desc="Kolom bertanda * wajib diisi."
+      wide
+      footer={
+        <>
+          {!isNew && canDelete && initial?.id && (
+            <button
+              className="btn btn-danger btn-sm mr-auto"
+              onClick={async () => {
+                if (!(await ask(`Pesanan “${initial.title}” dan catatan uangnya akan dihapus permanen.`))) return;
+                const r = await deleteOrder(initial.id!);
+                if (!r.ok) setErr(r.error);
+                else onSaved("Pesanan dihapus");
+              }}
+            >
+              <Trash2 size={16} /> Hapus
+            </button>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={onClose}>Batal</button>
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={submit}>
+            {busy ? <YarnLoader size={18} /> : "Simpan pesanan"}
+          </button>
+        </>
+      }
+    >
+      <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+        <Field label="Nama pemesan" required>
+          <input className="input" value={d.customer_name ?? ""} onChange={(e) => set("customer_name", e.target.value)} maxLength={80} placeholder="Contoh: Dewi" />
         </Field>
-        <Field label="Kontak (WA / IG)">
-          <input className="input" value={d.customer_contact ?? ""} onChange={(e) => set("customer_contact", e.target.value)} maxLength={80} placeholder="08xx" />
+        <Field label="Kontak (WhatsApp / Instagram)" hint="Dipakai untuk tombol chat WhatsApp.">
+          <input className="input" value={d.customer_contact ?? ""} onChange={(e) => set("customer_contact", e.target.value)} maxLength={80} placeholder="08xx atau @akun" />
         </Field>
-        <Field label="Barang yang dipesan *" className="sm:col-span-2">
-          <input className="input" list="order-products" value={d.title ?? ""} onChange={(e) => pickProduct(e.target.value)} maxLength={120} />
+        <Field label="Barang yang dipesan" required className="sm:col-span-2" hint="Pilih dari katalog supaya harga dan jam kerja terisi otomatis, atau ketik sendiri.">
+          <input className="input" list="order-products" value={d.title ?? ""} onChange={(e) => pickProduct(e.target.value)} maxLength={120} placeholder="Contoh: Boneka Beruang warna krem" />
           <datalist id="order-products">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
         </Field>
-        <Field label="Jumlah">
+        <Field label="Jumlah (pcs)">
           <input
             className="input tabular"
             inputMode="numeric"
@@ -325,71 +485,32 @@ function OrderForm({
             }}
           />
         </Field>
-        <Field label="Total harga (Rp)">
-          <input className="input tabular" inputMode="numeric" value={d.price_total ?? ""} onChange={(e) => set("price_total", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} />
-        </Field>
-        <Field label="Perkiraan jam kerja total">
-          <input className="input tabular" inputMode="decimal" value={d.est_hours ?? ""} onChange={(e) => set("est_hours", Number(e.target.value.replace(",", ".")) || 0)} />
-        </Field>
-        <Field label="Tenggat dari pembeli">
+        <Field label="Tenggat dari pembeli" hint="Tanggal pembeli ingin barang diterima.">
           <input className="input" type="date" value={d.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />
         </Field>
+        {canMoney && (
+          <Field label="Total harga (Rp)">
+            <input className="input tabular" inputMode="numeric" value={d.price_total ?? ""} onChange={(e) => set("price_total", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} placeholder="0" />
+          </Field>
+        )}
+        <Field label="Perkiraan jam kerja (total)" hint="Untuk menghitung kapan pesanan bisa selesai.">
+          <input className="input tabular" inputMode="decimal" value={d.est_hours ?? ""} onChange={(e) => set("est_hours", Number(e.target.value.replace(",", ".")) || 0)} />
+        </Field>
         <Field label="Catatan" className="sm:col-span-2">
-          <textarea className="input" value={d.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={800} />
+          <textarea className="input" value={d.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={800} placeholder="Warna, ukuran, permintaan khusus…" />
         </Field>
       </div>
       {isNew && (
-        <div className={cx("mt-6 rounded-2xl p-4", late ? "bg-bad-soft" : "bg-sea-soft/70")}>
+        <div className={cx("mt-5 rounded-[16px] p-4", late ? "bg-bad-soft" : "bg-teal-soft/70")}>
           <p className="font-semibold">{late ? "Tenggat ini terlalu mepet" : "Tanggal selesai yang jujur"}</p>
-          <p className="mt-1 text-ink-2">
-            Dengan antrian sekarang ({hours(activeHours)}), pesanan ini paling cepat selesai <strong className="text-ink">{tanggal(isoDate(fin))}</strong>.
-            {late && " Tawarkan tanggal itu ke pembeli, atau bagi ke kolektif."}
+          <p className="mt-1 text-[0.95rem] text-ink-2">
+            Dengan antrian sekarang ({hours(activeHours)}), pesanan ini paling cepat selesai <b className="text-ink">{tanggal(isoDate(fin))}</b>.
+            {late && " Tawarkan tanggal itu ke pembeli, atau bagi pengerjaannya ke tim di Tim & Tugas."}
           </p>
         </div>
       )}
-      {err && <p role="alert" className="mt-4 rounded-xl bg-bad-soft px-4 py-3 font-medium text-bad">{err}</p>}
-      <div className="mt-6 flex flex-wrap justify-between gap-3">
-        {!isNew && initial?.id && !initial.allocation_id ? (
-          <button
-            className="btn btn-ghost text-bad"
-            onClick={async () => {
-              if (!confirm("Hapus pesanan ini?")) return;
-              await deleteOrder(initial.id!);
-              toast("Pesanan dihapus");
-              onClose();
-              router.refresh();
-            }}
-          >
-            <Trash2 size={17} /> Hapus
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          className="btn btn-primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            const r = await saveOrder({
-              id: initial?.id,
-              customer_name: d.customer_name ?? "",
-              customer_contact: d.customer_contact ?? "",
-              title: d.title ?? "",
-              details: d.details ?? "",
-              quantity: d.quantity ?? 1,
-              price_total: d.price_total ?? 0,
-              est_hours: d.est_hours ?? 1,
-              due_date: d.due_date ?? null,
-              source: (d.source as Order["source"]) ?? "manual",
-            });
-            setBusy(false);
-            if (!r.ok) setErr(r.error);
-            else onSaved();
-          }}
-        >
-          {busy ? <YarnLoader /> : "Simpan pesanan"}
-        </button>
-      </div>
+      {err && <p role="alert" className="mt-4 rounded-[12px] bg-bad-soft px-4 py-3 font-medium text-bad">{err}</p>}
+      {confirmNode}
     </Modal>
   );
 }
@@ -399,7 +520,37 @@ function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => 
   const [busy, setBusy] = useState(false);
   const [src, setSrc] = useState<{ source: "ai" | "cache" | "hemat"; note?: string } | null>(null);
   return (
-    <Modal open={open} onClose={onClose} title="Rapikan chat jadi pesanan" desc="Tempel chat pembeli dari WhatsApp atau Instagram. Hapus nomor HP dan alamat sebelum dikirim ke AI.">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Ubah chat jadi pesanan"
+      desc="Tempel chat pembeli dari WhatsApp atau Instagram. AI membaca nama, barang, jumlah, warna, dan tanggalnya."
+      footer={
+        <>
+          <button className="btn btn-ghost btn-sm" disabled={!text.trim()} onClick={() => onParsed(parseOrderText(text))}>
+            <Leaf size={16} /> Isi tanpa AI
+          </button>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={!text.trim() || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await aiReadOrderChat(text);
+                setSrc({ source: r.source, note: r.note });
+                onParsed(r.data);
+                setText("");
+              } catch {
+                onParsed(parseOrderText(text));
+              }
+              setBusy(false);
+            }}
+          >
+            {busy ? <YarnLoader size={18} /> : <><Sparkles size={16} /> Rapikan dengan AI</>}
+          </button>
+        </>
+      }
+    >
       <textarea
         className="input"
         rows={6}
@@ -408,26 +559,8 @@ function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => 
         maxLength={1200}
         placeholder={"Halo kak, saya Dewi. Mau pesan boneka beruang 2 ya, warna krem sama pink, buat kado tgl 20. Bisa?"}
       />
+      <p className="mt-2 text-[0.85rem] text-ink-3">Tips: hapus nomor HP dan alamat sebelum ditempel.</p>
       {src && <div className="mt-3"><AiSource source={src.source} note={src.note} /></div>}
-      <div className="mt-5 flex flex-wrap justify-end gap-3">
-        <button className="btn btn-ghost" disabled={!text.trim()} onClick={() => onParsed(parseOrderText(text))}>
-          <Leaf size={18} /> Tanpa AI
-        </button>
-        <button
-          className="btn btn-dark"
-          disabled={!text.trim() || busy}
-          onClick={async () => {
-            setBusy(true);
-            const r = await aiReadOrderChat(text);
-            setSrc({ source: r.source, note: r.note });
-            setBusy(false);
-            onParsed(r.data);
-            setText("");
-          }}
-        >
-          {busy ? <YarnLoader /> : <><Sparkles size={18} /> Rapikan dengan AI</>}
-        </button>
-      </div>
     </Modal>
   );
 }

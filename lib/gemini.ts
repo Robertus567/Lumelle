@@ -18,12 +18,15 @@ export type AiResult<T> =
 
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 
+/** Urutan model: yang paling hemat dulu, lalu cadangan jika sibuk/habis kuota. */
+const DEFAULT_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest,gemini-3.5-flash";
+
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 25);
 
 const models = (kind: "text" | "vision") =>
   (kind === "vision"
-    ? process.env.GEMINI_VISION_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite"
-    : process.env.GEMINI_MODELS || "gemini-2.5-flash-lite,gemini-2.5-flash"
+    ? process.env.GEMINI_VISION_MODELS || DEFAULT_MODELS
+    : process.env.GEMINI_MODELS || DEFAULT_MODELS
   )
     .split(",")
     .map((s) => s.trim())
@@ -57,7 +60,7 @@ async function callModel(model: string, body: Record<string, unknown>) {
     signal: AbortSignal.timeout(25_000),
   });
   const json = (await res.json().catch(() => ({}))) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
     error?: { message?: string };
   };
   return { status: res.status, json };
@@ -95,8 +98,14 @@ export async function askGemini<T>(opts: {
     temperature: 0.4,
     maxOutputTokens: opts.maxTokens ?? 700,
   };
-  const optional: Record<string, unknown> = { thinkingConfig: { thinkingBudget: 0 } };
-  if (kind === "vision") optional.mediaResolution = "MEDIA_RESOLUTION_LOW";
+  // Thinking dimatikan/diminimalkan supaya hemat token. Model 2.5 memakai thinkingBudget, model 3.x memakai thinkingLevel.
+  const optionalFor = (model: string): Record<string, unknown> => {
+    const o: Record<string, unknown> = {
+      thinkingConfig: /gemini-2\.5/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: "minimal" },
+    };
+    if (kind === "vision") o.mediaResolution = "MEDIA_RESOLUTION_LOW";
+    return o;
+  };
 
   let lastErr = "";
   for (const model of models(kind)) {
@@ -104,7 +113,7 @@ export async function askGemini<T>(opts: {
       const body = {
         systemInstruction: { parts: [{ text: opts.system }] },
         contents: [{ role: "user", parts: opts.parts }],
-        generationConfig: withOptional ? { ...baseConfig, ...optional } : baseConfig,
+        generationConfig: withOptional ? { ...baseConfig, ...optionalFor(model) } : baseConfig,
       };
       let r: Awaited<ReturnType<typeof callModel>>;
       try {
@@ -123,7 +132,7 @@ export async function askGemini<T>(opts: {
         break;
       }
       await bump(opts.shopId);
-      const text = r.json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+      const text = r.json.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
       try {
         const data = JSON.parse(text) as T;
         await q("insert into ai_cache (key, value) values ($1, $2::jsonb) on conflict (key) do nothing", [

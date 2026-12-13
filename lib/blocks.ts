@@ -1,6 +1,7 @@
 /** Blok-blok Website Toko. Disimpan sebagai array JSON di kolom shops.site. */
 
 export type BlockType =
+  | "navbar"
   | "hero"
   | "announce"
   | "about"
@@ -18,7 +19,65 @@ export type BlockType =
 
 export type Block = { id: string; type: BlockType; props: Record<string, string> };
 
-export type FieldDef = { key: string; label: string; kind: "text" | "textarea" | "select"; hint?: string; options?: { value: string; label: string }[] };
+/** kind "json": daftar (tautan kontak, kartu katalog, menu navbar) disimpan sebagai teks JSON, diedit dengan editor khusus. */
+export type FieldDef = { key: string; label: string; kind: "text" | "textarea" | "select" | "json"; hint?: string; options?: { value: string; label: string }[] };
+
+/* ---------- Daftar di dalam blok ---------- */
+export const SOCIAL_KEYS = [
+  "whatsapp", "instagram", "tiktok", "facebook", "x", "youtube", "linkedin", "threads", "pinterest", "telegram", "line",
+  "shopee", "tokopedia", "lazada", "bukalapak", "blibli", "tiktokshop", "etsy", "website", "linktree", "email", "lokasi", "lainnya",
+] as const;
+export type SocialKey = (typeof SOCIAL_KEYS)[number];
+export type ContactLink = { id: string; k: SocialKey; v: string; l?: string };
+export type CatalogCard = { id: string; n: string; p: number; d: string; img?: string; pid?: string; cat?: string };
+/** target: "produk" (halaman semua produk), "b:<idBlok>" (bagian di beranda), atau alamat https://… */
+export type NavItem = { id: string; l: string; t: string };
+
+const rid = () => Math.random().toString(36).slice(2, 10);
+export const newId = rid;
+
+export function readJson<T>(raw: string | undefined): T[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? (v as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+const cut = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+const okId = (v: unknown) => (typeof v === "string" && /^[a-z0-9-]{1,40}$/i.test(v) ? v : rid());
+
+function cleanJson(type: BlockType, key: string, raw: unknown): string {
+  const arr = readJson<Record<string, unknown>>(typeof raw === "string" ? raw : "");
+  if (type === "contact" && key === "links") {
+    const out: ContactLink[] = arr
+      .filter((x) => SOCIAL_KEYS.includes(x.k as SocialKey))
+      .slice(0, 20)
+      .map((x) => ({ id: okId(x.id), k: x.k as SocialKey, v: cut(x.v, 200).trim(), ...(x.l ? { l: cut(x.l, 60) } : {}) }));
+    return out.length ? JSON.stringify(out) : "";
+  }
+  if (type === "catalog" && key === "items") {
+    const out: CatalogCard[] = arr.slice(0, 60).map((x) => ({
+      id: okId(x.id),
+      n: cut(x.n, 80),
+      p: Math.max(0, Math.min(1_000_000_000, Math.round(Number(x.p) || 0))),
+      d: cut(x.d, 300),
+      ...(typeof x.img === "string" && /^[a-z0-9-]{4,60}$/i.test(x.img) ? { img: x.img } : {}),
+      ...(typeof x.pid === "string" && /^[a-z0-9-]{4,60}$/i.test(x.pid) ? { pid: x.pid } : {}),
+      ...(x.cat ? { cat: cut(x.cat, 30) } : {}),
+    }));
+    return out.length ? JSON.stringify(out) : "";
+  }
+  if (type === "navbar" && key === "items") {
+    const out: NavItem[] = arr
+      .slice(0, 8)
+      .map((x) => ({ id: okId(x.id), l: cut(x.l, 30), t: cut(x.t, 300) }))
+      .filter((x) => x.t === "produk" || /^b:[a-z0-9]{4,16}$/i.test(x.t) || /^https?:\/\/[^\s]+$/i.test(x.t));
+    return JSON.stringify(out);
+  }
+  return "";
+}
 
 export type BlockGroup = "Pembuka" | "Cerita" | "Jualan" | "Info";
 
@@ -33,6 +92,17 @@ export const BLOCK_DEFS: Record<
   BlockType,
   { label: string; desc: string; group: BlockGroup; fields: FieldDef[]; defaults: Record<string, string> }
 > = {
+  navbar: {
+    label: "Menu Atas",
+    desc: "Nama toko dan menu navigasi di bagian paling atas",
+    group: "Pembuka",
+    fields: [
+      { key: "brand", label: "Nama di menu", kind: "text", hint: "Kosongkan untuk memakai nama toko." },
+      { key: "items", label: "Isi menu", kind: "json" },
+      { key: "chat", label: "Tulisan tombol chat", kind: "text", hint: "Kosongkan untuk menyembunyikan tombol WhatsApp." },
+    ],
+    defaults: { brand: "", items: "", chat: "Chat" },
+  },
   hero: {
     label: "Sampul",
     desc: "Judul besar dan ajakan di bagian paling atas",
@@ -55,11 +125,15 @@ export const BLOCK_DEFS: Record<
     desc: "Cerita singkat di balik toko",
     group: "Cerita",
     fields: [
+      { key: "label", label: "Label kecil", kind: "text" },
       { key: "title", label: "Judul", kind: "text" },
       { key: "body", label: "Cerita", kind: "textarea" },
       { key: "since", label: "Berkarya sejak", kind: "text", hint: "Contoh: 2019" },
+      { key: "sinceLabel", label: "Teks di bawah tahun", kind: "text" },
     ],
     defaults: {
+      label: "Tentang kami",
+      sinceLabel: "mulai berkarya",
       title: "Dari hobi jadi karya",
       body: "Semuanya dimulai dari hobi di sela waktu luang. Sekarang setiap karya kami buat dengan tangan, memakai bahan pilihan, dan dicek satu per satu sebelum sampai ke tanganmu.",
       since: "2020",
@@ -67,13 +141,14 @@ export const BLOCK_DEFS: Record<
   },
   catalog: {
     label: "Katalog",
-    desc: "Produk diambil otomatis dari menu Produk",
+    desc: "Kartu produk dengan foto. Beranda menampilkan 6, sisanya di halaman Produk",
     group: "Jualan",
     fields: [
       { key: "title", label: "Judul", kind: "text" },
       { key: "subtitle", label: "Keterangan", kind: "text" },
+      { key: "items", label: "Kartu produk", kind: "json" },
     ],
-    defaults: { title: "Karya pilihan", subtitle: "Bisa dipesan dengan warna dan ukuran sesuai keinginan." },
+    defaults: { title: "Karya pilihan", subtitle: "Bisa dipesan dengan warna dan ukuran sesuai keinginan.", items: "" },
   },
   process: {
     label: "Proses Pembuatan",
@@ -128,13 +203,14 @@ export const BLOCK_DEFS: Record<
   },
   contact: {
     label: "Kontak",
-    desc: "WhatsApp, Instagram, dan kota",
+    desc: "WhatsApp, media sosial, toko online, dan lokasi",
     group: "Info",
     fields: [
       { key: "title", label: "Judul", kind: "text" },
       { key: "note", label: "Catatan", kind: "textarea" },
+      { key: "links", label: "Tautan kontak", kind: "json" },
     ],
-    defaults: { title: "Mampir & ngobrol", note: "Balasan paling cepat lewat WhatsApp, setiap hari pukul 08.00–20.00." },
+    defaults: { title: "Mampir & ngobrol", note: "Balasan paling cepat lewat WhatsApp, setiap hari pukul 08.00–20.00.", links: "" },
   },
   faq: {
     label: "Tanya Jawab",
@@ -249,6 +325,7 @@ export const BLOCK_DEFS: Record<
   },
 };
 
+/** Widget yang bisa ditambahkan (Menu Atas selalu ada satu, tidak bisa ditambah lagi). */
 export const BLOCK_ORDER: BlockType[] = ["hero", "announce", "about", "text", "features", "stats", "process", "catalog", "gallery", "testimonials", "cta", "order", "faq", "contact"];
 export const BLOCK_GROUPS: BlockGroup[] = ["Pembuka", "Cerita", "Jualan", "Info"];
 
@@ -256,8 +333,21 @@ export function makeBlock(type: BlockType, props?: Record<string, string>): Bloc
   return { id: Math.random().toString(36).slice(2, 10), type, props: { ...BLOCK_DEFS[type].defaults, ...(props ?? {}) } };
 }
 
+/** Menu bawaan: bagian-bagian penting di beranda + halaman Produk. */
+const NAV_DEFAULT: Partial<Record<BlockType, string>> = { about: "Tentang", catalog: "Katalog", order: "Pesan", contact: "Kontak" };
+export function defaultNav(blocks: Block[]): string {
+  const items: NavItem[] = [];
+  for (const b of blocks) {
+    const l = NAV_DEFAULT[b.type];
+    if (l && !items.some((x) => x.l === l)) items.push({ id: rid(), l, t: `b:${b.id}` });
+  }
+  if (blocks.some((b) => b.type === "catalog")) items.splice(Math.min(2, items.length), 0, { id: rid(), l: "Produk", t: "produk" });
+  return JSON.stringify(items);
+}
+
 export function defaultSite(): Block[] {
-  return (["hero", "about", "catalog", "process", "order", "contact"] as BlockType[]).map((t) => makeBlock(t));
+  const body = (["hero", "about", "catalog", "process", "order", "contact"] as BlockType[]).map((t) => makeBlock(t));
+  return [makeBlock("navbar", { items: defaultNav(body) }), ...body];
 }
 
 /** Validasi ketat: hanya tipe & field yang dikenal, teks dipotong, tidak ada HTML. */
@@ -274,6 +364,10 @@ export function sanitizeSite(input: unknown): Block[] {
     const src = (r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>;
     for (const f of def.fields) {
       const v = src[f.key];
+      if (f.kind === "json") {
+        props[f.key] = v === undefined ? def.defaults[f.key] ?? "" : cleanJson(type, f.key, v);
+        continue;
+      }
       if (f.kind === "select") {
         props[f.key] = typeof v === "string" && f.options?.some((o) => o.value === v) ? v : def.defaults[f.key] ?? f.options?.[0]?.value ?? "";
         continue;
@@ -283,7 +377,12 @@ export function sanitizeSite(input: unknown): Block[] {
     const id = typeof r.id === "string" && /^[a-z0-9]{4,16}$/i.test(r.id) ? r.id : Math.random().toString(36).slice(2, 10);
     out.push({ id, type, props });
   }
-  return out;
+  // tepat satu Menu Atas, selalu paling atas
+  const navs = out.filter((b) => b.type === "navbar");
+  const body = out.filter((b) => b.type !== "navbar");
+  const nav = navs[0] ?? makeBlock("navbar", { items: "" });
+  if (!navs.length || nav.props.items === "") nav.props.items = defaultNav(body);
+  return [nav, ...body];
 }
 
 export type ThemeId = "hangat" | "laut" | "ceria" | "galeri";

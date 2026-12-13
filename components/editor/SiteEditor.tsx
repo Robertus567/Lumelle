@@ -37,6 +37,7 @@ import {
   Palette,
   Sparkles,
   PanelTop,
+  Menu as MenuIcon,
   Megaphone,
   BookHeart,
   Type,
@@ -60,10 +61,12 @@ import { saveSite, publishSite } from "@/lib/actions/studio";
 import { aiWriteProfile } from "@/lib/actions/ai";
 import { SiteRenderer, type SiteShop, type SiteProduct } from "@/components/site/SiteRenderer";
 import { EditScope } from "@/components/site/Editable";
+import { NavEditor, LinksEditor, CardsEditor } from "./ListEditors";
 import { Logo, Modal, Field, AiSource, YarnLoader, Badge, SoundToggle, ToastProvider, useToast, useConfirm, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
 
 const ICONS: Record<BlockType, LucideIcon> = {
+  navbar: MenuIcon,
   hero: PanelTop,
   announce: Megaphone,
   about: BookHeart,
@@ -127,7 +130,9 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
   const [, bump] = useState(0);
   const commit = useCallback((next: Block[] | ((b: Block[]) => Block[]), textKey?: string) => {
     setBlocks((cur) => {
-      const value = typeof next === "function" ? next(cur) : next;
+      const raw = typeof next === "function" ? next(cur) : next;
+      // Menu Atas selalu paling atas
+      const value = [...raw.filter((b) => b.type === "navbar"), ...raw.filter((b) => b.type !== "navbar")];
       const now = Date.now();
       const sameTyping = textKey && lastTextKey.current?.key === textKey && now - lastTextKey.current.at < 1500;
       if (!sameTyping) {
@@ -233,7 +238,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
     });
   const duplicate = (id: string) => {
     const src = blocks.find((b) => b.id === id);
-    if (!src) return;
+    if (!src || src.type === "navbar") return;
     const b = makeBlock(src.type, src.props);
     commit((x) => {
       const i = x.findIndex((y) => y.id === id);
@@ -244,7 +249,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
   };
   const remove = async (id: string) => {
     const b = blocks.find((x) => x.id === id);
-    if (!b) return;
+    if (!b || b.type === "navbar") return;
     if (!(await ask(`Hapus widget "${BLOCK_DEFS[b.type].label}" dari halaman? Kamu masih bisa mengurungkannya dengan tombol Urungkan.`))) return;
     commit((x) => x.filter((y) => y.id !== id));
     if (selected === id) setSelected(null);
@@ -416,6 +421,8 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
       onDelete={remove}
       onProp={setProp}
       onAi={() => setAiOpen(true)}
+      shop={shop}
+      products={products}
     />
   );
 
@@ -680,6 +687,8 @@ function CanvasBlock({
   children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef } = useDraggable({ id: `blk:${block.id}` });
+  const fixed = block.type === "navbar";
+  const minIndex = 1;
   const def = BLOCK_DEFS[block.type];
   const Icon = ICONS[block.type];
   const color = GROUP_COLOR[def.group];
@@ -704,27 +713,33 @@ function CanvasBlock({
         style={{ transform: `scale(${inv})`, background: color }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button {...listeners} {...attributes} className={cx(btn, "cursor-grab touch-none active:cursor-grabbing")} aria-label="Seret untuk memindah" title="Seret untuk memindah">
-          <GripVertical size={16} />
-        </button>
+        {!fixed && (
+          <button {...listeners} {...attributes} className={cx(btn, "cursor-grab touch-none active:cursor-grabbing")} aria-label="Seret untuk memindah" title="Seret untuk memindah">
+            <GripVertical size={16} />
+          </button>
+        )}
         <span className="flex items-center gap-1.5 pr-2 text-[0.84rem] font-semibold">
           <Icon size={14} /> {def.label}
         </span>
         <button onClick={onEdit} className={btn} aria-label="Ubah isi" title="Ubah isi">
           <PenLine size={15} />
         </button>
-        <button onClick={onUp} disabled={index === 0} className={btn} aria-label="Naikkan" title="Naikkan">
-          <ArrowUp size={15} />
-        </button>
-        <button onClick={onDown} disabled={index === total - 1} className={btn} aria-label="Turunkan" title="Turunkan">
-          <ArrowDown size={15} />
-        </button>
-        <button onClick={onCopy} className={btn} aria-label="Gandakan" title="Gandakan">
-          <Copy size={14} />
-        </button>
-        <button onClick={onDelete} className={cx(btn, "hover:!bg-[#B4372E]")} aria-label="Hapus widget" title="Hapus">
-          <Trash2 size={14} />
-        </button>
+        {!fixed && (
+          <>
+            <button onClick={onUp} disabled={index <= minIndex} className={btn} aria-label="Naikkan" title="Naikkan">
+              <ArrowUp size={15} />
+            </button>
+            <button onClick={onDown} disabled={index === total - 1} className={btn} aria-label="Turunkan" title="Turunkan">
+              <ArrowDown size={15} />
+            </button>
+            <button onClick={onCopy} className={btn} aria-label="Gandakan" title="Gandakan">
+              <Copy size={14} />
+            </button>
+            <button onClick={onDelete} className={cx(btn, "hover:!bg-[#B4372E]")} aria-label="Hapus widget" title="Hapus">
+              <Trash2 size={14} />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -756,7 +771,11 @@ function Sidebar({
   onDelete,
   onProp,
   onAi,
+  shop,
+  products,
 }: {
+  shop: SiteShop;
+  products: SiteProduct[];
   tab: Tab;
   setTab: (t: Tab) => void;
   blocks: Block[];
@@ -810,7 +829,7 @@ function Sidebar({
           </>
         )}
         {tab === "susunan" && <Layers2 blocks={blocks} selectedId={selected?.id ?? null} onSelect={onSelect} onReorder={onReorder} onCopy={onCopy} onDelete={onDelete} />}
-        {tab === "ubah" && <Inspector block={selected} focusField={focusField} onProp={onProp} onAi={onAi} onGoAdd={() => setTab("tambah")} />}
+        {tab === "ubah" && <Inspector block={selected} blocks={blocks} shop={shop} products={products} focusField={focusField} onProp={onProp} onAi={onAi} onGoAdd={() => setTab("tambah")} />}
         {tab === "tema" && (
           <div className="grid gap-3">
             <p className="text-[0.88rem] text-ink-2">Tema mengubah warna dan jenis huruf seluruh website.</p>
@@ -948,7 +967,25 @@ function LayerRow({ block, n, selected, onSelect, onCopy, onDelete }: { block: B
   );
 }
 
-function Inspector({ block, focusField, onProp, onAi, onGoAdd }: { block: Block | null; focusField: string | null; onProp: (id: string, k: string, v: string) => void; onAi: () => void; onGoAdd: () => void }) {
+function Inspector({
+  block,
+  blocks,
+  shop,
+  products,
+  focusField,
+  onProp,
+  onAi,
+  onGoAdd,
+}: {
+  block: Block | null;
+  blocks: Block[];
+  shop: SiteShop;
+  products: SiteProduct[];
+  focusField: string | null;
+  onProp: (id: string, k: string, v: string) => void;
+  onAi: () => void;
+  onGoAdd: () => void;
+}) {
   if (!block)
     return (
       <div className="grid place-items-center gap-3 py-10 text-center text-ink-2">
@@ -992,6 +1029,19 @@ function Inspector({ block, focusField, onProp, onAi, onGoAdd }: { block: Block 
         const id = `${block.id}:${f.key}`;
         const active = focusField === id;
         const v = block.props[f.key] ?? "";
+        if (f.kind === "json")
+          return (
+            <div key={f.key} className="block">
+              <span className="field-label">{f.label}</span>
+              {block.type === "navbar" ? (
+                <NavEditor value={v} blocks={blocks} onChange={(x) => onProp(block.id, f.key, x)} />
+              ) : block.type === "contact" ? (
+                <LinksEditor value={v} shop={shop} onChange={(x) => onProp(block.id, f.key, x)} />
+              ) : (
+                <CardsEditor value={v} products={products} onChange={(x) => onProp(block.id, f.key, x)} />
+              )}
+            </div>
+          );
         return (
           <label key={f.key} className="block">
             <span className={cx("field-label", active && "!text-iris")}>{f.label}</span>
@@ -1018,8 +1068,7 @@ function Inspector({ block, focusField, onProp, onAi, onGoAdd }: { block: Block 
           </label>
         );
       })}
-      {(block.type === "catalog" || block.type === "gallery") && <p className="text-[0.84rem] text-ink-3">Foto & produk diambil otomatis dari menu Produk (yang ditampilkan).</p>}
-      {block.type === "contact" && <p className="text-[0.84rem] text-ink-3">WhatsApp, Instagram, dan kota diambil dari menu Pengaturan.</p>}
+      {block.type === "gallery" && <p className="text-[0.84rem] text-ink-3">Foto diambil otomatis dari menu Produk (yang ditampilkan).</p>}
       {block.type === "order" && <p className="text-[0.84rem] text-ink-3">Pesanan dari formulir ini otomatis masuk ke menu Pesanan.</p>}
     </div>
   );

@@ -1,6 +1,7 @@
-import { MessageCircle, AtSign as Instagram, MapPin, ArrowRight, Megaphone, Heart, Sparkles, Gift } from "lucide-react";
-import type { Block } from "@/lib/blocks";
-import { themeOf } from "@/lib/blocks";
+import { MessageCircle, ArrowRight, ArrowLeft, Megaphone, Heart, Sparkles, Gift } from "lucide-react";
+import type { Block, CatalogCard, ContactLink, NavItem } from "@/lib/blocks";
+import { themeOf, readJson } from "@/lib/blocks";
+import { PLATFORMS, SocialLogo, linkText, linksFromShop } from "./social";
 import { rupiah, waLink } from "@/lib/format";
 import { ProductImage } from "@/components/ProductArt";
 import { OrderForm } from "./OrderForm";
@@ -38,7 +39,65 @@ const anchor: Partial<Record<Block["type"], string>> = {
   contact: "kontak",
 };
 
-const NAV_LABEL: Partial<Record<Block["type"], string>> = { about: "Tentang", catalog: "Katalog", gallery: "Galeri", order: "Pesan", contact: "Kontak" };
+/** Batas kartu katalog di beranda; sisanya di halaman Produk. */
+export const HOME_CARDS = 6;
+
+/** Kartu katalog: daftar yang diatur pemilik, atau (bila belum diatur) diambil otomatis dari menu Produk. */
+export function catalogCards(block: Block | undefined, products: SiteProduct[]): (CatalogCard & { product?: SiteProduct })[] {
+  const own = readJson<CatalogCard>(block?.props.items);
+  if (own.length) return own.map((c) => ({ ...c, product: c.pid ? products.find((p) => p.id === c.pid) : undefined }));
+  return products.map((p) => ({ id: p.id, n: p.name, p: p.price, d: p.description, img: p.image_id ?? undefined, pid: p.id, cat: p.category, product: p }));
+}
+
+function navHref(t: string, shop: SiteShop, page: "home" | "produk", preview?: boolean) {
+  if (t === "produk") return preview ? undefined : `/s/${shop.slug}/produk`;
+  if (t.startsWith("b:")) return preview ? undefined : page === "home" ? `#b-${t.slice(2)}` : `/s/${shop.slug}#b-${t.slice(2)}`;
+  return preview ? undefined : t;
+}
+
+function NavBar({ block, shop, page, preview }: { block: Block; shop: SiteShop; page: "home" | "produk"; preview?: boolean }) {
+  const items = readJson<NavItem>(block.props.items);
+  return (
+    <nav className="sticky top-0 z-20 border-b backdrop-blur-md" style={{ borderColor: "var(--s-line)", background: "color-mix(in srgb, var(--s-bg) 86%, transparent)" }}>
+      <div className="mx-auto flex min-h-[68px] max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2 @3xl:flex-nowrap @3xl:px-8">
+        <a href={preview ? undefined : page === "home" ? "#top" : `/s/${shop.slug}`} className="s-display min-w-0 truncate text-[1.45rem]">
+          <T k="brand" v={block.props.brand || shop.name} placeholder="Nama toko" />
+        </a>
+        {items.length > 0 && (
+          <div className="no-scrollbar order-3 -mx-1 flex w-full gap-5 overflow-x-auto px-1 pb-1 text-[0.95rem] font-medium @3xl:order-2 @3xl:w-auto @3xl:gap-7 @3xl:pb-0 @3xl:text-[0.98rem]">
+            {items.map((it) => {
+              const ext = /^https?:/i.test(it.t);
+              const active = page === "produk" && it.t === "produk";
+              return (
+                <a
+                  key={it.id}
+                  href={navHref(it.t, shop, page, preview)}
+                  data-nav-target={it.t}
+                  target={ext && !preview ? "_blank" : undefined}
+                  rel={ext ? "noopener noreferrer" : undefined}
+                  className="shrink-0 whitespace-nowrap opacity-80 transition-opacity hover:opacity-100"
+                  style={active ? { opacity: 1, color: "var(--s-accent)" } : undefined}
+                >
+                  {it.l || "Menu"}
+                </a>
+              );
+            })}
+          </div>
+        )}
+        {shop.whatsapp && block.props.chat && (
+          <a
+            href={preview ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}, saya tertarik dengan karya buatan tangannya.`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="s-btn order-2 !min-h-[42px] shrink-0 !px-4 text-[0.95rem] @3xl:order-3"
+          >
+            <MessageCircle size={18} /> <T k="chat" v={block.props.chat} placeholder="Chat" />
+          </a>
+        )}
+      </div>
+    </nav>
+  );
+}
 
 export function SiteRenderer({
   shop,
@@ -46,47 +105,49 @@ export function SiteRenderer({
   products,
   preview,
   renderBlock,
+  page = "home",
 }: {
   shop: SiteShop;
   blocks: Block[];
   products: SiteProduct[];
   preview?: boolean;
   renderBlock?: (b: Block, node: React.ReactNode) => React.ReactNode;
+  /** "produk": halaman semua kartu katalog */
+  page?: "home" | "produk";
 }) {
   const theme = themeOf(shop.theme);
-  const navItems = blocks.filter((b, i, arr) => NAV_LABEL[b.type] && arr.findIndex((x) => x.type === b.type) === i);
+  const nav = blocks.find((b) => b.type === "navbar");
+  const body = blocks.filter((b) => b.type !== "navbar");
+  const navNode = nav ? <NavBar block={nav} shop={shop} page={page} preview={preview} /> : null;
+  const catalog = body.find((b) => b.type === "catalog");
   return (
     <div className="site @container min-h-full" style={theme.vars as React.CSSProperties}>
-      <nav className="sticky top-0 z-20 border-b backdrop-blur-md" style={{ borderColor: "var(--s-line)", background: "color-mix(in srgb, var(--s-bg) 86%, transparent)" }}>
-        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5 @3xl:px-8">
-          <a href="#top" className="s-display truncate text-[1.45rem]">
-            {shop.name}
+      {nav && (renderBlock ? <div className="sticky top-0 z-20">{renderBlock(nav, navNode)}</div> : navNode)}
+      {page === "produk" ? (
+        <Section>
+          <a href={`/s/${shop.slug}`} className="mb-6 inline-flex items-center gap-1.5 text-[0.98rem] font-semibold" style={{ color: "var(--s-accent)" }}>
+            <ArrowLeft size={17} /> Beranda
           </a>
-          <div className="hidden items-center gap-7 text-[0.98rem] font-medium @3xl:flex">
-            {navItems.map((b) => (
-              <a key={b.id} href={`#${anchor[b.type]}`} className="opacity-80 transition-opacity hover:opacity-100">
-                {NAV_LABEL[b.type]}
-              </a>
-            ))}
-          </div>
-          {shop.whatsapp && (
-            <a
-              href={preview ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}, saya tertarik dengan karya buatan tangannya.`)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="s-btn !min-h-[42px] !px-4 text-[0.95rem]"
-            >
-              <MessageCircle size={18} /> Chat
-            </a>
+          <h1 className="s-display mb-3 block text-[2.4rem] @3xl:text-[3.2rem]">{catalog?.props.title || "Semua produk"}</h1>
+          {catalog?.props.subtitle && (
+            <p className="mb-10 max-w-2xl text-[1.08rem] leading-relaxed" style={muted}>
+              {catalog.props.subtitle}
+            </p>
           )}
+          <CardGrid cards={catalogCards(catalog, products)} />
+        </Section>
+      ) : (
+        <div id="top">
+          {body.map((b) => {
+            const node = <BlockView key={b.id} block={b} shop={shop} products={products} preview={preview} />;
+            return (
+              <div key={b.id} id={`b-${b.id}`} className="scroll-mt-24">
+                {renderBlock ? renderBlock(b, node) : node}
+              </div>
+            );
+          })}
         </div>
-      </nav>
-      <div id="top">
-        {blocks.map((b) => {
-          const node = <BlockView key={b.id} block={b} shop={shop} products={products} preview={preview} />;
-          return renderBlock ? <div key={b.id}>{renderBlock(b, node)}</div> : node;
-        })}
-      </div>
+      )}
       <footer className="border-t" style={{ borderColor: "var(--s-line)" }}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-[0.95rem] @3xl:px-8" style={{ color: "var(--s-muted)" }}>
           <span>
@@ -96,6 +157,42 @@ export function SiteRenderer({
           <span>Dibuat dengan Lumelle</span>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function CardGrid({ cards }: { cards: ReturnType<typeof catalogCards> }) {
+  if (!cards.length) return <p style={muted}>Produk akan tampil di sini setelah ditambahkan.</p>;
+  return (
+    <div className="grid gap-5 @lg:grid-cols-2 @4xl:grid-cols-3">
+      {cards.map((c) => (
+        <article key={c.id} className="s-card group overflow-hidden">
+          <div className="relative aspect-[4/3] overflow-hidden">
+            <ProductImage
+              imageId={c.img ?? null}
+              category={c.cat ?? c.product?.category ?? "lainnya"}
+              name={c.n}
+              className="absolute inset-0 block h-full w-full transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+          </div>
+          <div className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-[1.15rem] leading-snug font-semibold">{c.n || "Produk"}</h3>
+              <p className="shrink-0 text-[1.05rem] font-bold tabular">{c.p ? rupiah(c.p) : "Tanya"}</p>
+            </div>
+            {c.d && (
+              <p className="mt-2 line-clamp-2 text-[0.98rem] leading-relaxed" style={muted}>
+                {c.d}
+              </p>
+            )}
+            {c.product && (
+              <p className="mt-4 text-[0.92rem] font-semibold" style={{ color: "var(--s-accent)" }}>
+                {c.product.stock > 0 ? `Tersedia ${c.product.stock}` : c.product.made_to_order ? "Dibuat setelah dipesan" : "Sedang habis"}
+              </p>
+            )}
+          </div>
+        </article>
+      ))}
     </div>
   );
 }
@@ -176,14 +273,10 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
         <Section id="tentang" soft>
           <div className="grid gap-10 @3xl:grid-cols-[1fr_2fr] @3xl:items-start">
             <div>
-              <p className="text-[0.95rem] font-semibold tracking-[0.14em] uppercase" style={{ color: "var(--s-accent)" }}>
-                Tentang kami
-              </p>
+              <T k="label" v={p.label ?? "Tentang kami"} as="p" className="block text-[0.95rem] font-semibold tracking-[0.14em] uppercase" style={{ color: "var(--s-accent)" }} placeholder="Label kecil" />
               <p className="s-display mt-4 text-[4.5rem] leading-none">
                 <T k="since" v={p.since} placeholder="Tahun" />
-                <span className="mt-2 block text-[1rem] font-medium" style={{ fontFamily: "var(--s-body)", color: "var(--s-muted)" }}>
-                  mulai berkarya
-                </span>
+                <T k="sinceLabel" v={p.sinceLabel ?? "mulai berkarya"} as="span" className="mt-2 block text-[1rem] font-medium" style={{ fontFamily: "var(--s-body)", color: "var(--s-muted)" }} placeholder="Teks di bawah tahun" />
               </p>
             </div>
             <div>
@@ -237,37 +330,22 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
           </div>
         </div>
       );
-    case "catalog":
+    case "catalog": {
+      const cards = catalogCards(block, products);
       return (
         <Section id="katalog">
           <Heading title={p.title} subtitle={p.subtitle} />
-          {products.length === 0 ? (
-            <p style={muted}>Produk akan tampil di sini setelah ditambahkan di menu Produk.</p>
-          ) : (
-            <div className="grid gap-5 @lg:grid-cols-2 @4xl:grid-cols-3">
-              {products.map((pr) => (
-                <article key={pr.id} className="s-card group overflow-hidden">
-                  <div className="relative aspect-[4/3] overflow-hidden">
-                    <ProductImage imageId={pr.image_id} category={pr.category} name={pr.name} className="absolute inset-0 block h-full w-full transition-transform duration-700 group-hover:scale-[1.04]" />
-                  </div>
-                  <div className="p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-[1.15rem] leading-snug font-semibold">{pr.name}</h3>
-                      <p className="shrink-0 text-[1.05rem] font-bold tabular">{pr.price ? rupiah(pr.price) : "Tanya"}</p>
-                    </div>
-                    <p className="mt-2 line-clamp-2 text-[0.98rem] leading-relaxed" style={muted}>
-                      {pr.description}
-                    </p>
-                    <p className="mt-4 text-[0.92rem] font-semibold" style={{ color: "var(--s-accent)" }}>
-                      {pr.stock > 0 ? `Tersedia ${pr.stock}` : pr.made_to_order ? "Dibuat setelah dipesan" : "Sedang habis"}
-                    </p>
-                  </div>
-                </article>
-              ))}
+          <CardGrid cards={cards.slice(0, HOME_CARDS)} />
+          {cards.length > HOME_CARDS && (
+            <div className="mt-8 text-center">
+              <a href={preview ? undefined : `/s/${shop.slug}/produk`} className="s-btn">
+                Lihat semua produk ({cards.length}) <ArrowRight size={18} />
+              </a>
             </div>
           )}
         </Section>
       );
+    }
     case "gallery": {
       const pics = products.length ? products.slice(0, 7) : PLACEHOLDER;
       return (
@@ -372,27 +450,36 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
               <T k="note" v={p.note} as="p" className="mt-4 block text-[1.1rem] leading-relaxed" style={muted} multiline placeholder="Catatan" />
             </div>
             <div className="grid gap-3">
-              {shop.whatsapp && (
-                <a className="s-card flex items-center gap-4 p-5" href={preview ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}!`)} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle style={{ color: "var(--s-accent)" }} />
-                  <span className="text-[1.08rem] font-semibold">WhatsApp</span>
-                  <ArrowRight size={18} className="ml-auto" />
-                </a>
-              )}
-              {shop.instagram && (
-                <a className="s-card flex items-center gap-4 p-5" href={preview ? undefined : `https://instagram.com/${shop.instagram}`} target="_blank" rel="noopener noreferrer">
-                  <Instagram style={{ color: "var(--s-accent)" }} />
-                  <span className="text-[1.08rem] font-semibold">@{shop.instagram}</span>
-                  <ArrowRight size={18} className="ml-auto" />
-                </a>
-              )}
-              {shop.city && (
-                <div className="s-card flex items-center gap-4 p-5">
-                  <MapPin style={{ color: "var(--s-accent)" }} />
-                  <span className="text-[1.08rem] font-semibold">{shop.city}</span>
-                </div>
-              )}
-              {!shop.whatsapp && !shop.instagram && !shop.city && <p style={muted}>Isi WhatsApp, Instagram, dan kota di menu Pengaturan supaya muncul di sini.</p>}
+              {(() => {
+                const links = p.links ? readJson<ContactLink>(p.links) : linksFromShop(shop);
+                if (!links.length) return <p style={muted}>Tambahkan WhatsApp, media sosial, atau toko online lewat panel Ubah di editor.</p>;
+                return links.map((l) => {
+                  const href = l.v ? PLATFORMS[l.k].url(l.v) : undefined;
+                  const inner = (
+                    <>
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white shadow-sm">
+                        <SocialLogo k={l.k} size={22} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[1.06rem] font-semibold">{linkText(l) || PLATFORMS[l.k].label}</span>
+                        <span className="block text-[0.85rem]" style={muted}>
+                          {PLATFORMS[l.k].label}
+                        </span>
+                      </span>
+                      {href && <ArrowRight size={18} className="ml-auto shrink-0" />}
+                    </>
+                  );
+                  return href ? (
+                    <a key={l.id} className="s-card flex items-center gap-4 p-4" href={preview ? undefined : href} target="_blank" rel="noopener noreferrer">
+                      {inner}
+                    </a>
+                  ) : (
+                    <div key={l.id} className="s-card flex items-center gap-4 p-4">
+                      {inner}
+                    </div>
+                  );
+                });
+              })()}
             </div>
           </div>
         </Section>

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo } from "react";
-import { useNight } from "@/lib/client/daynight";
+import { useNight, useXmas } from "@/lib/client/daynight";
 import * as THREE from "three";
 import { Mat, Block, P, Plant, YarnBall } from "./objects";
 import { ROOM, SIDE_ROOMS, ROOM_H2, DOOR_H, type Vec } from "./layout";
@@ -133,6 +133,7 @@ function DoorFrame({ axis, at, from, to, name, inward }: { axis: "x" | "z"; at: 
 /** Jendela persegi dua daun berkusen putih (sama seperti jendela rumah dari luar). */
 export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position: Vec; rotation: Vec; w?: number; h?: number }) {
   const night = useNight();
+  const xmas = useXmas();
   const view = useMemo(
     () =>
       tex(256, 200, (g) => {
@@ -162,7 +163,7 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
           g.fill();
         }
         // atap rumah tetangga & palem di kejauhan (sama dengan perumahan di luar)
-        g.fillStyle = night ? "#2A3A3A" : "#AFC5B0";
+        g.fillStyle = xmas ? (night ? "#B9C3DD" : "#F4F8FC") : night ? "#2A3A3A" : "#AFC5B0";
         g.fillRect(0, 160, 256, 40);
         for (const [x, s] of [
           [20, 1],
@@ -183,6 +184,15 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
           g.lineTo(x + 30 * s, 150 - 52 * s);
           g.lineTo(x + 60 * s + 6, 150 - 26 * s);
           g.fill();
+          if (xmas) {
+            // salju di atap
+            g.fillStyle = night ? "#CBD3EA" : "#FFFFFF";
+            g.beginPath();
+            g.moveTo(x + 8 * s, 150 - 34 * s);
+            g.lineTo(x + 30 * s, 150 - 52 * s);
+            g.lineTo(x + 52 * s, 150 - 34 * s);
+            g.fill();
+          }
         }
         g.strokeStyle = night ? "#2B2A26" : "#7A6A50";
         g.lineWidth = 3;
@@ -200,8 +210,16 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
           g.fill();
           g.restore();
         }
+        if (xmas) {
+          g.fillStyle = "rgba(255,255,255,.9)";
+          for (let i = 0; i < 70; i++) {
+            g.beginPath();
+            g.arc((i * 89) % 256, (i * 37) % 200, i % 4 ? 1.4 : 2.4, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
       }),
-    [night]
+    [night, xmas]
   );
   useEffect(() => () => view.dispose(), [view]);
   const t = 0.07;

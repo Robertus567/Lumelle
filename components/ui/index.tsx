@@ -2,10 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, isValidElement } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, Sun, Moon, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, Sun, Moon, TreePine, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
 import { play, sfxEnabled, setSfxEnabled } from "@/lib/client/sfx";
 import { musicEnabled, setMusicEnabled, startMusic, stopMusic } from "@/lib/client/music";
-import { useTimeMode, setTimeMode } from "@/lib/client/daynight";
+import { useTimeMode, setTimeMode, useXmas, setXmas } from "@/lib/client/daynight";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -503,8 +503,19 @@ export function StudioMusic() {
     };
     const vis = () => (document.hidden ? stopMusic(0.3) : musicEnabled() && !armed && startMusic());
     const pref = () => (musicEnabled() ? ((armed = false), startMusic()) : stopMusic());
+    // ganti lagu saat mode Natal dinyalakan/dimatikan
+    let swap = 0;
+    const xmas = () => {
+      if (!musicEnabled() || armed) return;
+      stopMusic(0.4);
+      window.clearTimeout(swap);
+      swap = window.setTimeout(startMusic, 550);
+    };
+    window.addEventListener("lumelle-xmas", xmas);
     window.addEventListener("pointerdown", go, { once: true });
     window.addEventListener("keydown", go, { once: true });
+    // halaman sudah pernah disentuh (mis. pindah dari halaman lain): langsung mulai
+    if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) go();
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("lumelle-music", pref);
     return () => {
@@ -512,6 +523,8 @@ export function StudioMusic() {
       window.removeEventListener("keydown", go);
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("lumelle-music", pref);
+      window.removeEventListener("lumelle-xmas", xmas);
+      window.clearTimeout(swap);
       stopMusic(0.6);
     };
   }, []);
@@ -561,6 +574,28 @@ export function TimeToggle({ className, withLabel }: { className?: string; withL
     >
       {night ? <Moon size={17} /> : <Sun size={17} />}
       {withLabel && <span>{night ? "Malam" : "Siang"}</span>}
+    </button>
+  );
+}
+
+/* ---------- Mode Natal ---------- */
+export function XmasToggle({ className, withLabel }: { className?: string; withLabel?: boolean }) {
+  const on = useXmas();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setXmas(!on);
+        play(on ? "toggle" : "chime");
+      }}
+      data-sfx="none"
+      aria-pressed={on}
+      aria-label={on ? "Matikan mode Natal" : "Nyalakan mode Natal"}
+      title={on ? "Mode Natal menyala (ketuk untuk mematikan)" : "Nyalakan mode Natal: dekorasi, salju, dan musik jazz Natal"}
+      className={cx("btn btn-ghost btn-sm", withLabel ? "gap-1.5" : "btn-icon", on && "!text-[#C8323F]", className)}
+    >
+      <TreePine size={17} />
+      {withLabel && <span>{on ? "Natal: nyala" : "Mode Natal"}</span>}
     </button>
   );
 }

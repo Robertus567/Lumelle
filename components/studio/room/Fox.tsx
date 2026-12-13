@@ -4,6 +4,8 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { SPOTS, EXTRA_BLOCKS, ROOM } from "./layout";
 import { play } from "@/lib/client/sfx";
+import { useXmas } from "@/lib/client/daynight";
+import { SantaHat } from "@/components/world/xmas";
 
 /** Penanda bersama: saat rubah sedang dipegang, kamera tidak ikut berputar. */
 export const grab = { active: false };
@@ -48,6 +50,7 @@ function heartShape() {
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export function Fox({ mode, label, enabled = true }: { mode: "lihat" | "jalan"; label: React.RefObject<HTMLDivElement | null>; enabled?: boolean }) {
+  const xmas = useXmas();
   const root = useRef<THREE.Group>(null);
   const bodyG = useRef<THREE.Group>(null);
   const headG = useRef<THREE.Group>(null);
@@ -500,6 +503,7 @@ export function Fox({ mode, label, enabled = true }: { mode: "lihat" | "jalan"; 
             </mesh>
             {/* kepala besar (gaya chibi) */}
             <group ref={headG} position={[0, 0.5, 0.17]}>
+              {xmas && <SantaHat position={[0.02, 0.15, -0.02]} scale={1.05} />}
               <mesh scale={[0.2, 0.175, 0.175]}>
                 <sphereGeometry args={[1, 24, 18]} />
                 {fur}

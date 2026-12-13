@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { useNight } from "@/lib/client/daynight";
+import { useNight, useXmas } from "@/lib/client/daynight";
+import { ChristmasTree, Gifts, LightString, Snow } from "./xmas";
 import type { MallShop } from "@/lib/types";
 import { Storefront, SHOP_W } from "./Storefront";
 import { useCanvasTex } from "./tex";
@@ -75,7 +76,7 @@ function Rig({ index, bottomFrac, intro, onSettled }: { index: number; bottomFra
   return null;
 }
 
-function Corridor({ count }: { count: number }) {
+function Corridor({ count, xmas }: { count: number; xmas?: boolean }) {
   const len = Math.max(count, 1) * SPACING + 60;
   const x0 = ((count - 1) * SPACING) / 2;
   const tiles = useCanvasTex(
@@ -137,8 +138,14 @@ function Corridor({ count }: { count: number }) {
             <boxGeometry args={[1.6, 0.36, 0.96]} />
             <meshStandardMaterial color="#CDBBA5" roughness={0.6} />
           </mesh>
-          {/* pot tanaman di depan pilar */}
-          <group position={[0, 0, 1.9]}>
+          {/* pot tanaman di depan pilar (mode Natal: pohon Natal + kado) */}
+          {xmas && (
+            <group position={[0, 0, 1.9]}>
+              <ChristmasTree scale={0.95} />
+              <Gifts scale={0.8} />
+            </group>
+          )}
+          <group position={[0, 0, 1.9]} visible={!xmas}>
             <mesh position={[0, 0.4, 0]}>
               <cylinderGeometry args={[0.42, 0.34, 0.8, 18]} />
               <meshStandardMaterial color={i % 2 ? "#E8708F" : "#1E7C74"} roughness={0.7} />
@@ -188,11 +195,12 @@ export default function MallStage({
 }) {
   const [dpr] = useState(() => (typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, window.innerWidth < 760 ? 1.25 : 1.5)));
   const night = useNight();
+  const xmas = useXmas();
   const near = shops.map((s, i) => ({ s, i })).filter(({ i }) => Math.abs(i - index) <= 2);
   return (
     <div className={className ?? "absolute inset-0"}>
       <Canvas
-        frameloop="demand"
+        frameloop={xmas ? "always" : "demand"}
         dpr={dpr}
         camera={{ fov: FOV, near: 0.1, far: 120, position: [index * SPACING, 3, 14] }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
@@ -204,7 +212,19 @@ export default function MallStage({
         <ambientLight intensity={night ? 0.25 : 0.35} />
         <directionalLight position={[4, 9, 10]} intensity={night ? 0.9 : 1.35} color={night ? "#FFD9B0" : "#FFF4E4"} />
         <Suspense fallback={null}>
-          <Corridor count={shops.length} />
+          <Corridor count={shops.length} xmas={xmas} />
+          {xmas && (
+            <>
+              <LightString
+                from={[-SPACING, 5.75, 0.7]}
+                to={[Math.max(shops.length, 1) * SPACING, 5.75, 0.7]}
+                count={Math.max(shops.length, 1) * 14 + 14}
+                sag={0.32}
+                size={0.08}
+              />
+              <Snow box={[-15, 15, 10, -16, -1]} count={260} size={0.09} speed={0.7} follow />
+            </>
+          )}
           {near.map(({ s, i }) => (
             <Storefront key={s.slug} shop={s} look={i} position={[i * SPACING, 0, -0.1]} />
           ))}

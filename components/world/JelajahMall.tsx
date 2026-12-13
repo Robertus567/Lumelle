@@ -8,7 +8,8 @@ import { play } from "@/lib/client/sfx";
 import { ShopCard, Arrows } from "./MallHud";
 import { useCardFrac } from "./useCardFrac";
 import { hasWebGL } from "./tex";
-import { TimeToggle } from "@/components/ui";
+import { TimeToggle, XmasToggle, MusicToggle, StudioMusic } from "@/components/ui";
+import { useXmas } from "@/lib/client/daynight";
 
 const MallStage = dynamic(() => import("./MallStage"), {
   ssr: false,
@@ -17,6 +18,7 @@ const MallStage = dynamic(() => import("./MallStage"), {
 
 export default function JelajahMall({ shops, initialQ = "", initialSlug }: { shops: MallShop[]; initialQ?: string; initialSlug?: string }) {
   const [idx, setIdx] = useState(() => Math.max(0, shops.findIndex((s) => s.slug === initialSlug)));
+  const xmas = useXmas();
   const [q, setQ] = useState(initialQ);
   const [drawer, setDrawer] = useState(false);
   const [gl, setGl] = useState<boolean | null>(null);
@@ -150,7 +152,10 @@ export default function JelajahMall({ shops, initialQ = "", initialSlug }: { sho
         </button>
         <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
           <TimeToggle className="!min-h-0 h-9 w-9 rounded-full border-white/80 bg-white/90 shadow-lg backdrop-blur" />
-          <span className="rounded-full bg-white/80 px-3 py-1.5 text-[0.8rem] font-semibold text-ink-2 backdrop-blur">
+          <XmasToggle className="!min-h-0 h-9 w-9 rounded-full border-white/80 bg-white/90 shadow-lg backdrop-blur" />
+          {xmas && <MusicToggle className="!min-h-0 h-9 w-9 rounded-full border-white/80 bg-white/90 shadow-lg backdrop-blur" />}
+          {xmas && <StudioMusic />}
+          <span className="hidden rounded-full bg-white/80 px-3 py-1.5 text-[0.8rem] font-semibold text-ink-2 backdrop-blur min-[400px]:inline-block">
             {idx + 1} / {shops.length}
           </span>
         </div>

@@ -27,7 +27,7 @@ import {
   Store,
 } from "lucide-react";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
-import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, Badge } from "@/components/ui";
+import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, XmasToggle, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
 import { play } from "@/lib/client/sfx";
@@ -477,6 +477,7 @@ function Shell2D({
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ViewToggle view="2d" onView={onView} size="sm" />
+            <XmasToggle className="hidden sm:inline-flex" />
             <MusicToggle />
             <SoundToggle className="hidden sm:inline-flex" />
             <button className="btn btn-ghost btn-sm btn-icon" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
@@ -707,7 +708,8 @@ function Shell3D({
               ]}
             />
             {!mobile && <ViewToggle view="3d" onView={onView} size="sm" />}
-            <TimeToggle className="border-transparent bg-transparent" />
+            {!mobile && <TimeToggle className="border-transparent bg-transparent" />}
+            {!mobile && <XmasToggle className="border-transparent bg-transparent" />}
             <MusicToggle className="border-transparent bg-transparent" />
             {!mobile && <SoundToggle className="border-transparent bg-transparent" />}
             <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
@@ -848,6 +850,7 @@ function Shell3D({
                 <SoundToggle />
                 <MusicToggle />
                 <TimeToggle withLabel />
+                <XmasToggle withLabel />
               </div>
               <ul className="grid grid-cols-2 gap-2">
                 {items.map((n) => (

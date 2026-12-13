@@ -26,7 +26,8 @@ import {
 } from "./objects";
 import { Fox, grab } from "./Fox";
 import { play } from "@/lib/client/sfx";
-import { useNight } from "@/lib/client/daynight";
+import { useNight, useXmas } from "@/lib/client/daynight";
+import { ChristmasTree, Gifts, LightString, Wreath, Snow } from "@/components/world/xmas";
 
 export type Insets = { top: number; right: number; bottom: number; left: number };
 export type MoveInput = { f: number; s: number };
@@ -190,6 +191,24 @@ function ViewRig({ focus, insets, enabled, embed }: { focus: StationKey | null; 
 }
 
 /* ---------- Kamera: mode jalan (WASD/panah, seret untuk menoleh) ---------- */
+/* ---------- Dekorasi mode Natal di ruang tamu ---------- */
+const XMAS_TREE: Vec = [7.0, 0, -5.15];
+const XMAS_TREE_BLOCK: [number, number, number] = [7.0, -5.15, 1.0];
+
+function RoomXmas({ quality }: { quality: "high" | "low" }) {
+  return (
+    <group>
+      <ChristmasTree position={XMAS_TREE} scale={1.05} />
+      <Gifts position={XMAS_TREE} scale={0.95} />
+      <LightString from={[-7.8, 5.75, ROOM.zBack + 0.12]} to={[7.8, 5.75, ROOM.zBack + 0.12]} count={44} sag={0.28} />
+      <LightString from={[-ROOM.x + 0.08, 5.55, ROOM.zBack + 0.2]} to={[-ROOM.x + 0.08, 5.55, 4.6]} count={30} sag={0.25} />
+      <LightString from={[ROOM.x - 0.08, 5.55, ROOM.zBack + 0.2]} to={[ROOM.x - 0.08, 5.55, 4.6]} count={30} sag={0.25} />
+      <Wreath position={[DOOR.center[0] - 0.1, 1.95, DOOR.center[2]]} rotation={[0, -Math.PI / 2, 0]} scale={0.75} />
+      <Snow box={[-ROOM.x, ROOM.x, 6.5, ROOM.zBack, ROOM.zFront]} count={quality === "high" ? 380 : 220} size={0.07} speed={0.8} />
+    </group>
+  );
+}
+
 function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: Insets }) {
   const { camera, gl, size } = useThree();
   const yaw = useRef(0);
@@ -197,7 +216,11 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
   const look = useRef<number | null>(null);
-  const blocks = useMemo(() => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS, ...SIDE_BLOCKS], []);
+  const xmasOn = useXmas();
+  const blocks = useMemo(
+    () => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS, ...SIDE_BLOCKS, ...(xmasOn ? [XMAS_TREE_BLOCK] : [])],
+    [xmasOn]
+  );
 
   useEffect(() => {
     applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
@@ -467,6 +490,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   const [hovered, setHovered] = useState<StationKey | null>(null);
   const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
   const night = useNight();
+  const xmas = useXmas();
   const labelEls = useRef<Partial<Record<StationKey, HTMLElement | null>>>({});
   const foxLabel = useRef<HTMLDivElement>(null);
   const doorLabel = useRef<HTMLDivElement>(null);
@@ -523,6 +547,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           <Lounge />
           <Door onTravel={onTravel} label={doorLabel} mode={mode} />
           <Fox mode={mode} label={foxLabel} enabled={!paused} />
+          {xmas && <RoomXmas quality={quality} />}
           {visible.map((n) => {
             const Mesh = STATION_MESH[n.key];
             const isLocked = lockedSet.has(n.key);

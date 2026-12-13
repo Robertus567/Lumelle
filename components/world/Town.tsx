@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { carGeos } from "./carGeo";
-import { useNight } from "@/lib/client/daynight";
+import { useNight, useXmas } from "@/lib/client/daynight";
+import { ChristmasTree, LightString, Snow } from "./xmas";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useCanvasTex, fitText } from "./tex";
 
@@ -145,6 +146,7 @@ const HOME_CAR: Inst[] = [{ p: [5.1, 0.03, 2.4], s: [1, 1, 1], c: "#E8708F", r: 
 export function Town() {
   const carG = useMemo(() => carGeos(), []);
   const night = useNight();
+  const xmas = useXmas();
   const geo = useMemo(() => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-0.5, 0);
@@ -553,6 +555,8 @@ export function Town() {
     return out;
   }, []);
 
+  const snowGables = useMemo(() => town.gables.map((g) => ({ ...g, c: "#F2F6FA" })), [town.gables]);
+  const snowHips = useMemo(() => town.hips.map((g) => ({ ...g, c: "#F2F6FA" })), [town.hips]);
   const lampHeads = useMemo<Inst[]>(() => town.lamps.map((l) => ({ p: [l.p[0], l.s[1] - 0.05, l.p[2]], s: [0.7, 0.22, 0.7], c: "#FFF6DF" })), [town.lamps]);
 
   /* ---------- benda bergerak: mobil, pesawat, burung, awan ---------- */
@@ -626,7 +630,7 @@ export function Town() {
       {/* tanah, jalan raya 4 lajur, jalan lingkar & jalan cluster */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -60]}>
         <planeGeometry args={[900, 900]} />
-        <meshStandardMaterial color="#A6D896" roughness={1} />
+        <meshStandardMaterial color={xmas ? "#E8EFF3" : "#A6D896"} roughness={1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, 0.02, (95 + MALL_FRONT) / 2]}>
         <planeGeometry args={[9, 95 - MALL_FRONT]} />
@@ -663,8 +667,8 @@ export function Town() {
       ))}
 
       <Instances geo={geo.box} items={town.houses} map={houseTex} rough={0.9} emap={night ? houseNight : null} />
-      <Instances geo={geo.gable} items={town.gables} rough={0.6} flat />
-      <Instances geo={geo.hip} items={town.hips} rough={0.6} flat />
+      <Instances geo={geo.gable} items={xmas ? snowGables : town.gables} rough={0.6} flat />
+      <Instances geo={geo.hip} items={xmas ? snowHips : town.hips} rough={0.6} flat />
       <Instances geo={geo.box} items={town.hedges} rough={1} />
       <Instances geo={geo.palmTrunk} items={town.palmsT} />
       <Instances geo={geo.palm} items={town.palmsC} flat rough={0.8} />
@@ -1036,6 +1040,16 @@ export function Town() {
       </group>
 
       {night && <NightSky />}
+      {xmas && (
+        <group>
+          <Snow box={[-70, 70, 90, -70, 70]} count={700} size={0.55} speed={1.4} follow />
+          {[-16, 16].map((x) => (
+            <ChristmasTree key={x} position={[x, 0, MALL_FRONT + 11]} scale={5} />
+          ))}
+          <LightString from={[-60, 10.6, MALL_FRONT + 0.4]} to={[60, 10.6, MALL_FRONT + 0.4]} count={70} sag={0.6} size={0.28} />
+          <ChristmasTree position={[HOME[0] - 6.2, 0, HOME[2] + 4.6]} scale={1.3} />
+        </group>
+      )}
 
       {/* awan */}
       <group ref={clouds}>

@@ -36,3 +36,30 @@ export function useTimeMode(): TimeMode {
 export function useNight() {
   return useTimeMode() === "malam";
 }
+
+/* ---------- Mode Natal: dekorasi, salju, dan musik jazz Natal ---------- */
+const XKEY = "lumelle_xmas";
+const XEVT = "lumelle-xmas";
+
+export function getXmas(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(XKEY) === "on";
+}
+
+export function setXmas(on: boolean) {
+  localStorage.setItem(XKEY, on ? "on" : "off");
+  window.dispatchEvent(new Event(XEVT));
+}
+
+function subscribeX(cb: () => void) {
+  window.addEventListener(XEVT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(XEVT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+export function useXmas(): boolean {
+  return useSyncExternalStore(subscribeX, getXmas, () => false);
+}

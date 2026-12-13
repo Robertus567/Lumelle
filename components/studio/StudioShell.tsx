@@ -27,7 +27,7 @@ import {
   Store,
 } from "lucide-react";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
-import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, XmasToggle, Badge } from "@/components/ui";
+import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, XmasToggle, SkyClock, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
 import { play } from "@/lib/client/sfx";
@@ -718,6 +718,9 @@ function Shell3D({
           </div>
         </div>
       )}
+
+      {/* Jam waktu nyata (hanya saat mode waktu nyata) */}
+      {!open && !showCard && <SkyClock className={cx("absolute z-20", phoneLand ? "top-[58px] left-3" : mobile ? "top-[62px] left-3" : "top-4 left-[100px]")} />}
 
       {/* HP miring: navigasi fitur di bawah layar */}
       {phoneLand && !open && !showCard && (

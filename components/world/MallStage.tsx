@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { useNight, useXmas } from "@/lib/client/daynight";
+import { useSky, skyColor, skyNum, useXmas } from "@/lib/client/daynight";
 import { ChristmasTree, Gifts, LightString, Snow } from "./xmas";
 import type { MallShop } from "@/lib/types";
 import { Storefront, SHOP_W } from "./Storefront";
@@ -194,8 +194,9 @@ export default function MallStage({
   className?: string;
 }) {
   const [dpr] = useState(() => (typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, window.innerWidth < 760 ? 1.25 : 1.5)));
-  const night = useNight();
+  const sky = useSky();
   const xmas = useXmas();
+  const bg = skyColor(sky, "#F6EFE7", "#2A2340", "#F4AE8E", 0.5);
   const near = shops.map((s, i) => ({ s, i })).filter(({ i }) => Math.abs(i - index) <= 2);
   return (
     <div className={className ?? "absolute inset-0"}>
@@ -206,11 +207,11 @@ export default function MallStage({
         gl={{ antialias: true, powerPreference: "high-performance" }}
         style={{ touchAction: "pan-y" }}
       >
-        <color attach="background" args={[night ? "#2A2340" : "#F6EFE7"]} />
-        <fog attach="fog" args={[night ? "#2A2340" : "#F6EFE7", 24, 60]} />
-        <hemisphereLight args={night ? ["#FFE9D2", "#4A3A52", 1.0] : ["#FFFFFF", "#D9C6B0", 1.25]} />
-        <ambientLight intensity={night ? 0.25 : 0.35} />
-        <directionalLight position={[4, 9, 10]} intensity={night ? 0.9 : 1.35} color={night ? "#FFD9B0" : "#FFF4E4"} />
+        <color attach="background" args={[bg]} />
+        <fog attach="fog" args={[bg, 24, 60]} />
+        <hemisphereLight args={[skyColor(sky, "#FFFFFF", "#FFE9D2"), skyColor(sky, "#D9C6B0", "#4A3A52"), skyNum(sky, 1.25, 1.0)]} />
+        <ambientLight intensity={skyNum(sky, 0.35, 0.25)} />
+        <directionalLight position={[4, 9, 10]} intensity={skyNum(sky, 1.35, 0.9)} color={skyColor(sky, "#FFF4E4", "#FFD9B0", "#FFA36B", 0.5)} />
         <Suspense fallback={null}>
           <Corridor count={shops.length} xmas={xmas} />
           {xmas && (

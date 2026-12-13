@@ -69,10 +69,14 @@ diputar **musik lofi orisinal** yang dikarang oleh kode (`lib/client/music.ts`):
 dibangkitkan dari osilator dan derau, jadi tidak ada lagu, sampel, atau musik AI milik pihak lain.
 Musik dan efek suara masing-masing bisa dimatikan dari tombol di bilah atas.
 
-### Mode siang/malam dan mode Natal
+### Mode siang, malam, waktu nyata, dan mode Natal
 
-Tombol ☀️/🌙 mengganti dunia 3D (ruang kerja, jendela, kota, perjalanan, mall) ke suasana malam:
-langit berbintang, jendela dan lampu jalan menyala. Tombol 🎄 menyalakan **mode Natal**: pohon Natal
+Tombol ☀️/🌙/🕒 berganti urutan **Siang → Malam → Waktu nyata** untuk dunia 3D (ruang kerja,
+jendela, kota, perjalanan, mall). Malam: langit berbintang, jendela dan lampu jalan menyala.
+**Waktu nyata**: langit mengikuti jam perangkat, termasuk fajar dan senja yang jingga, lalu lampu
+menyala sendiri saat gelap. Ada gambar jam analog (warna wajahnya ikut langit) beserta jam digital
+dan keterangan Pagi/Siang/Sore/Senja/Malam. Langit dihitung ulang tiap 2 menit saja agar ringan.
+Untuk presentasi, jam bisa dipaksa lewat alamat, misalnya `/studio?jam=17.8` untuk senja. Tombol 🎄 menyalakan **mode Natal**: pohon Natal
 dengan kado, untaian lampu berkedip, karangan bunga di pintu, topi Santa untuk Kiko, salju turun di
 ruang kerja, kota, dan mall, serta **musik jazz Natal**: melodi "Jingle Bells" (karya domain publik,
 1857) yang diaransemen swing dan dimainkan oleh kode sendiri (vibrafon, bas berjalan, piano,

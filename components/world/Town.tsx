@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { carGeos } from "./carGeo";
-import { useNight, useXmas } from "@/lib/client/daynight";
+import { useNight, useSky, skyColor, useXmas } from "@/lib/client/daynight";
 import { ChristmasTree, LightString, Snow } from "./xmas";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useCanvasTex, fitText } from "./tex";
@@ -86,7 +86,7 @@ function CarFleet({ items }: { items: Inst[] }) {
 }
 
 /** Bintang (satu draw call) + bulan, hanya saat malam. */
-function NightSky() {
+function NightSky({ k = 1 }: { k?: number }) {
   const stars = useMemo(() => {
     const n = 700;
     const pos = new Float32Array(n * 3);
@@ -107,11 +107,11 @@ function NightSky() {
   return (
     <group>
       <points geometry={stars}>
-        <pointsMaterial color="#FFFFFF" size={1.8} sizeAttenuation={false} fog={false} transparent opacity={0.9} />
+        <pointsMaterial color="#FFFFFF" size={1.8} sizeAttenuation={false} fog={false} transparent opacity={0.9 * k} />
       </points>
       <mesh position={[-160, 240, -380]}>
         <sphereGeometry args={[16, 24, 16]} />
-        <meshBasicMaterial color="#FFF4D2" fog={false} toneMapped={false} />
+        <meshBasicMaterial color="#FFF4D2" fog={false} toneMapped={false} transparent opacity={Math.min(1, k * 1.4)} />
       </mesh>
       <mesh position={[-160, 240, -382]}>
         <circleGeometry args={[30, 32]} />
@@ -145,7 +145,9 @@ const HOME_CAR: Inst[] = [{ p: [5.1, 0.03, 2.4], s: [1, 1, 1], c: "#E8708F", r: 
 
 export function Town() {
   const carG = useMemo(() => carGeos(), []);
-  const night = useNight();
+  const sky = useSky();
+  const night = sky.night;
+  const cloudCol = skyColor(sky, "#FFFFFF", "#5E6690", "#FFB49A", 0.7);
   const xmas = useXmas();
   const geo = useMemo(() => {
     const gableShape = new THREE.Shape();
@@ -1039,7 +1041,7 @@ export function Town() {
         ))}
       </group>
 
-      {night && <NightSky />}
+      {sky.k > 0.3 && <NightSky k={sky.k} />}
       {xmas && (
         <group>
           <Snow box={[-70, 70, 90, -70, 70]} count={700} size={0.55} speed={1.4} follow />
@@ -1064,7 +1066,7 @@ export function Town() {
           <group key={i} position={[x, y, z]}>
             {[0, 1, 2, 3].map((k) => (
               <mesh key={k} position={[k * 4 - 6, Math.sin(k * 2) * 1.2, (k % 2) * 2]} scale={4 + (k % 3)} geometry={geo.puff}>
-                <meshStandardMaterial color={night ? "#5E6690" : "#FFFFFF"} roughness={1} emissive="#FFFFFF" emissiveIntensity={night ? 0.03 : 0.25} />
+                <meshStandardMaterial color={cloudCol} roughness={1} emissive="#FFFFFF" emissiveIntensity={0.25 - 0.22 * sky.k} />
               </mesh>
             ))}
           </group>

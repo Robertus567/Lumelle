@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, Sun, Moon, TreePine, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
 import { play, sfxEnabled, setSfxEnabled } from "@/lib/client/sfx";
 import { musicEnabled, setMusicEnabled, startMusic, stopMusic } from "@/lib/client/music";
-import { useTimeMode, setTimeMode, useXmas, setXmas } from "@/lib/client/daynight";
+import { useTimeMode, setTimeMode, nextTimeMode, useSky, skyColor, clockHour, useXmas, setXmas, type Sky } from "@/lib/client/daynight";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -556,25 +556,134 @@ export function MusicToggle({ className }: { className?: string }) {
 }
 
 /* ---------- Mode siang / malam untuk dunia 3D ---------- */
-export function TimeToggle({ className, withLabel }: { className?: string; withLabel?: boolean }) {
+/** Detik berjalan untuk jarum jam; hanya aktif saat jam terlihat. */
+function useClockNow() {
+  const [h, setH] = useState(() => clockHour());
+  useEffect(() => {
+    const tick = () => setH(clockHour());
+    tick();
+    const id = window.setInterval(tick, 10000);
+    return () => window.clearInterval(id);
+  }, []);
+  return h;
+}
+
+export function fmtClock(h: number) {
+  const t = Math.floor(h * 60 + 1e-6);
+  const hh = Math.floor(t / 60) % 24;
+  const mm = t % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+/** Gambar jam analog: wajah jam berwarna langit saat ini (biru siang, jingga senja, biru tua malam). */
+export function ClockFace({ size = 18, hour, sky }: { size?: number; hour: number; sky: Sky }) {
+  const face = skyColor(sky, "#BFE4FF", "#1E2550", "#FFB27F", 0.75);
+  const dark = sky.k > 0.5;
+  const ink = dark ? "#F4F1FF" : "#2A2235";
+  const hA = ((hour % 12) / 12) * 360;
+  const mA = ((hour * 60) % 60) / 60 * 360;
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
+      <circle cx="20" cy="20" r="18.2" fill={face} stroke={ink} strokeWidth="2.6" />
+      {dark ? (
+        <path d="M27.5 9.2a5 5 0 1 0 3.6 6.6 4 4 0 1 1-3.6-6.6z" fill="#FFE9A8" opacity=".95" />
+      ) : (
+        <circle cx="29" cy="11.5" r="3.4" fill={sky.warm > 0.3 ? "#FF7A45" : "#FFC83D"} />
+      )}
+      {Array.from({ length: 12 }, (_, i) => (
+        <line
+          key={i}
+          x1="20"
+          y1={i % 3 ? "5.4" : "4.6"}
+          x2="20"
+          y2={i % 3 ? "7" : "8.4"}
+          stroke={ink}
+          strokeWidth={i % 3 ? 1.2 : 2}
+          strokeLinecap="round"
+          opacity={i % 3 ? 0.55 : 0.9}
+          transform={`rotate(${i * 30} 20 20)`}
+        />
+      ))}
+      <line x1="20" y1="20" x2="20" y2="11.2" stroke={ink} strokeWidth="3" strokeLinecap="round" transform={`rotate(${hA} 20 20)`} />
+      <line x1="20" y1="20" x2="20" y2="7.6" stroke="#E8708F" strokeWidth="2" strokeLinecap="round" transform={`rotate(${mA} 20 20)`} />
+      <circle cx="20" cy="20" r="2.2" fill={ink} />
+    </svg>
+  );
+}
+
+function RealClockIcon({ size }: { size: number }) {
+  const sky = useSky();
+  const h = useClockNow();
+  return <ClockFace size={size} hour={h} sky={sky} />;
+}
+
+const TIME_LABEL = { siang: "Siang", malam: "Malam", nyata: "Waktu nyata" } as const;
+const TIME_NEXT_HINT = { siang: "ketuk untuk malam", malam: "ketuk untuk waktu nyata", nyata: "ketuk untuk siang" } as const;
+
+/**
+ * Tombol mode waktu: siang -> malam -> waktu nyata (langit mengikuti jam perangkat).
+ * `showTime` menampilkan jam digital di sebelah gambar jam saat mode waktu nyata.
+ */
+export function TimeToggle({ className, withLabel, showTime }: { className?: string; withLabel?: boolean; showTime?: boolean }) {
   const mode = useTimeMode();
-  const night = mode === "malam";
+  const sky = useSky();
+  const real = mode === "nyata";
+  const wide = withLabel || (real && showTime);
   return (
     <button
       type="button"
       onClick={() => {
-        setTimeMode(night ? "siang" : "malam");
+        setTimeMode(nextTimeMode(mode));
         play("toggle");
       }}
       data-sfx="none"
-      aria-pressed={night}
-      aria-label={night ? "Ganti ke mode siang" : "Ganti ke mode malam"}
-      title={night ? "Mode malam (ketuk untuk siang)" : "Mode siang (ketuk untuk malam)"}
-      className={cx("btn btn-ghost btn-sm", withLabel ? "gap-1.5" : "btn-icon", className)}
+      aria-label={`Mode waktu: ${TIME_LABEL[mode]}${real ? ` (${sky.label})` : ""}. Ganti mode`}
+      title={real ? `Waktu nyata: langit mengikuti jam perangkatmu, sekarang ${sky.label.toLowerCase()} (${TIME_NEXT_HINT[mode]})` : `Mode ${TIME_LABEL[mode].toLowerCase()} (${TIME_NEXT_HINT[mode]})`}
+      className={cx("btn btn-ghost btn-sm", wide ? "gap-1.5" : "btn-icon", className)}
     >
-      {night ? <Moon size={17} /> : <Sun size={17} />}
-      {withLabel && <span>{night ? "Malam" : "Siang"}</span>}
+      {real ? <RealClockIcon size={wide ? 19 : 20} /> : mode === "malam" ? <Moon size={17} /> : <Sun size={17} />}
+      {real && showTime && !withLabel && <RealTimeText />}
+      {withLabel && (
+        <span>
+          {TIME_LABEL[mode]}
+          {real && (
+            <>
+              {" "}
+              · <RealTimeText />
+            </>
+          )}
+        </span>
+      )}
     </button>
+  );
+}
+
+function RealTimeText() {
+  const h = useClockNow();
+  return <span className="tabular-nums">{fmtClock(h)}</span>;
+}
+
+/** Kartu jam kecil yang mengambang di dunia 3D saat mode waktu nyata. */
+export function SkyClock({ className }: { className?: string }) {
+  const mode = useTimeMode();
+  const sky = useSky();
+  const h = useClockNow();
+  if (mode !== "nyata") return null;
+  return (
+    <div
+      className={cx(
+        "pointer-events-none inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/90 py-1 pr-3 pl-1 shadow-[var(--shadow-2)] backdrop-blur",
+        className
+      )}
+      role="status"
+      aria-label={`Waktu nyata ${fmtClock(h)}, ${sky.label}`}
+    >
+      <ClockFace size={30} hour={h} sky={sky} />
+      <span className="leading-tight">
+        <span className="block text-[0.85rem] font-bold tabular-nums text-ink">{fmtClock(h)}</span>
+        <span className="block text-[0.68rem] font-semibold text-ink-2">{sky.label}</span>
+      </span>
+    </div>
   );
 }
 

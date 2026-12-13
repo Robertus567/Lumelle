@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, MousePointerClick, RotateCcw, UserRound, BadgeCheck } from "lucide-react";
 import { NAV, navOf, type StationKey } from "@/components/studio/nav";
 import { startDemo } from "@/lib/actions/auth";
-import { YarnLoader, TimeToggle, XmasToggle, cx } from "@/components/ui";
+import { YarnLoader, TimeToggle, XmasToggle, SkyClock, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
 import type { Insets, MoveInput } from "@/components/studio/room/Room3D";
 
@@ -112,9 +112,10 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
       )}
 
       {gl !== false && (
-        <div className="absolute bottom-3 left-3 z-20 flex gap-2">
+        <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
           <TimeToggle className="!min-h-0 h-10 w-10 rounded-full border-white/80 bg-white/90 shadow-[var(--shadow-2)] backdrop-blur" />
           <XmasToggle className="!min-h-0 h-10 w-10 rounded-full border-white/80 bg-white/90 shadow-[var(--shadow-2)] backdrop-blur" />
+          <SkyClock />
         </div>
       )}
 
@@ -125,7 +126,7 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+            className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center px-3 lg:top-3"
           >
             <p className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[0.9rem] font-semibold text-ink shadow-[var(--shadow-2)]">
               <MousePointerClick size={16} className="text-berry" /> Klik benda mana saja untuk mencobanya

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo } from "react";
-import { useNight, useXmas } from "@/lib/client/daynight";
+import { useNight, useSky, skyColor, useXmas } from "@/lib/client/daynight";
 import * as THREE from "three";
 import { Mat, Block, P, Plant, YarnBall } from "./objects";
 import { ROOM, SIDE_ROOMS, ROOM_H2, DOOR_H, type Vec } from "./layout";
@@ -132,23 +132,29 @@ function DoorFrame({ axis, at, from, to, name, inward }: { axis: "x" | "z"; at: 
 
 /** Jendela persegi dua daun berkusen putih (sama seperti jendela rumah dari luar). */
 export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position: Vec; rotation: Vec; w?: number; h?: number }) {
-  const night = useNight();
+  const sky = useSky();
+  const night = sky.night;
   const xmas = useXmas();
   const view = useMemo(
     () =>
       tex(256, 200, (g) => {
         const grd = g.createLinearGradient(0, 0, 0, 200);
-        if (night) {
-          grd.addColorStop(0, "#0D1433");
-          grd.addColorStop(0.7, "#27305E");
-          grd.addColorStop(1, "#3E3A66");
-        } else {
-          grd.addColorStop(0, "#8FC6E6");
-          grd.addColorStop(0.7, "#DDF0F4");
-          grd.addColorStop(1, "#F7E6C8");
-        }
+        grd.addColorStop(0, skyColor(sky, "#8FC6E6", "#0D1433", "#E8826E", 0.55));
+        grd.addColorStop(0.7, skyColor(sky, "#DDF0F4", "#27305E", "#FFAE80", 0.75));
+        grd.addColorStop(1, skyColor(sky, "#F7E6C8", "#3E3A66", "#FFC98C", 0.85));
         g.fillStyle = grd;
         g.fillRect(0, 0, 256, 200);
+        if (!night && sky.warm > 0.3) {
+          // matahari fajar/senja di dekat cakrawala
+          g.fillStyle = "rgba(255,214,150,.35)";
+          g.beginPath();
+          g.arc(196, 150, 34, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#FFD27A";
+          g.beginPath();
+          g.arc(196, 150, 18, 0, Math.PI * 2);
+          g.fill();
+        }
         if (night) {
           // bintang & bulan sabit
           g.fillStyle = "#FFFFFF";
@@ -219,7 +225,7 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
           }
         }
       }),
-    [night, xmas]
+    [sky, night, xmas]
   );
   useEffect(() => () => view.dispose(), [view]);
   const t = 0.07;

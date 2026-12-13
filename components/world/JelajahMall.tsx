@@ -8,7 +8,7 @@ import { play } from "@/lib/client/sfx";
 import { ShopCard, Arrows } from "./MallHud";
 import { useCardFrac } from "./useCardFrac";
 import { hasWebGL } from "./tex";
-import { TimeToggle, XmasToggle, MusicToggle, StudioMusic } from "@/components/ui";
+import { TimeToggle, XmasToggle, MusicToggle, StudioMusic, SkyClock } from "@/components/ui";
 import { useXmas } from "@/lib/client/daynight";
 
 const MallStage = dynamic(() => import("./MallStage"), {
@@ -159,6 +159,7 @@ export default function JelajahMall({ shops, initialQ = "", initialSlug }: { sho
             {idx + 1} / {shops.length}
           </span>
         </div>
+        <SkyClock className="absolute top-[60px] right-3 z-20" />
 
         <Arrows onPrev={() => pick(idx - 1)} onNext={() => pick(idx + 1)} canPrev={idx > 0} canNext={idx < shops.length - 1} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(14px,env(safe-area-inset-bottom))]">

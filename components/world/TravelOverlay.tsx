@@ -7,7 +7,7 @@ import { ArrowLeft, FastForward, Loader2 } from "lucide-react";
 import type { MallShop } from "@/lib/types";
 import { getMyMall } from "@/lib/actions/mall";
 import { play } from "@/lib/client/sfx";
-import { useNight } from "@/lib/client/daynight";
+import { useSky, skyColor, skyNum } from "@/lib/client/daynight";
 import { Town, MALL_Z, HOME } from "./Town";
 import { ShopCard, Arrows } from "./MallHud";
 import { useCardFrac } from "./useCardFrac";
@@ -93,7 +93,9 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
   const [failed, setFailed] = useState(false);
   const [idx, setIdx] = useState(0);
   const [show, setShow] = useState(false);
-  const night = useNight();
+  const sky = useSky();
+  const night = sky.night;
+  const skyBg = skyColor(sky, "#BFE4FF", "#0B1230", "#FFA77E", 0.6);
   const [settled, setSettled] = useState(false);
   const flightDone = useRef(false);
   const { ref: cardRef, frac } = useCardFrac();
@@ -162,7 +164,8 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
       role="dialog"
       aria-modal="true"
       aria-label="Perjalanan ke tokomu"
-      className={"fixed inset-0 z-[80] overflow-hidden transition-opacity duration-500 " + (night ? "bg-[#0B1230] " : "bg-[#CFEAFF] ") + (show ? "opacity-100" : "opacity-0")}
+      className={"fixed inset-0 z-[80] overflow-hidden transition-opacity duration-500 " + (show ? "opacity-100" : "opacity-0")}
+      style={{ background: skyBg }}
     >
       {phase !== "mall" ? (
         <>
@@ -171,11 +174,11 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
             camera={{ fov: 50, near: 0.5, far: 1000, position: [0, 24, MALL_Z + 100] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
           >
-            <color attach="background" args={[night ? "#0B1230" : "#BFE4FF"]} />
-            <fog attach="fog" args={[night ? "#141C3D" : "#D3ECFF", 150, 560]} />
-            <hemisphereLight args={night ? ["#8E9EE0", "#2A3042", 0.62] : ["#FFFFFF", "#E9F1DC", 1.5]} />
-            <ambientLight intensity={night ? 0.18 : 0.25} color={night ? "#B5C0FF" : "#FFFFFF"} />
-            <directionalLight position={night ? [-90, 140, -120] : [60, 120, 40]} intensity={night ? 0.55 : 1.8} color={night ? "#B4C6FF" : "#FFF3DC"} />
+            <color attach="background" args={[skyBg]} />
+            <fog attach="fog" args={[skyColor(sky, "#D3ECFF", "#141C3D", "#FFB58C", 0.6), 150, 560]} />
+            <hemisphereLight args={[skyColor(sky, "#FFFFFF", "#8E9EE0", "#FFC9A0", 0.5), skyColor(sky, "#E9F1DC", "#2A3042"), skyNum(sky, 1.5, 0.62)]} />
+            <ambientLight intensity={skyNum(sky, 0.25, 0.18)} color={skyColor(sky, "#FFFFFF", "#B5C0FF")} />
+            <directionalLight position={night ? [-90, 140, -120] : [60, 120, 40]} intensity={skyNum(sky, 1.8, 0.55)} color={skyColor(sky, "#FFF3DC", "#B4C6FF", "#FF9A55", 0.75)} />
             <Suspense fallback={null}>
               <Town />
             </Suspense>

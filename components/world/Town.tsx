@@ -2,6 +2,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { carGeos } from "./carGeo";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useCanvasTex, fitText } from "./tex";
 
@@ -17,6 +18,7 @@ function Instances({
   flat,
   emissive,
   glow = 0,
+  vcol,
 }: {
   geo: THREE.BufferGeometry;
   items: Inst[];
@@ -26,6 +28,7 @@ function Instances({
   flat?: boolean;
   emissive?: string;
   glow?: number;
+  vcol?: boolean;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -48,8 +51,22 @@ function Instances({
   if (!items.length) return null;
   return (
     <instancedMesh ref={ref} args={[geo, undefined, items.length]} frustumCulled={false}>
-      <meshStandardMaterial roughness={rough} metalness={metal} map={map} flatShading={flat} emissive={emissive} emissiveIntensity={glow} toneMapped={!emissive} />
+      <meshStandardMaterial roughness={rough} metalness={metal} map={map} flatShading={flat} emissive={emissive} emissiveIntensity={glow} toneMapped={!emissive} vertexColors={vcol} />
     </instancedMesh>
+  );
+}
+
+/** Banyak mobil sekaligus: bodi berwarna, kaca & roda gelap, lampu depan/belakang. */
+function CarFleet({ items }: { items: Inst[] }) {
+  const g = useMemo(() => carGeos(), []);
+  const dark = useMemo(() => items.map((it) => ({ ...it, c: "#262A33" })), [items]);
+  const white = useMemo(() => items.map((it) => ({ ...it, c: "#FFFFFF" })), [items]);
+  return (
+    <>
+      <Instances geo={g.body} items={items} rough={0.32} metal={0.25} />
+      <Instances geo={g.dark} items={dark} rough={0.25} metal={0.1} />
+      <Instances geo={g.lights} items={white} rough={0.4} vcol />
+    </>
   );
 }
 
@@ -73,7 +90,10 @@ export const HOME: [number, number, number] = [19, 0, 3];
 const ASPHALT = "#5E636D";
 const WALK = "#D9D4CB";
 
+const HOME_CAR: Inst[] = [{ p: [5.1, 0.03, 2.4], s: [1, 1, 1], c: "#E8708F", r: Math.PI }];
+
 export function Town() {
+  const carG = useMemo(() => carGeos(), []);
   const geo = useMemo(() => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-0.5, 0);
@@ -306,7 +326,7 @@ export function Town() {
             const fz = z - side * 4.6;
             hedges.push({ p: [x - 2.2, 0, fz], s: [2.2, 0.8, 0.6], c: "#4F9E57" });
             if (r() < 0.55) palm(x + 2.4, fz + side * 0.6, 0.85 + r() * 0.3);
-            if (r() < 0.35) cars.push({ p: [x + 1.6, 0.05, fz - side * 0.4], s: [1.8, 1.15, 3.6], c: pick(carC), r: face });
+            if (r() < 0.35) cars.push({ p: [x + 1.2, 0.03, fz - side * 1.35], s: [1, 1, 1], c: pick(carC), r: face + Math.PI / 2 });
           }
         }
     };
@@ -385,7 +405,7 @@ export function Town() {
     for (const sx of [-1, 1])
       for (let x = 26; x <= 56; x += 3.2)
         for (const z of [-100, -107, -114])
-          if (r() < 0.7) cars.push({ p: [sx * x, 0.05, z], s: [1.8, 1.15, 3.6], c: pick(carC) });
+          if (r() < 0.7) cars.push({ p: [sx * x, 0.05, z], s: [1, 1, 1], c: pick(carC) });
 
     /* hutan kecil & sawah di pinggir kota (rapi, berkelompok) */
     const groves: [number, number, number][] = [
@@ -415,6 +435,8 @@ export function Town() {
 
   /* ---------- benda bergerak: mobil, pesawat, burung, awan ---------- */
   const traffic = useRef<THREE.InstancedMesh>(null);
+  const trafficDark = useRef<THREE.InstancedMesh>(null);
+  const trafficLights = useRef<THREE.InstancedMesh>(null);
   const lanes = useMemo(() => {
     const r = rng(5);
     return Array.from({ length: 18 }, (_, i) => ({
@@ -429,8 +451,12 @@ export function Town() {
     const m = traffic.current;
     if (!m) return;
     const col = new THREE.Color();
-    lanes.forEach((l, i) => m.setColorAt(i, col.set(l.c)));
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    lanes.forEach((l, i) => {
+      m.setColorAt(i, col.set(l.c));
+      trafficDark.current?.setColorAt(i, col.set("#262A33"));
+      trafficLights.current?.setColorAt(i, col.set("#FFFFFF"));
+    });
+    for (const x of [m, trafficDark.current, trafficLights.current]) if (x?.instanceColor) x.instanceColor.needsUpdate = true;
   }, [lanes]);
   const planes = useRef<THREE.Group>(null);
   const birds = useRef<THREE.Group>(null);
@@ -444,13 +470,15 @@ export function Town() {
         l.z += l.dir * -l.v * dt;
         if (l.z < MALL_FRONT + 4) l.z = 90;
         if (l.z > 90) l.z = MALL_FRONT + 4;
-        o3.position.set(l.x, 0.05, l.z);
-        o3.scale.set(1.8, 1.15, 3.6);
-        o3.rotation.set(0, 0, 0);
+        o3.position.set(l.x, 0.03, l.z);
+        o3.scale.set(1, 1, 1);
+        o3.rotation.set(0, l.dir === 1 ? 0 : Math.PI, 0);
         o3.updateMatrix();
         m.setMatrixAt(i, o3.matrix);
+        trafficDark.current?.setMatrixAt(i, o3.matrix);
+        trafficLights.current?.setMatrixAt(i, o3.matrix);
       });
-      m.instanceMatrix.needsUpdate = true;
+      for (const x of [m, trafficDark.current, trafficLights.current]) if (x) x.instanceMatrix.needsUpdate = true;
     }
     if (planes.current)
       planes.current.children.forEach((p, i) => {
@@ -520,7 +548,7 @@ export function Town() {
       <Instances geo={geo.palm} items={town.palmsC} flat rough={0.8} />
       <Instances geo={geo.trunk} items={town.trunks} />
       <Instances geo={geo.crown} items={town.crowns} flat />
-      <Instances geo={geo.box} items={town.cars} rough={0.35} metal={0.2} />
+      <CarFleet items={town.cars} />
       <Instances geo={geo.box} items={town.ruko} map={rukoTex} rough={0.8} />
       <Instances geo={geo.box} items={town.awnings} rough={0.7} />
       <Instances geo={geo.box} items={town.roofs} rough={0.9} />
@@ -604,10 +632,7 @@ export function Town() {
             <meshStandardMaterial color="#FFFFFF" />
           </mesh>
         ))}
-        <mesh position={[5.1, 0.6, 2.4]}>
-          <boxGeometry args={[1.8, 1.15, 3.6]} />
-          <meshStandardMaterial color="#E8708F" roughness={0.35} metalness={0.2} />
-        </mesh>
+        <CarFleet items={HOME_CAR} />
         {/* pagar depan: pilar batu + pagar besi gelap */}
         {[-7.1, -3.6, 0.4, 3.0, 7.1].map((x) => (
           <mesh key={x} position={[x, 0.9, 6.3]}>
@@ -830,8 +855,14 @@ export function Town() {
       })}
 
       {/* lalu lintas */}
-      <instancedMesh ref={traffic} args={[geo.box, undefined, lanes.length]} frustumCulled={false}>
-        <meshStandardMaterial roughness={0.35} metalness={0.2} />
+      <instancedMesh ref={traffic} args={[carG.body, undefined, lanes.length]} frustumCulled={false}>
+        <meshStandardMaterial roughness={0.32} metalness={0.25} />
+      </instancedMesh>
+      <instancedMesh ref={trafficDark} args={[carG.dark, undefined, lanes.length]} frustumCulled={false}>
+        <meshStandardMaterial roughness={0.25} metalness={0.1} />
+      </instancedMesh>
+      <instancedMesh ref={trafficLights} args={[carG.lights, undefined, lanes.length]} frustumCulled={false}>
+        <meshStandardMaterial roughness={0.4} vertexColors />
       </instancedMesh>
 
       {/* pesawat melintas */}

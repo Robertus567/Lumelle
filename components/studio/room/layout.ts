@@ -102,3 +102,12 @@ export const SIDE_BLOCKS: [number, number, number][] = [
   [6.8, 8.6, 1.35], // meja makan
   [3.15, 7.0, 0.4],
 ];
+
+/** Ranjang kamar tidur: titik samping ranjang, posisi berbaring (kaki karakter), tinggi badan saat berbaring, dan letak tombol. */
+export const BED = {
+  side: [-12.15, 5.1] as [number, number],
+  lie: [-12.1, 4.05] as [number, number],
+  y: 0.98,
+  label: [-12.4, 1.7, 4.05] as Vec,
+  look: [-12.5, 0.95, 4.0] as Vec,
+};

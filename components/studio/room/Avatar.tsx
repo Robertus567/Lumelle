@@ -4,7 +4,7 @@
  * gulungan benang. Dipakai untuk adegan masuk lewat pintu dan sebagai badan saat mode jalan
  * (kamera orang ketiga dari belakang bahu). Semua bentuk dari geometri sederhana, tanpa aset luar.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { play } from "@/lib/client/sfx";
@@ -28,7 +28,31 @@ export const avatar = {
   hide: false,
   /** mode jalan: klik selalu diteruskan ke perabot/fitur (karakter tidak menghalangi) */
   walking: false,
+  /** tinggi badan dari lantai (naik ke ranjang) */
+  y: 0,
+  /** 0 = berdiri, 1 = berbaring telentang */
+  lie: 0,
 };
+
+/** Tidur di ranjang: awake → going (jalan ke samping ranjang) → lying (naik & berbaring) → asleep → rising (bangun). */
+export type SleepPhase = "awake" | "going" | "lying" | "asleep" | "rising";
+const sleepSubs = new Set<() => void>();
+export const sleep = { phase: "awake" as SleepPhase };
+export function setSleep(p: SleepPhase) {
+  if (sleep.phase === p) return;
+  sleep.phase = p;
+  sleepSubs.forEach((f) => f());
+}
+export function useSleep() {
+  return useSyncExternalStore(
+    (cb) => {
+      sleepSubs.add(cb);
+      return () => void sleepSubs.delete(cb);
+    },
+    () => sleep.phase,
+    () => "awake" as SleepPhase
+  );
+}
 /** batas dinding pintu (x); badan di luar ini dipotong selama adegan masuk */
 const DOOR_PLANE_X = 7.93;
 
@@ -76,8 +100,25 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
   const armR = useRef<THREE.Group>(null);
   const phase = useRef(0);
   const blink = useRef<THREE.Group>(null);
+  const shadow = useRef<THREE.Mesh>(null);
+  const zzz = useRef<THREE.Group>(null);
   const xmas = useXmas();
   const gl = useThree((s) => s.gl);
+  const zTex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    g.font = "800 54px Fredoka, system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineWidth = 8;
+    g.strokeStyle = "#5B4BB5";
+    g.strokeText("z", 32, 34);
+    g.fillStyle = "#FFFFFF";
+    g.fillText("z", 32, 34);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  useEffect(() => () => zTex.dispose(), [zTex]);
   const clip = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1000), []);
   useEffect(() => {
     gl.localClippingEnabled = true;
@@ -106,7 +147,7 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
     const g = root.current;
     if (!g) return;
     avatar.shown += shortAngle(avatar.yaw - avatar.shown) * Math.min(1, dt * 9);
-    g.position.set(avatar.x, 0, avatar.z);
+    g.position.set(avatar.x, avatar.y, avatar.z);
     if (g.visible === avatar.hide) {
       g.visible = !avatar.hide;
       g.traverse((o) => {
@@ -119,7 +160,22 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
       });
     }
     clip.constant = avatar.clip ? DOOR_PLANE_X : 1000;
-    g.rotation.y = avatar.shown;
+    // berbaring: putar badan ke belakang (telentang) setelah menghadap arah ranjang
+    g.rotation.set(avatar.lie * Math.PI * 0.5, avatar.shown, 0, "YXZ");
+    if (shadow.current) shadow.current.visible = avatar.lie < 0.05;
+    const asleep = avatar.lie > 0.95;
+    if (zzz.current) {
+      zzz.current.visible = asleep;
+      if (asleep)
+        zzz.current.children.forEach((c, i) => {
+          const u = (s.clock.elapsedTime * 0.45 + i / 3) % 1;
+          // ke atas (dunia) = -z lokal saat telentang
+          c.position.set(0.12 * Math.sin(u * 6 + i), 1.45 + u * 0.35, -0.35 - u * 0.7);
+          const sc = 0.12 + u * 0.14;
+          c.scale.set(sc, sc, sc);
+          ((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = Math.sin(u * Math.PI);
+        });
+    }
 
     const sp = Math.min(1.4, avatar.speed / 2.2);
     phase.current += dt * (4 + avatar.speed * 3.2) * (sp > 0.02 ? 1 : 0);
@@ -144,7 +200,9 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
       head.current.rotation.z = Math.sin(phase.current) * 0.05 * sp + Math.sin(t * 0.9) * 0.03 * (1 - sp);
       head.current.rotation.x = 0.06 * sp;
     }
-    if (blink.current) blink.current.scale.y = (t % 3.7) < 0.12 ? 0.15 : 1;
+    if (blink.current) blink.current.scale.y = asleep || (t % 3.7) < 0.12 ? 0.15 : 1;
+    if (asleep && body.current) body.current.scale.set(1, 1, 1 + Math.sin(t * 1.6) * 0.025); // napas pelan
+    else if (body.current && body.current.scale.z !== 1) body.current.scale.set(1, 1, 1);
   });
 
   const poke = (e: ThreeEvent<MouseEvent>) => {
@@ -161,10 +219,19 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
   return (
     <group ref={root} onClick={poke}>
       {/* bayangan lembut di lantai */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0.02]} renderOrder={1}>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0.02]} renderOrder={1}>
         <planeGeometry args={[0.9, 0.9]} />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} toneMapped={false} />
       </mesh>
+
+      {/* "z z z" melayang saat tidur */}
+      <group ref={zzz} visible={false}>
+        {[0, 1, 2].map((i) => (
+          <sprite key={i}>
+            <spriteMaterial map={zTex} transparent depthWrite={false} toneMapped={false} />
+          </sprite>
+        ))}
+      </group>
 
       <group ref={body}>
         {/* kaki + sepatu (pinggul y 0.52) */}

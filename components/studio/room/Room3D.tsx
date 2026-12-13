@@ -3,10 +3,10 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
-import { Lock, Store } from "lucide-react";
+import { Lock, Moon, Store, Sun } from "lucide-react";
 import { NAV, type StationKey } from "../nav";
-import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, SIDE_ROOMS, ROOM_H2, DOOR_H, corners, center, type Vec } from "./layout";
-import { Avatar, avatar, doorAnim } from "./Avatar";
+import { SPOTS, ROOM, DOOR, BED, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, SIDE_ROOMS, ROOM_H2, DOOR_H, corners, center, type Vec } from "./layout";
+import { Avatar, avatar, doorAnim, sleep, setSleep, useSleep } from "./Avatar";
 import { useCamView, getCamView, setCamView } from "@/lib/client/camview";
 import { SideRooms } from "./rooms";
 import {
@@ -258,12 +258,111 @@ function chaseCam(out: THREE.Vector3, ax: number, az: number, yaw: number, pitch
 }
 
 /* ---------- Kamera: mode jalan orang ketiga (WASD/panah, seret untuk memutar kamera) ---------- */
+/* ---------- Tidur di ranjang kamar ---------- */
+/** Karakter berada di kamar tidur (tombol tidur hanya muncul di sini). */
+const inBedroom = () => avatar.x < -8.2 && avatar.z > 0.8 && avatar.z < 6.4;
+
+/** Mulai tidur: jalan ke samping ranjang dulu (lewat kaki ranjang bila perlu). */
+export function requestSleep() {
+  if (sleep.phase !== "awake" || !inBedroom()) return;
+  play("click");
+  setSleep("going");
+}
+export function requestWake() {
+  if (sleep.phase === "asleep" || sleep.phase === "lying") setSleep("rising");
+}
+/** Langsung bangun tanpa animasi (ganti ke POV / keluar mode jalan). */
+function wakeNow() {
+  if (sleep.phase === "awake") return;
+  avatar.x = BED.side[0];
+  avatar.z = BED.side[1];
+  avatar.y = 0;
+  avatar.lie = 0;
+  avatar.speed = 0;
+  setSleep("awake");
+}
+
+/** Satu langkah adegan tidur. Mengembalikan true saat karakter selesai bangun. */
+function sleepStep(dt: number, st: React.RefObject<{ t: number; path: [number, number][]; from: [number, number] }>) {
+  const S = st.current;
+  if (sleep.phase === "going") {
+    if (!S.path.length) {
+      // dari sisi lain ranjang: memutar lewat kaki ranjang
+      S.path = avatar.z < 4.7 && avatar.x < -11.0 ? [[-10.85, avatar.z], [-10.85, BED.side[1]], BED.side] : avatar.z < 4.7 ? [[avatar.x, BED.side[1]], BED.side] : [BED.side];
+    }
+    const [tx, tz] = S.path[0];
+    const dx = tx - avatar.x;
+    const dz = tz - avatar.z;
+    const d = Math.hypot(dx, dz);
+    const step = 1.9 * dt;
+    if (d <= step) {
+      avatar.x = tx;
+      avatar.z = tz;
+      S.path.shift();
+      if (!S.path.length) {
+        S.t = 0;
+        avatar.speed = 0;
+        avatar.yaw = -Math.PI / 2; // kepala ke arah kepala ranjang
+        setSleep("lying");
+        play("pat");
+      }
+    } else {
+      avatar.x += (dx / d) * step;
+      avatar.z += (dz / d) * step;
+      avatar.yaw = Math.atan2(-dx, -dz);
+      avatar.speed = 1.9;
+    }
+    return false;
+  }
+  if (sleep.phase === "lying" || sleep.phase === "rising") {
+    const up = sleep.phase === "lying";
+    S.t = THREE.MathUtils.clamp(S.t + (up ? dt : -dt) / 1.3, 0, 1);
+    const e = ease(S.t);
+    // naik sedikit lalu rebah ke kasur
+    avatar.x = THREE.MathUtils.lerp(BED.side[0], BED.lie[0], e);
+    avatar.z = THREE.MathUtils.lerp(BED.side[1], BED.lie[1], e);
+    avatar.y = BED.y * ease(seg(S.t, 0, 0.7)) + Math.sin(Math.PI * seg(S.t, 0, 0.7)) * 0.12;
+    avatar.lie = ease(seg(S.t, 0.25, 1));
+    avatar.yaw = -Math.PI / 2;
+    avatar.shown = THREE.MathUtils.lerp(avatar.shown, -Math.PI / 2, Math.min(1, dt * 8));
+    if (up && S.t >= 1) setSleep("asleep");
+    if (!up && S.t <= 0) {
+      avatar.y = 0;
+      avatar.lie = 0;
+      avatar.yaw = 0;
+      S.path = [];
+      setSleep("awake");
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Tombol "Tidur" / "Bangun" di atas ranjang (hanya orang ketiga, saat karakter di kamar tidur). */
+function BedButtonProjector({ el }: { el: React.RefObject<HTMLDivElement | null> }) {
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const e = el.current;
+    if (!e) return;
+    v.set(...BED.label);
+    if (sleep.phase === "asleep") v.y = 1.95;
+    v.project(camera);
+    const x = THREE.MathUtils.clamp(((v.x + 1) / 2) * size.width, 70, size.width - 70);
+    const y = THREE.MathUtils.clamp(((1 - v.y) / 2) * size.height, 80, size.height - 90);
+    e.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    e.dataset.behind = v.z > 1 || !inBedroom() ? "1" : "0";
+  });
+  return null;
+}
+
 function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: Insets }) {
   const { camera, gl, size } = useThree();
   const yaw = useRef(avatar.yaw);
   const pitch = useRef(-0.3);
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
+  const sleepT = useRef({ t: 0, path: [] as [number, number][], from: [0, 0] as [number, number] });
   const look = useRef<number | null>(null);
   const want = useMemo(() => new THREE.Vector3(), []);
   const lookAt = useMemo(() => new THREE.Vector3(), []);
@@ -289,6 +388,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     // ganti sudut pandang: tetap menghadap arah yang sama
     pitch.current = pov ? -0.08 : -0.3;
     avatar.hide = pov;
+    if (pov) wakeNow();
     return () => {
       avatar.hide = false;
     };
@@ -360,6 +460,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       window.removeEventListener("blur", blur);
       avatar.speed = 0;
       avatar.walking = false;
+      wakeNow();
     };
   }, [camera, gl]);
 
@@ -372,7 +473,33 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     s = THREE.MathUtils.clamp(s, -1, 1);
     const mag = Math.min(1, Math.hypot(f, s));
     const speed = 2.6;
-    if (mag > 0.05 && !grab.active) {
+    if (sleep.phase !== "awake") {
+      // tidur di ranjang: karakter dikendalikan adegan, kamera menatap ranjang
+      if (sleep.phase === "asleep" && mag > 0.3) setSleep("rising");
+      if (sleepStep(dt, sleepT)) {
+        // selesai bangun: kamera kembali ke belakang bahu, menghadap arah kamera sekarang
+        camera.getWorldDirection(lookAt);
+        yaw.current = Math.atan2(-lookAt.x, -lookAt.z);
+        avatar.yaw = yaw.current;
+      }
+      if (sleep.phase === "going") {
+        stepT.current += dt;
+        if (stepT.current > 0.42) {
+          stepT.current = 0;
+          play("step");
+        }
+      } else {
+        const asp = size.width / size.height;
+        const dist = 3.3 + Math.max(0, 1 - asp) * 1.6;
+        want.set(2.4, 1.5, 1.6).normalize().multiplyScalar(dist).add(lookAt.set(...BED.look));
+        want.x = Math.min(want.x, -8.35);
+        want.z = Math.min(want.z, 6.1);
+        camera.position.lerp(want, 1 - Math.exp(-dt * 2.2));
+        lookAt.set(...BED.look);
+        camera.lookAt(lookAt);
+        return;
+      }
+    } else if (mag > 0.05 && !grab.active) {
       // arah jalan mengikuti arah kamera; karakter berbalik menghadap arah jalan
       const fx = -Math.sin(yaw.current);
       const fz = -Math.cos(yaw.current);
@@ -843,6 +970,9 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   const labelEls = useRef<Partial<Record<StationKey, HTMLElement | null>>>({});
   const foxLabel = useRef<HTMLDivElement>(null);
   const doorLabel = useRef<HTMLDivElement>(null);
+  const bedLabel = useRef<HTMLDivElement>(null);
+  const sleepPhase = useSleep();
+  const camView = useCamView();
   const shadows = quality === "high";
   const lockedSet = useMemo(() => new Set(locked), [locked]);
   const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
@@ -870,6 +1000,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   useEffect(() => {
     if (exitRequest) exitRef.current();
   }, [exitRequest]);
+  const showBed = mode === "jalan" && camView === "ketiga" && !intro && !outro && !paused;
   const showLabels = !intro && !outro && (mode === "jalan" || !focus || focus === "ringkasan");
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
@@ -958,6 +1089,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           <ViewRig focus={focus} insets={insets} enabled={!paused} embed={embed} />
         )}
         <LabelProjector els={labelEls} mode={mode} />
+        {showBed && <BedButtonProjector el={bedLabel} />}
       </Canvas>
 
       {(intro || outro) && (
@@ -1004,6 +1136,25 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
               </span>
               Pergi ke tokomu
             </button>
+          </div>
+        )}
+        {showBed && (
+          <div ref={bedLabel} data-behind="1" className="absolute top-0 left-0 will-change-transform data-[behind=1]:invisible">
+            {(sleepPhase === "awake" || sleepPhase === "asleep") && (
+              <button
+                type="button"
+                onClick={() => (sleepPhase === "awake" ? requestSleep() : (play("chime"), requestWake()))}
+                className={
+                  "pointer-events-auto mb-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full py-1.5 pr-3.5 pl-2 text-[0.88rem] font-semibold shadow-[0_10px_24px_-12px_rgba(36,27,47,.6)] transition-transform duration-200 hover:scale-105 " +
+                  (sleepPhase === "awake" ? "bg-[#2E2A5A] text-white" : "bg-marigold text-ink")
+                }
+              >
+                <span className={"grid h-6 w-6 place-items-center rounded-full " + (sleepPhase === "awake" ? "bg-[#5B4BB5] text-white" : "bg-ink text-white")}>
+                  {sleepPhase === "awake" ? <Moon size={13} /> : <Sun size={13} />}
+                </span>
+                {sleepPhase === "awake" ? "Tidur" : "Bangun"}
+              </button>
+            )}
           </div>
         )}
         {visible.map((n) => {

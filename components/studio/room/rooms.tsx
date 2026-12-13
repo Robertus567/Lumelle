@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { avatar } from "./Avatar";
 import { useNight, useSky, skyColor, useXmas } from "@/lib/client/daynight";
 import * as THREE from "three";
 import { Mat, Block, P, Plant, YarnBall } from "./objects";
@@ -279,6 +281,25 @@ function Floor({ box, map, color }: { box: [number, number, number, number]; map
 }
 
 /* ================= Kamar tidur ================= */
+/** Selimut yang ditarik menutupi karakter saat ia berbaring (koordinat lokal ranjang). */
+function SleepBlanket() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const el = g.current;
+    if (!el) return;
+    const k = THREE.MathUtils.clamp((avatar.lie - 0.55) / 0.45, 0, 1);
+    el.visible = k > 0.01;
+    el.scale.set(Math.max(0.01, k), 1, 1);
+  });
+  return (
+    // berporos di kaki ranjang, memanjang ke arah kepala
+    <group ref={g} position={[1.2, 0, 0.45]} visible={false}>
+      <Block args={[1.15, 0.5, 0.98]} position={[-0.6, 0.93, 0]} color="#F4C7D3" radius={0.14} />
+      <Block args={[0.14, 0.52, 1.0]} position={[-1.12, 0.94, 0]} color="#FBF4EA" radius={0.06} />
+    </group>
+  );
+}
+
 function Bedroom() {
   const r = SIDE_ROOMS[0];
   const [x0, x1, z0, z1] = r.box;
@@ -343,6 +364,7 @@ function Bedroom() {
           <Block key={z} args={[0.45, 0.18, 0.7]} position={[-0.8, 0.72, z]} color="#FFFFFF" radius={0.08} />
         ))}
         <Block args={[0.14, 1.35, 2.05]} position={[-1.2, 0.68, 0]} color={P.irisSoft} radius={0.06} />
+        <SleepBlanket />
         {/* boneka beruang di atas ranjang */}
         <group position={[-0.35, 0.8, -0.1]}>
           <mesh position={[0, 0.12, 0]}>

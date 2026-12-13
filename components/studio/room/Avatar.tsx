@@ -9,7 +9,6 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { play } from "@/lib/client/sfx";
 import { useXmas } from "@/lib/client/daynight";
-import { SantaHat } from "@/components/world/xmas";
 
 /** Posisi & gerak karakter, ditulis oleh adegan masuk / mode jalan, dibaca tiap frame oleh model. */
 export const avatar = {
@@ -330,7 +329,27 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
 
           {/* kupluk rajut + pompom (atau topi Santa saat mode Natal) */}
           {xmas ? (
-            <SantaHat position={[0, 0.16, 0.02]} scale={2.3} />
+            // topi Santa yang membungkus kepala seperti kupluk, jadi rambut tidak menembus
+            <group position={[0, 0.07, 0.01]}>
+              <mesh castShadow>
+                <sphereGeometry args={[0.29, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
+                <M c="#D9394A" r={0.7} />
+              </mesh>
+              <group position={[0, 0.2, 0.04]} rotation={[0.35, 0, -0.25]}>
+                <mesh position={[0, 0.11, 0]} castShadow>
+                  <coneGeometry args={[0.17, 0.3, 18]} />
+                  <M c="#D9394A" r={0.7} />
+                </mesh>
+                <mesh position={[0, 0.28, 0]}>
+                  <sphereGeometry args={[0.065, 14, 10]} />
+                  <M c="#FFFFFF" r={1} />
+                </mesh>
+              </group>
+              <mesh position={[0, 0.07, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <torusGeometry args={[0.28, 0.062, 12, 32]} />
+                <M c="#FFFFFF" r={1} />
+              </mesh>
+            </group>
           ) : (
             <group position={[0, 0.07, 0.01]}>
               <mesh castShadow>

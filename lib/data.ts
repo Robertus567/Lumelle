@@ -1,11 +1,11 @@
 import "server-only";
 import { one, q } from "./db";
-import type { Material, Order, Product, Shop, Transaction } from "./types";
+import type { Material, Order, Product, RecipeRow, Shop, Transaction } from "./types";
 import { DEFAULT_CATEGORIES, DEFAULT_UNITS, mergeOptions, type OptionKind } from "./options";
 import { normalizePerms, type Perm } from "./perms";
 
 const ORDER_COLS = `id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours,
-  due_date::text as due_date, status, source, paid, allocation_id, created_at::text as created_at,
+  due_date::text as due_date, status, source, paid, allocation_id, product_id, stock_used, created_at::text as created_at,
   (select coalesce(sum(t.quantity),0) from tasks t where t.order_id = orders.id)::int as assigned`;
 
 export const getProducts = (shopId: string) =>
@@ -15,7 +15,14 @@ export const getOrders = (shopId: string) =>
   q<Order>(`select ${ORDER_COLS} from orders where shop_id=$1 order by coalesce(orders.due_date, date '2999-01-01'), orders.created_at`, [shopId]);
 
 export const getMaterials = (shopId: string) =>
-  q<Material>("select id, shop_id, name, color, unit, qty::float as qty, min_qty::float as min_qty, price_per_unit, kind from materials where shop_id=$1 order by kind, name, color", [shopId]);
+  q<Material>("select id, shop_id, name, color, unit, round(qty::numeric, 3)::float as qty, round(min_qty::numeric, 3)::float as min_qty, price_per_unit, kind from materials where shop_id=$1 order by kind, name, color", [shopId]);
+
+/** Resep bahan semua produk toko: jumlah tiap bahan untuk satu buah produk. */
+export const getRecipes = (shopId: string) =>
+  q<RecipeRow>(
+    "select pm.product_id, pm.material_id, round(pm.qty::numeric, 3)::float as qty from product_materials pm join products p on p.id = pm.product_id where p.shop_id=$1",
+    [shopId]
+  );
 
 export const getTransactions = (shopId: string) =>
   q<Transaction>(

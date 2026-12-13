@@ -211,10 +211,11 @@ export async function seedKaitKasih(
   for (const o of orders) {
     const i = id();
     oid.push(i);
+    const prod = products.findIndex((p) => o[2].startsWith(p[0].replace(/ \(.*\)$/, "")));
     await query(
-      `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, status, source, paid, created_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now() - interval '3 days')`,
-      [i, rina, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7] === null ? null : day(o[7]), o[8], o[9], o[10]]
+      `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, status, source, paid, created_at, product_id, stock_used)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now() - interval '3 days', $14, $15)`,
+      [i, rina, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7] === null ? null : day(o[7]), o[8], o[9], o[10], prod >= 0 ? pid[prod] : null, o[8] === "selesai"]
     );
     if (o[10] && o[5] > 0) {
       await query(`insert into transactions (id, shop_id, kind, amount, note, tx_date, order_id, category) values ($1,$2,'masuk',$3,$4,$5,$6,'Penjualan')`, [
@@ -235,12 +236,27 @@ export async function seedKaitKasih(
     ["Gunting benang", "", "buah", 2, 1, 15000, "alat"],
     ["Penanda tusukan", "Warna-warni", "set", 1, 1, 10000, "alat"],
   ];
+  const mid: string[] = [];
   for (const m of materials) {
+    const i = id();
+    mid.push(i);
     await query(
       `insert into materials (id, shop_id, name, color, unit, qty, min_qty, price_per_unit, kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [id(), rina, ...m]
+      [i, rina, ...m]
     );
   }
+  // Resep bahan per buah produk (indeks produk -> [indeks bahan, jumlah])
+  const recipes: [number, [number, number][]][] = [
+    [0, [[1, 3], [3, 0.15], [4, 1], [6, 0.1]]], // beruang: krem 3 gulung, dakron, mata, kemasan
+    [1, [[0, 4], [6, 0.1]]], // tote: biru laut 4 gulung
+    [2, [[2, 0.2], [3, 0.01], [4, 1], [5, 1]]], // gurita: tosca, dakron, mata, ring
+    [3, [[1, 0.5]]], // tatakan: krem
+    [4, [[2, 3]]], // bucket hat: tosca
+    [5, [[1, 1], [6, 0.1]]], // buket: krem + kemasan
+  ];
+  for (const [pi, rows] of recipes)
+    for (const [mi, qty] of rows)
+      await query("insert into product_materials (product_id, material_id, qty) values ($1,$2,$3)", [pid[pi], mid[mi], qty]);
   await query(`insert into shop_options (shop_id, kind, name) values ($1,'satuan','pak'), ($1,'kategori','gantungan tas')`, [rina]);
 
   // Riwayat keuangan setahun (fiktif) supaya grafik & filter bisa dicoba.

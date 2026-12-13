@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const SCHEMA_STATEMENTS = [
   `create table if not exists users (
@@ -143,4 +143,14 @@ export const SCHEMA_STATEMENTS = [
   )`,
   `create index if not exists tasks_shop on tasks(shop_id)`,
   `create index if not exists tasks_assignee on tasks(assignee_id)`,
+  // resep bahan per produk (jumlah bahan untuk SATU buah produk)
+  `create table if not exists product_materials (
+    product_id text not null references products(id) on delete cascade,
+    material_id text not null references materials(id) on delete cascade,
+    qty real not null default 1,
+    primary key (product_id, material_id)
+  )`,
+  `alter table orders add column if not exists product_id text`,
+  // true bila bahan pesanan ini sudah dipotong dari persediaan (pesanan selesai)
+  `alter table orders add column if not exists stock_used boolean not null default false`,
 ];

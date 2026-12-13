@@ -354,8 +354,9 @@ export function Modal({
 
 /* ---------- Konfirmasi hapus ---------- */
 export function useConfirm() {
-  const [state, setState] = useState<{ text: string; resolve: (v: boolean) => void } | null>(null);
-  const ask = useCallback((text: string) => new Promise<boolean>((resolve) => setState({ text, resolve })), []);
+  const [state, setState] = useState<{ text: string; ok?: string; resolve: (v: boolean) => void } | null>(null);
+  /** ok: teks tombol setuju (bawaan "Ya, hapus"). */
+  const ask = useCallback((text: string, ok?: string) => new Promise<boolean>((resolve) => setState({ text, ok, resolve })), []);
   const close = (v: boolean) => {
     state?.resolve(v);
     setState(null);
@@ -368,9 +369,15 @@ export function useConfirm() {
       footer={
         <>
           <button className="btn btn-ghost btn-sm" onClick={() => close(false)}>Batal</button>
-          <button className="btn btn-sm bg-bad text-white hover:brightness-110" onClick={() => close(true)} data-autofocus>
-            <Trash2 size={16} /> Ya, hapus
-          </button>
+          {state?.ok ? (
+            <button className="btn btn-dark btn-sm" onClick={() => close(true)} data-autofocus>
+              <Check size={16} /> {state.ok}
+            </button>
+          ) : (
+            <button className="btn btn-sm bg-bad text-white hover:brightness-110" onClick={() => close(true)} data-autofocus>
+              <Trash2 size={16} /> Ya, hapus
+            </button>
+          )}
         </>
       }
     >
@@ -876,5 +883,57 @@ export function Check2({ checked, onChange, label, hint, disabled }: { checked: 
         {hint && <span className="mt-0.5 block text-[0.85rem] text-ink-3">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+/**
+ * Kolom angka yang selalu bisa dikosongkan. Teks yang diketik disimpan apa adanya (mis. "", "1.", "0,5"),
+ * nilai angkanya dikirim lewat onChange (null bila kosong). Saat kolom ditinggalkan dan kosong,
+ * nilai `fallback` (jika ada) dipakai lagi.
+ */
+export function NumInput({
+  value,
+  onChange,
+  decimal,
+  fallback,
+  className,
+  ...rest
+}: {
+  value: number | null | undefined;
+  onChange: (n: number | null) => void;
+  decimal?: boolean;
+  fallback?: number;
+  className?: string;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+  const show = (n: number | null | undefined) => (n === null || n === undefined || !Number.isFinite(n) ? "" : String(n));
+  const [text, setText] = useState(show(value));
+  const parse = (t: string) => (t.trim() === "" ? null : Number(t.replace(",", ".")));
+  // sinkron bila nilai diubah dari luar (mis. dihitung otomatis), tanpa merusak ketikan yang sedang berjalan
+  useEffect(() => {
+    const cur = parse(text);
+    if ((value ?? null) !== (cur !== null && Number.isFinite(cur) ? cur : null)) setText(show(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <input
+      {...rest}
+      className={cx("input tabular", className)}
+      inputMode={decimal ? "decimal" : "numeric"}
+      value={text}
+      onChange={(e) => {
+        let t = e.target.value.replace(decimal ? /[^0-9.,]/g : /[^0-9]/g, "");
+        if (decimal) t = t.replace(/([.,].*)[.,]/g, "$1");
+        setText(t);
+        const n = parse(t);
+        onChange(n !== null && Number.isFinite(n) ? n : null);
+      }}
+      onBlur={(e) => {
+        if (text.trim() === "" && fallback !== undefined) {
+          setText(String(fallback));
+          onChange(fallback);
+        }
+        rest.onBlur?.(e);
+      }}
+    />
   );
 }

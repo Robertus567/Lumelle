@@ -35,14 +35,14 @@ export async function submitPublicOrder(_: PublicOrderState, fd: FormData): Prom
   const d = p.data;
   const shop = await one<{ id: string }>("select id from shops where slug=$1 and published=true", [d.slug]);
   if (!shop) return { error: "Toko tidak ditemukan." };
-  const product = await one<{ hours: number; price: number }>(
-    "select hours, price from products where shop_id=$1 and lower(name)=lower($2) limit 1",
+  const product = await one<{ id: string; hours: number; price: number }>(
+    "select id, hours, price from products where shop_id=$1 and lower(name)=lower($2) limit 1",
     [shop.id, d.product]
   );
   const due = d.due && toDate(d.due) ? d.due : null;
   await q(
-    `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, source)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'web')`,
+    `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, source, product_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'web',$11)`,
     [
       newId(),
       shop.id,
@@ -54,6 +54,7 @@ export async function submitPublicOrder(_: PublicOrderState, fd: FormData): Prom
       product ? product.price * d.quantity : 0,
       product ? Math.round(product.hours * d.quantity * 10) / 10 : 2 * d.quantity,
       due,
+      product?.id ?? null,
     ]
   );
   return { ok: true };

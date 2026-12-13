@@ -55,8 +55,14 @@ export type Order = {
   assigned?: number;
   paid: boolean;
   allocation_id: string | null;
+  product_id: string | null;
+  /** bahan sudah dipotong dari persediaan (pesanan selesai) */
+  stock_used: boolean;
   created_at: string;
 };
+
+/** Satu baris resep: jumlah bahan untuk SATU buah produk. */
+export type RecipeRow = { product_id: string; material_id: string; qty: number };
 
 export type Material = {
   id: string;

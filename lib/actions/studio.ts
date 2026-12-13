@@ -106,7 +106,46 @@ const ProductSchema = z.object({
   made_to_order: z.boolean().default(true),
   visible: z.boolean().default(true),
   image_id: z.string().nullable().optional(),
+  /** bahan untuk satu buah produk; bahan baru sekalian dicatat di Persediaan */
+  materials: z
+    .array(
+      z.object({
+        material_id: z.string().max(60).optional(),
+        qty: z.coerce.number({ message: "Jumlah bahan harus angka" }).positive("Jumlah tiap bahan harus lebih dari 0").max(100_000),
+        new: z
+          .object({
+            name: z.string().trim().min(2, "Nama bahan baru minimal 2 huruf").max(60),
+            color: z.string().trim().max(40).default(""),
+            unit: z.string().trim().min(1, "Pilih satuan bahan baru").max(20),
+            price_per_unit: z.coerce.number({ message: "Harga bahan harus angka" }).int().min(0).max(100_000_000),
+            qty: z.coerce.number({ message: "Jumlah stok bahan harus angka" }).min(0, "Stok bahan tidak boleh minus").max(1_000_000),
+            min_qty: z.coerce.number({ message: "Batas aman harus angka" }).min(0).max(1_000_000),
+          })
+          .optional(),
+      })
+    )
+    .max(30)
+    .optional(),
 });
+
+/** Simpan resep bahan produk. Bahan baru dibuat di Persediaan lebih dulu. */
+async function saveRecipe(shopId: string, productId: string, rows: NonNullable<z.output<typeof ProductSchema>["materials"]>) {
+  const byId = new Map<string, number>();
+  for (const r of rows) {
+    let mid = r.material_id;
+    if (r.new) {
+      mid = newId();
+      const n = r.new;
+      await q("insert into materials (id, shop_id, name, color, unit, qty, min_qty, price_per_unit, kind) values ($1,$2,$3,$4,$5,$6,$7,$8,'bahan')", [
+        mid, shopId, n.name, n.color, cleanOption(n.unit) || "pcs", Math.round(n.qty * 100) / 100, Math.round(n.min_qty * 100) / 100, n.price_per_unit,
+      ]);
+    } else if (!mid || !(await one("select 1 from materials where id=$1 and shop_id=$2", [mid, shopId]))) continue;
+    byId.set(mid, (byId.get(mid) ?? 0) + r.qty);
+  }
+  await q("delete from product_materials where product_id=$1", [productId]);
+  for (const [mid, qty] of byId)
+    await q("insert into product_materials (product_id, material_id, qty) values ($1,$2,$3)", [productId, mid, Math.round(qty * 1000) / 1000]);
+}
 
 export async function saveProduct(input: z.input<typeof ProductSchema>): Promise<Res<{ id: string }>> {
   const a = await guard("produk.kelola");
@@ -117,6 +156,11 @@ export async function saveProduct(input: z.input<typeof ProductSchema>): Promise
   const category = cleanOption(d.category) || "lainnya";
   if (d.image_id && !(await one("select 1 from images where id=$1 and shop_id=$2", [d.image_id, a.shop.id]))) d.image_id = null;
   const canCost = a.role === "owner" || a.perms.includes("produk.modal");
+  const mats = d.materials;
+  if (!d.id && (!mats || !mats.length)) return { ok: false, error: "Tambahkan minimal satu bahan yang dipakai untuk produk ini." };
+  if (mats?.some((m) => !m.new && !m.material_id)) return { ok: false, error: "Ada baris bahan yang belum dipilih." };
+  const canStock = a.role === "owner" || a.perms.includes("persediaan.kelola");
+  if (mats?.some((m) => m.new) && !canStock) return { ok: false, error: "Kamu belum punya akses menambah bahan baru ke Persediaan. Pilih bahan yang sudah ada." };
   if (d.id) {
     const prev = await one<{ hpp: number }>("select hpp from products where id=$1 and shop_id=$2", [d.id, a.shop.id]);
     if (!prev) return { ok: false, error: "Produk tidak ditemukan. Mungkin sudah dihapus." };
@@ -126,6 +170,7 @@ export async function saveProduct(input: z.input<typeof ProductSchema>): Promise
        where id=$1 and shop_id=$2`,
       [d.id, a.shop.id, d.name, category, d.description, d.colors, d.tags, d.price, hpp, d.hours, d.stock, d.made_to_order, d.visible, d.image_id ?? null]
     );
+    if (mats) await saveRecipe(a.shop.id, d.id, mats);
     done();
     return { ok: true, id: d.id };
   }
@@ -135,6 +180,7 @@ export async function saveProduct(input: z.input<typeof ProductSchema>): Promise
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [id, a.shop.id, d.name, category, d.description, d.colors, d.tags, d.price, canCost ? d.hpp ?? 0 : 0, d.hours, d.stock, d.made_to_order, d.visible, d.image_id ?? null]
   );
+  if (mats) await saveRecipe(a.shop.id, id, mats);
   done();
   return { ok: true, id };
 }
@@ -197,7 +243,26 @@ const OrderSchema = z.object({
   est_hours: z.coerce.number().min(0).max(5000).default(1),
   due_date: z.string().nullable().optional(),
   source: z.enum(["web", "manual", "chat"]).default("manual"),
+  product_id: z.string().max(60).nullable().optional(),
 });
+
+/* Bahan untuk satu pesanan = resep produk × jumlah pesanan. */
+async function orderNeeds(shopId: string, orderId: string) {
+  return q<{ material_id: string; need: number }>(
+    `select pm.material_id, (pm.qty * o.quantity)::float as need
+       from orders o
+       join products p on p.shop_id = o.shop_id and (p.id = o.product_id or (o.product_id is null and lower(p.name) = lower(o.title)))
+       join product_materials pm on pm.product_id = p.id
+      where o.id = $1 and o.shop_id = $2`,
+    [orderId, shopId]
+  );
+}
+/** sign 1 = potong stok (pesanan selesai), -1 = kembalikan stok. */
+async function useOrderStock(shopId: string, orderId: string, sign: 1 | -1) {
+  for (const n of await orderNeeds(shopId, orderId))
+    await q("update materials set qty = greatest(0, round((qty - $3)::numeric, 2)) where id=$1 and shop_id=$2", [n.material_id, shopId, sign * n.need]);
+  await q("update orders set stock_used=$3 where id=$1 and shop_id=$2", [orderId, shopId, sign === 1]);
+}
 
 export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res<{ id: string }>> {
   const a = await guard("pesanan.kelola");
@@ -207,14 +272,18 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
   const d = p.data;
   const due = d.due_date && toDate(d.due_date) ? d.due_date.slice(0, 10) : null;
   const canMoney = a.role === "owner" || a.perms.includes("pesanan.bayar");
+  const productId = d.product_id && (await one("select 1 from products where id=$1 and shop_id=$2", [d.product_id, a.shop.id])) ? d.product_id : null;
   if (d.id) {
-    const prev = await one<{ price_total: number }>("select price_total from orders where id=$1 and shop_id=$2", [d.id, a.shop.id]);
+    const prev = await one<{ price_total: number; stock_used: boolean }>("select price_total, stock_used from orders where id=$1 and shop_id=$2", [d.id, a.shop.id]);
     if (!prev) return { ok: false, error: "Pesanan tidak ditemukan." };
     const price = canMoney && d.price_total !== undefined ? d.price_total : prev.price_total;
+    // pesanan selesai yang diubah: stok lama dikembalikan, lalu dipotong ulang sesuai isi baru
+    if (prev.stock_used) await useOrderStock(a.shop.id, d.id, -1);
     await q(
-      `update orders set customer_name=$3, customer_contact=$4, title=$5, details=$6, quantity=$7, price_total=$8, est_hours=$9, due_date=$10 where id=$1 and shop_id=$2`,
-      [d.id, a.shop.id, d.customer_name, d.customer_contact, d.title, d.details, d.quantity, price, d.est_hours, due]
+      `update orders set customer_name=$3, customer_contact=$4, title=$5, details=$6, quantity=$7, price_total=$8, est_hours=$9, due_date=$10, product_id=$11 where id=$1 and shop_id=$2`,
+      [d.id, a.shop.id, d.customer_name, d.customer_contact, d.title, d.details, d.quantity, price, d.est_hours, due, productId]
     );
+    if (prev.stock_used) await useOrderStock(a.shop.id, d.id, 1);
     // Jika sudah lunas, catatan pemasukan ikut menyesuaikan nominal baru
     await q("update transactions set amount=$3 where order_id=$1 and shop_id=$2 and $3 > 0", [d.id, a.shop.id, price]);
     done();
@@ -222,9 +291,9 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
   }
   const id = newId();
   await q(
-    `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, source)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [id, a.shop.id, d.customer_name, d.customer_contact, d.title, d.details, d.quantity, canMoney ? d.price_total ?? 0 : 0, d.est_hours, due, d.source]
+    `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, source, product_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [id, a.shop.id, d.customer_name, d.customer_contact, d.title, d.details, d.quantity, canMoney ? d.price_total ?? 0 : 0, d.est_hours, due, d.source, productId]
   );
   done();
   return { ok: true, id };
@@ -234,8 +303,12 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<R
   const a = await guard("pesanan.kelola");
   if (!a) return DENIED;
   if (!["baru", "dikerjakan", "siap", "selesai"].includes(status)) return { ok: false, error: "Status tidak dikenal." };
-  const r = await q("update orders set status=$3 where id=$1 and shop_id=$2 returning id", [id, a.shop.id, status]);
-  if (!r.length) return { ok: false, error: "Pesanan tidak ditemukan." };
+  const prev = await one<{ stock_used: boolean }>("select stock_used from orders where id=$1 and shop_id=$2", [id, a.shop.id]);
+  if (!prev) return { ok: false, error: "Pesanan tidak ditemukan." };
+  await q("update orders set status=$3 where id=$1 and shop_id=$2", [id, a.shop.id, status]);
+  // selesai = bahan terpakai: potong dari persediaan; dibatalkan dari selesai = kembalikan
+  if (status === "selesai" && !prev.stock_used) await useOrderStock(a.shop.id, id, 1);
+  if (status !== "selesai" && prev.stock_used) await useOrderStock(a.shop.id, id, -1);
   done();
   return { ok: true };
 }

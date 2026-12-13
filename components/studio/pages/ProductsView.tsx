@@ -3,7 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Camera, Sparkles, Pencil, Trash2, Scale, EyeOff, ImagePlus, Search, RefreshCw, PackageOpen, Lock } from "lucide-react";
-import type { Product } from "@/lib/types";
+import type { Product, RecipeRow } from "@/lib/types";
+import { RecipeEditor, newLine, lineOk, recipeCost, NEW, type Line, type Mat } from "./RecipeEditor";
 import { rupiah, hours } from "@/lib/format";
 import { saveProduct, deleteProduct, uploadImage } from "@/lib/actions/studio";
 import { aiProductFromPhoto, type PhotoSheet } from "@/lib/actions/ai";
@@ -61,7 +62,23 @@ const toDraft = (p: Product): Draft => ({
   image_id: p.image_id,
 });
 
-export function ProductsView({ products, categories, hourlyWage }: { products: Product[]; categories: Opt[]; hourlyWage: number }) {
+export function ProductsView({
+  products,
+  categories,
+  hourlyWage,
+  materials,
+  recipes,
+  units,
+}: {
+  products: Product[];
+  categories: Opt[];
+  hourlyWage: number;
+  materials: Mat[];
+  recipes: RecipeRow[];
+  units: Opt[];
+}) {
+  const unitOpts = useOptions("satuan", units);
+  const canStock = useAccess().can("persediaan.kelola");
   const access = useAccess();
   const canEdit = access.can("produk.kelola");
   const canDelete = access.can("produk.hapus");
@@ -214,6 +231,10 @@ export function ProductsView({ products, categories, hourlyWage }: { products: P
             hourlyWage={hourlyWage}
             canCost={canCost}
             opts={opts}
+            mats={materials}
+            recipe={editing.id ? recipes.filter((r) => r.product_id === editing.id) : []}
+            units={unitOpts}
+            canNew={canStock}
             onSaved={() => {
               setEditing(null);
               toast("Produk tersimpan");
@@ -232,15 +253,28 @@ function ProductForm({
   hourlyWage,
   canCost,
   opts,
+  mats,
+  recipe,
+  units,
+  canNew,
   onSaved,
 }: {
   initial: Draft;
   hourlyWage: number;
   canCost: boolean;
   opts: ReturnType<typeof useOptions>;
+  mats: Mat[];
+  recipe: RecipeRow[];
+  units: ReturnType<typeof useOptions>;
+  canNew: boolean;
   onSaved: () => void;
 }) {
   const [d, setD] = useState<Draft>(initial);
+  const [lines, setLines] = useState<Line[]>(() =>
+    recipe.length ? recipe.map((r) => ({ ...newLine(), material_id: r.material_id, qty: r.qty })) : [newLine()]
+  );
+  const recipeOk = lines.length > 0 && lines.every(lineOk);
+  const matCost = Math.round(recipeCost(lines, mats));
   const [photo, setPhoto] = useState<string | null>(null);
   const [hint, setHint] = useState("");
   const [ai, setAi] = useState<{ source: "ai" | "cache" | "hemat"; note?: string; sheet?: PhotoSheet | null } | null>(null);
@@ -329,6 +363,14 @@ function ProductForm({
       made_to_order: d.made_to_order,
       visible: d.visible,
       image_id,
+      materials: lines.map((l) =>
+        l.material_id === NEW && l.nw
+          ? {
+              qty: l.qty ?? 0,
+              new: { name: l.nw.name, color: l.nw.color, unit: l.nw.unit, price_per_unit: l.nw.price ?? 0, qty: l.nw.stock ?? 0, min_qty: l.nw.min ?? Math.round((l.qty ?? 0) * 3 * 100) / 100 },
+            }
+          : { material_id: l.material_id, qty: l.qty ?? 0 }
+      ),
     });
     setBusy("");
     if (!r.ok) return setError(r.error);
@@ -336,7 +378,7 @@ function ProductForm({
   };
 
   const labor = Number(d.hours || 0) * hourlyWage;
-  const valid = d.name.trim().length >= 2 && d.price !== "";
+  const valid = d.name.trim().length >= 2 && d.price !== "" && recipeOk;
 
   return (
     <div className="grid gap-6">
@@ -426,13 +468,31 @@ function ProductForm({
           <input className="input tabular" inputMode="numeric" value={d.stock} onChange={(e) => set("stock", e.target.value.replace(/[^0-9]/g, ""))} />
         </Field>
       </div>
+      <section className="rounded-[20px] border border-line bg-paper-2/60 p-4 sm:p-5">
+        <p className="font-semibold">
+          Bahan yang dipakai untuk 1 buah <span className="text-berry">*</span>
+        </p>
+        <p className="mt-1 mb-3 text-[0.88rem] text-ink-2">
+          Setiap pesanan produk ini selesai, bahan di Persediaan otomatis berkurang sesuai jumlah di sini. Belum ada di Persediaan? Pilih <b>＋ Bahan baru</b>.
+        </p>
+        <RecipeEditor lines={lines} setLines={setLines} mats={mats} units={units} canNew={canNew} showCost={canCost} />
+        {canCost && matCost > 0 && (
+          <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => set("hpp", String(Math.round(matCost + labor)))}>
+            Pakai sebagai modal: bahan + upah = {rupiah(Math.round(matCost + labor))}
+          </button>
+        )}
+      </section>
       <div className="grid gap-3 sm:grid-cols-2">
         <Toggle checked={d.made_to_order} onChange={(v) => set("made_to_order", v)} label="Bisa dibuat setelah dipesan" />
         <Toggle checked={d.visible} onChange={(v) => set("visible", v)} label="Tampilkan di website toko" />
       </div>
       {error && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad">{error}</p>}
       <div className="sticky -bottom-5 -mx-5 -mb-5 flex justify-end gap-3 border-t border-line bg-card/95 px-5 py-3.5 backdrop-blur sm:-mx-7 sm:px-7">
-        {!valid && <p className="mr-auto self-center text-[0.86rem] text-ink-3">Isi nama dan harga jual dulu.</p>}
+        {!valid && (
+          <p className="mr-auto self-center text-[0.86rem] text-ink-3">
+            {d.name.trim().length < 2 || d.price === "" ? "Isi nama dan harga jual dulu." : "Lengkapi bahan yang dipakai dulu."}
+          </p>
+        )}
         <button className="btn btn-primary" disabled={busy === "save" || !valid} onClick={save}>
           {busy === "save" ? <YarnLoader /> : "Simpan produk"}
         </button>

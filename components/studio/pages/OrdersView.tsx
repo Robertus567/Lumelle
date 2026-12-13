@@ -20,13 +20,13 @@ import {
   Undo2,
   Pencil,
 } from "lucide-react";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { Order, OrderStatus, RecipeRow } from "@/lib/types";
 import { rupiah, tanggal, hours, waLink, isoDate } from "@/lib/format";
 import { finishDate } from "@/lib/capacity";
 import { parseOrderText } from "@/lib/parse";
 import { saveOrder, setOrderStatus, setOrderPaid, deleteOrder } from "@/lib/actions/studio";
 import { aiReadOrderChat } from "@/lib/actions/ai";
-import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx, HowTo, Empty, useConfirm, Segmented } from "@/components/ui";
+import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx, HowTo, Empty, useConfirm, Segmented, NumInput } from "@/components/ui";
 import { useAccess } from "../access";
 
 export const STAGES: { key: OrderStatus; label: string; short: string; color: string; next?: string }[] = [
@@ -37,7 +37,26 @@ export const STAGES: { key: OrderStatus; label: string; short: string; color: st
 ];
 
 type Cap = { hoursPerDay: number; daysPerWeek: number; weekly: number };
-type Prod = { name: string; price: number; hours: number };
+type Prod = { id: string; name: string; price: number; hours: number };
+export type StockMat = { id: string; name: string; color: string; unit: string; qty: number };
+type Need = { mat: StockMat; need: number; short: number };
+
+const findProduct = (o: { product_id?: string | null; title?: string }, products: Prod[]) =>
+  products.find((p) => p.id === o.product_id) ?? products.find((p) => p.name.toLowerCase() === (o.title ?? "").trim().toLowerCase());
+
+/** Kebutuhan bahan satu pesanan (resep × jumlah) dibandingkan stok sekarang. */
+function orderNeeds(o: Order, products: Prod[], recipes: RecipeRow[], mats: StockMat[]): Need[] {
+  const p = findProduct(o, products);
+  if (!p) return [];
+  return recipes
+    .filter((r) => r.product_id === p.id)
+    .flatMap((r) => {
+      const mat = mats.find((m) => m.id === r.material_id);
+      if (!mat) return [];
+      const need = Math.round(r.qty * o.quantity * 100) / 100;
+      return [{ mat, need, short: Math.max(0, Math.round((need - mat.qty) * 100) / 100) }];
+    });
+}
 type Tab = "aktif" | OrderStatus | "semua";
 
 export function OrdersView({
@@ -45,11 +64,15 @@ export function OrdersView({
   finish,
   capacity,
   products,
+  materials = [],
+  recipes = [],
 }: {
   orders: Order[];
   finish: Record<string, { finish: string; late: boolean }>;
   capacity: Cap;
   products: Prod[];
+  materials?: StockMat[];
+  recipes?: RecipeRow[];
 }) {
   const { can } = useAccess();
   const canEdit = can("pesanan.kelola");
@@ -84,7 +107,19 @@ export function OrdersView({
       return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
     });
 
-  const move = (o: Order, status: OrderStatus) => {
+  const [askMove, moveConfirm] = useConfirm();
+  const move = async (o: Order, status: OrderStatus) => {
+    if (status === "selesai" && !o.stock_used) {
+      const short = orderNeeds(o, products, recipes, materials).filter((n) => n.short > 0);
+      if (
+        short.length &&
+        !(await askMove(
+          `Persediaan belum cukup (${short.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`).join(", ")}). Tetap tandai selesai? Stok bahan itu akan menjadi 0.`,
+          "Tetap selesai"
+        ))
+      )
+        return;
+    }
     setItems((x) => x.map((y) => (y.id === o.id ? { ...y, status } : y)));
     start(async () => {
       const r = await setOrderStatus(o.id, status);
@@ -201,6 +236,7 @@ export function OrdersView({
               plan={finish[o.id]}
               canEdit={canEdit}
               canMoney={canMoney}
+              needs={orderNeeds(o, products, recipes, materials)}
               onMove={(s) => move(o, s)}
               onEdit={() => setForm(o)}
               onPaid={(p) => pay(o, p)}
@@ -223,6 +259,7 @@ export function OrdersView({
           router.refresh();
         }}
       />
+      {moveConfirm}
       <ChatModal
         open={chatOpen}
         onClose={() => setChatOpen(false)}
@@ -254,6 +291,7 @@ function OrderRow({
   plan,
   canEdit,
   canMoney,
+  needs,
   onMove,
   onEdit,
   onPaid,
@@ -262,6 +300,7 @@ function OrderRow({
   plan?: { finish: string; late: boolean };
   canEdit: boolean;
   canMoney: boolean;
+  needs: Need[];
   onMove: (s: OrderStatus) => void;
   onEdit: () => void;
   onPaid: (v: boolean) => void;
@@ -358,6 +397,47 @@ function OrderRow({
           )}
         </div>
       </div>
+      {/* bahan yang dibutuhkan pesanan ini vs persediaan */}
+      {needs.length > 0 && (
+        <div className="border-t border-line/70 px-4 py-2.5 pl-5 sm:px-5 sm:pl-6">
+          {o.stock_used ? (
+            <p className="flex items-center gap-1.5 text-[0.84rem] text-ink-3">
+              <Check size={14} className="text-ok" /> Bahan sudah dipotong dari Persediaan:{" "}
+              {needs.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} ${n.need} ${n.mat.unit}`).join(", ")}
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[0.8rem] font-semibold text-ink-2">Bahan:</span>
+                {needs.map((n) => (
+                  <span
+                    key={n.mat.id}
+                    className={cx(
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8rem] tabular",
+                      n.short > 0 ? "bg-bad-soft font-semibold text-bad" : "bg-teal-soft/70 text-ink-2"
+                    )}
+                    title={`Butuh ${n.need} ${n.mat.unit}, stok ${n.mat.qty} ${n.mat.unit}`}
+                  >
+                    {n.short > 0 && <AlertTriangle size={12} />}
+                    {n.mat.name}
+                    {n.mat.color ? ` ${n.mat.color}` : ""} · butuh {n.need} / stok {n.mat.qty} {n.mat.unit}
+                  </span>
+                ))}
+              </div>
+              {needs.some((n) => n.short > 0) && (
+                <p role="alert" className="mt-1.5 text-[0.84rem] font-semibold text-bad">
+                  Persediaan tidak cukup untuk menyelesaikan pesanan ini:{" "}
+                  {needs
+                    .filter((n) => n.short > 0)
+                    .map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`)
+                    .join(", ")}
+                  . Kulakan dulu di <Link href="/studio/persediaan" className="underline">Persediaan</Link>.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {/* langkah tahap */}
       <div className="flex border-t border-line/70 bg-paper/50">
         {STAGES.map((s, i) => (
@@ -404,12 +484,30 @@ function OrderForm({
   const fin = finishDate(activeHours + extra, capacity.hoursPerDay, capacity.daysPerWeek);
   const late = d.due_date ? isoDate(fin) > d.due_date : false;
 
-  const pickProduct = (name: string) => {
-    const p = products.find((x) => x.name === name);
+  const prodOf = (x: Partial<Order>) => findProduct(x, products);
+  // ketik sendiri: barang custom yang tidak ada di katalog
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    if (initial) setCustom(!!initial.title && !findProduct(initial, products));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+  const pickProduct = (id: string) => {
+    const p = products.find((x) => x.id === id);
+    if (!p) return;
     setD((x) => ({
       ...x,
-      title: name,
-      ...(p ? { est_hours: Math.round(p.hours * (x.quantity || 1) * 10) / 10, price_total: p.price * (x.quantity || 1) } : {}),
+      title: p.name,
+      product_id: p.id,
+      est_hours: Math.round(p.hours * (x.quantity || 1) * 10) / 10,
+      price_total: p.price * (x.quantity || 1),
+    }));
+  };
+  const setQty = (q: number | null) => {
+    const p = prodOf(d);
+    setD((x) => ({
+      ...x,
+      quantity: (q ?? undefined) as number,
+      ...(p && q ? { est_hours: Math.round(p.hours * q * 10) / 10, price_total: p.price * q } : {}),
     }));
   };
 
@@ -422,9 +520,10 @@ function OrderForm({
       customer_contact: d.customer_contact ?? "",
       title: d.title ?? "",
       details: d.details ?? "",
-      quantity: d.quantity ?? 1,
+      quantity: d.quantity || 1,
       price_total: canMoney ? d.price_total ?? 0 : undefined,
       est_hours: d.est_hours ?? 1,
+      product_id: custom ? null : prodOf(d)?.id ?? null,
       due_date: d.due_date ?? null,
       source: d.source === "web" || d.source === "chat" ? d.source : "manual",
     });
@@ -469,32 +568,60 @@ function OrderForm({
         <Field label="Kontak (WhatsApp / Instagram)" hint="Dipakai untuk tombol chat WhatsApp.">
           <input className="input" value={d.customer_contact ?? ""} onChange={(e) => set("customer_contact", e.target.value)} maxLength={80} placeholder="08xx atau @akun" />
         </Field>
-        <Field label="Barang yang dipesan" required className="sm:col-span-2" hint="Pilih dari katalog supaya harga dan jam kerja terisi otomatis, atau ketik sendiri.">
-          <input className="input" list="order-products" value={d.title ?? ""} onChange={(e) => pickProduct(e.target.value)} maxLength={120} placeholder="Contoh: Boneka Beruang warna krem" />
-          <datalist id="order-products">{products.map((p) => <option key={p.name} value={p.name} />)}</datalist>
+        <Field
+          label="Barang yang dipesan"
+          required
+          className="sm:col-span-2"
+          hint={custom ? "Barang custom: harga dan jam kerja diisi sendiri." : "Pilih produk tokomu supaya harga, jam kerja, dan kebutuhan bahan terisi otomatis."}
+        >
+          <select
+            className="input"
+            aria-label="Pilih produk"
+            value={custom ? "__custom" : prodOf(d)?.id ?? ""}
+            onChange={(e) => {
+              if (e.target.value === "__custom") {
+                setCustom(true);
+                setD((x) => ({ ...x, product_id: null, title: prodOf(x) ? "" : x.title }));
+              } else {
+                setCustom(false);
+                pickProduct(e.target.value);
+              }
+            }}
+          >
+            <option value="" disabled>Pilih produk…</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {canMoney && p.price ? ` · ${rupiah(p.price)}` : ""}
+              </option>
+            ))}
+            <option value="__custom">✎ Ketik sendiri (barang di luar katalog)</option>
+          </select>
+          {custom && (
+            <input
+              className="input mt-2"
+              autoFocus
+              value={d.title ?? ""}
+              onChange={(e) => set("title", e.target.value)}
+              maxLength={120}
+              placeholder="Contoh: Boneka Beruang warna krem ukuran 40 cm"
+              aria-label="Nama barang yang dipesan"
+            />
+          )}
         </Field>
         <Field label="Jumlah (pcs)">
-          <input
-            className="input tabular"
-            inputMode="numeric"
-            value={d.quantity ?? 1}
-            onChange={(e) => {
-              const q = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, "")) || 1);
-              const p = products.find((x) => x.name === d.title);
-              setD((x) => ({ ...x, quantity: q, ...(p ? { est_hours: Math.round(p.hours * q * 10) / 10, price_total: p.price * q } : {}) }));
-            }}
-          />
+          <NumInput value={d.quantity ?? null} onChange={setQty} fallback={1} placeholder="1" />
         </Field>
         <Field label="Tenggat dari pembeli" hint="Tanggal pembeli ingin barang diterima.">
           <input className="input" type="date" value={d.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />
         </Field>
         {canMoney && (
           <Field label="Total harga (Rp)">
-            <input className="input tabular" inputMode="numeric" value={d.price_total ?? ""} onChange={(e) => set("price_total", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} placeholder="0" />
+            <NumInput value={d.price_total ?? null} onChange={(n) => set("price_total", (n ?? undefined) as number)} placeholder="0" />
           </Field>
         )}
         <Field label="Perkiraan jam kerja (total)" hint="Untuk menghitung kapan pesanan bisa selesai.">
-          <input className="input tabular" inputMode="decimal" value={d.est_hours ?? ""} onChange={(e) => set("est_hours", Number(e.target.value.replace(",", ".")) || 0)} />
+          <NumInput decimal value={d.est_hours ?? null} onChange={(n) => set("est_hours", (n ?? undefined) as number)} placeholder="2" />
         </Field>
         <Field label="Catatan" className="sm:col-span-2">
           <textarea className="input" value={d.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={800} placeholder="Warna, ukuran, permintaan khusus…" />

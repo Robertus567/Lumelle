@@ -8,7 +8,7 @@ import { rupiah } from "@/lib/format";
 import { titleCase } from "@/lib/options";
 import { aiReadCosts } from "@/lib/actions/ai";
 import { applyPrice } from "@/lib/actions/studio";
-import { PageHeader, HowTo, Field, AiSource, YarnLoader, Badge, OptionSelect, Segmented, useToast, cx } from "@/components/ui";
+import { PageHeader, HowTo, Field, AiSource, YarnLoader, Badge, OptionSelect, Segmented, useToast, cx, NumInput } from "@/components/ui";
 import { useAccess } from "@/components/studio/access";
 import { useOptions, type Opt } from "@/components/studio/hooks/useOptions";
 
@@ -190,24 +190,38 @@ export function PricingView({
               </p>
             ) : (
               <div className="mt-3 grid gap-2.5">
-                <div className="hidden grid-cols-[minmax(0,1fr)_96px_132px_40px] gap-2 px-1 text-[0.82rem] font-semibold text-ink-3 @xl:grid">
+                <div className="hidden grid-cols-[minmax(0,1fr)_168px_132px_40px] gap-2 px-1 text-[0.82rem] font-semibold text-ink-3 @xl:grid">
                   <span>Nama bahan</span>
                   <span>Jumlah</span>
                   <span>Total harga (Rp)</span>
                   <span />
                 </div>
                 {items.map((it, i) => (
-                  <div key={i} className="grid grid-cols-[minmax(0,1fr)_40px] gap-2 rounded-[14px] bg-paper-2/60 p-2 @xl:grid-cols-[minmax(0,1fr)_96px_132px_40px] @xl:bg-transparent @xl:p-0">
+                  <div key={i} className="grid grid-cols-[minmax(0,1fr)_40px] gap-2 rounded-[14px] bg-paper-2/60 p-2 @xl:grid-cols-[minmax(0,1fr)_168px_132px_40px] @xl:bg-transparent @xl:p-0">
                     <input className="input !min-h-[44px]" aria-label="Nama bahan" placeholder="mis. kain katun" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />
                     <button className="grid h-11 w-10 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad @xl:order-last" aria-label="Hapus baris" onClick={() => setItems((x) => x.filter((_, j) => j !== i))}>
                       <Trash2 size={17} />
                     </button>
                     <div className="col-span-2 grid grid-cols-2 gap-2 @xl:contents">
-                      <label className="relative">
-                        <input className="input !min-h-[44px] pr-12 tabular" aria-label="Jumlah" inputMode="decimal" value={it.qty || ""} onChange={(e) => setItem(i, { qty: num(e.target.value) })} />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[0.8rem] text-ink-3">{it.unit}</span>
-                      </label>
-                      <input className="input !min-h-[44px] tabular" aria-label="Total harga" inputMode="numeric" placeholder="0" value={it.price || ""} onChange={(e) => setItem(i, { price: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} />
+                      {/* jumlah + satuan berdampingan (tidak saling menimpa) */}
+                      <span className="flex min-h-[44px] min-w-0 items-center overflow-hidden rounded-[14px] border border-line-2 bg-card focus-within:border-iris focus-within:ring-2 focus-within:ring-iris/20">
+                        <NumInput
+                          decimal
+                          aria-label="Jumlah"
+                          placeholder="0"
+                          value={it.qty || null}
+                          onChange={(n) => setItem(i, { qty: n ?? 0 })}
+                          className="!min-h-0 w-0 min-w-[44px] flex-1 !rounded-none !border-0 !bg-transparent !pr-1 !shadow-none !ring-0 !outline-none"
+                        />
+                        <input
+                          aria-label="Satuan"
+                          value={it.unit}
+                          onChange={(e) => setItem(i, { unit: e.target.value.slice(0, 16) })}
+                          placeholder="satuan"
+                          className="h-full w-[76px] shrink-0 border-l border-line bg-paper-2/70 px-2 py-2.5 text-[0.85rem] text-ink-2 outline-none"
+                        />
+                      </span>
+                      <NumInput aria-label="Total harga" placeholder="0" value={it.price || null} onChange={(n) => setItem(i, { price: n ?? 0 })} className="!min-h-[44px]" />
                     </div>
                   </div>
                 ))}
@@ -222,10 +236,10 @@ export function PricingView({
           <StepCard n={2} done={step2} icon={<Clock size={19} />} color="#1E7C74" title="Waktu & jumlah jadi" desc="Supaya biaya bahan dan tenaga bisa dibagi per buah.">
             <div className="grid gap-5 @xl:grid-cols-2">
               <Field label="Berapa buah yang jadi dari bahan di atas?" hint="Contoh: bahan di atas cukup untuk 10 gantungan → isi 10.">
-                <input className="input tabular" inputMode="numeric" value={units} onChange={(e) => setUnits(Math.max(1, Number(e.target.value.replace(/[^0-9]/g, "")) || 1))} />
+                <NumInput value={units} onChange={(n) => n !== null && n >= 1 && setUnits(n)} fallback={1} placeholder="1" />
               </Field>
               <Field label="Lama pengerjaan satu buah (jam)" hint="Perkiraan saja. 30 menit = 0.5 jam.">
-                <input className="input tabular" inputMode="decimal" value={hoursPerUnit || ""} placeholder="mis. 3" onChange={(e) => setHours(num(e.target.value))} />
+                <NumInput decimal value={hoursPerUnit || null} placeholder="mis. 3" onChange={(n) => setHours(n ?? 0)} />
               </Field>
             </div>
           </StepCard>

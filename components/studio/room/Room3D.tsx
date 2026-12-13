@@ -7,6 +7,7 @@ import { Lock, Store } from "lucide-react";
 import { NAV, type StationKey } from "../nav";
 import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, SIDE_ROOMS, ROOM_H2, DOOR_H, corners, center, type Vec } from "./layout";
 import { Avatar, avatar, doorAnim } from "./Avatar";
+import { useCamView, getCamView, setCamView } from "@/lib/client/camview";
 import { SideRooms } from "./rooms";
 import {
   RoomShell,
@@ -262,6 +263,8 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   const look = useRef<number | null>(null);
   const want = useMemo(() => new THREE.Vector3(), []);
   const lookAt = useMemo(() => new THREE.Vector3(), []);
+  const camView = useCamView();
+  const pov = camView === "pertama";
   const xmasOn = useXmas();
   const blocks = useMemo(
     () => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS, ...SIDE_BLOCKS, ...(xmasOn ? [XMAS_TREE_BLOCK] : [])],
@@ -278,9 +281,18 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   }, [camera]);
 
   useEffect(() => {
-    // kamera mulai tepat di belakang karakter
+    // ganti sudut pandang: tetap menghadap arah yang sama
+    pitch.current = pov ? -0.08 : -0.3;
+    avatar.hide = pov;
+    return () => {
+      avatar.hide = false;
+    };
+  }, [pov]);
+
+  useEffect(() => {
+    // kamera mulai tepat di belakang karakter (atau di matanya saat POV)
     yaw.current = avatar.shown;
-    pitch.current = -0.3;
+    pitch.current = getCamView() === "pertama" ? -0.08 : -0.3;
     avatar.wave = 0;
     const el = gl.domElement;
     // Hanya satu jari/kursor yang boleh memutar kamera. Jari lain (mis. di tombol arah) diabaikan.
@@ -302,7 +314,8 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       const k = e.pointerType === "mouse" ? 0.0042 : Math.max(0.008, 3.4 / Math.max(320, window.innerWidth));
       if (Math.abs(dx) > 120 || Math.abs(dy) > 120) return; // lompatan aneh: abaikan
       yaw.current -= dx * k;
-      pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.7, -1.05, 0.12);
+      if (getCamView() === "pertama") pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.8, -0.9, 0.7);
+      else pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.7, -1.05, 0.12);
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId === look.current) look.current = null;
@@ -311,6 +324,12 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       const t = e.target as HTMLElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       const k = e.key.toLowerCase();
+      if (k === "v" && !e.repeat) {
+        // tombol V: ganti orang ketiga <-> orang pertama
+        setCamView(getCamView() === "pertama" ? "ketiga" : "pertama");
+        play("toggle");
+        return;
+      }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
         keys.current[k] = true;
         e.preventDefault();
@@ -355,7 +374,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       const len = Math.hypot(dx, dz) || 1;
       let nx = avatar.x + (dx / len) * mag * speed * dt;
       let nz = avatar.z + (dz / len) * mag * speed * dt;
-      avatar.yaw = Math.atan2(-dx, -dz);
+      avatar.yaw = pov ? yaw.current : Math.atan2(-dx, -dz);
       const ox = avatar.x;
       const oz = avatar.z;
       const inside = (x: number, z: number) => WALK_ZONES.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
@@ -385,7 +404,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       avatar.z = nz;
       avatar.speed = moved / Math.max(dt, 1e-4);
       // sambil berjalan, kamera pelan-pelan kembali ke sudut belakang bahu
-      if (look.current === null) pitch.current += (-0.3 - pitch.current) * Math.min(1, dt * 1.5);
+      if (look.current === null) pitch.current += ((pov ? -0.08 : -0.3) - pitch.current) * Math.min(1, dt * (pov ? 2.5 : 1.5));
       stepT.current += dt * Math.min(1, avatar.speed / speed);
       if (stepT.current > 0.38) {
         stepT.current = 0;
@@ -393,6 +412,15 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       }
     } else {
       avatar.speed = 0;
+    }
+    if (pov) {
+      // orang pertama: kamera di mata karakter, kepala sedikit naik-turun saat berjalan
+      avatar.yaw = yaw.current;
+      want.set(avatar.x, 1.55 + (avatar.speed > 0.1 ? Math.sin(performance.now() / 1000 * 11) * 0.025 : 0), avatar.z);
+      camera.position.lerp(want, 1 - Math.exp(-dt * 16));
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
+      camera.quaternion.slerp(q, 1 - Math.exp(-dt * 18));
+      return;
     }
     chaseCam(want, avatar.x, avatar.z, yaw.current, pitch.current, chaseDist(size.width / size.height));
     // dekat dinding kamera langsung mendekat (tanpa menembus), selain itu mengikuti dengan halus

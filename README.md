@@ -71,12 +71,13 @@ Musik dan efek suara masing-masing bisa dimatikan dari tombol di bilah atas.
 
 ### Karakter, adegan masuk, dan mode jalan orang ketiga
 
-Setiap kali ruang kerja 3D dibuka, karakter pemilik toko (desain orisinal Lumelle: kupluk rajut,
-hoodie, dan ransel berisi gulungan benang) membuka pintu depan, masuk ke ruang kerja, lalu melambai
+Setiap kali ruang kerja 3D dibuka, karakter pemilik toko (desain orisinal Lumelle: perajin perempuan
+berkepang dua dengan kupluk rajut, hoodie, rok, dan ransel berisi gulungan benang) membuka pintu depan, masuk ke ruang kerja, lalu melambai
 sebelum kamera naik ke tampilan semua benda. Adegan bisa dilewati dengan tombol **Lewati**, Esc, atau
 Enter, dan tidak diputar bila perangkat meminta gerakan dikurangi. Di **Mode jalan**, kamera berada di
 belakang bahu karakter (orang ketiga): WASD/panah atau tombol arah di HP untuk berjalan, seret layar
 untuk memutar kamera. Kamera otomatis mendekat saat menempel dinding agar tidak menembus tembok.
+Tombol **Orang ketiga / POV** (atau tombol **V**) mengganti ke sudut pandang mata sendiri (orang pertama).
 
 ### Mode siang, malam, waktu nyata, dan mode Natal
 

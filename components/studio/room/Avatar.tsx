@@ -1,6 +1,6 @@
 "use client";
 /**
- * Karakter pemilik toko (orisinal Lumelle): perajin kecil bertopi kupluk rajut dengan ransel berisi
+ * Karakter pemilik toko (orisinal Lumelle): perajin perempuan berkepang dua, bertopi kupluk rajut, dengan ransel berisi
  * gulungan benang. Dipakai untuk adegan masuk lewat pintu dan sebagai badan saat mode jalan
  * (kamera orang ketiga dari belakang bahu). Semua bentuk dari geometri sederhana, tanpa aset luar.
  */
@@ -25,6 +25,8 @@ export const avatar = {
   shown: Math.PI - 0.5,
   /** saat masuk lewat pintu: bagian badan yang masih di luar dinding tidak digambar */
   clip: false,
+  /** disembunyikan saat kamera orang pertama (POV) */
+  hide: false,
 };
 /** batas dinding pintu (x); badan di luar ini dipotong selama adegan masuk */
 const DOOR_PLANE_X = 7.93;
@@ -41,8 +43,11 @@ const C = {
   pom: "#FBF4EA",
   hoodie: "#F2B441",
   hoodieDark: "#D9962A",
-  pants: "#3E4E86",
-  shoe: "#FFFFFF",
+  pants: "#4B3F78",
+  skirt: "#E8708F",
+  skirtDark: "#C9506F",
+  tie: "#F2A93B",
+  shoe: "#F4B6C6",
   sole: "#C9C2B8",
   bag: "#1E7C74",
   bagFlap: "#17655E",
@@ -101,6 +106,7 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
     if (!g) return;
     avatar.shown += shortAngle(avatar.yaw - avatar.shown) * Math.min(1, dt * 9);
     g.position.set(avatar.x, 0, avatar.z);
+    g.visible = !avatar.hide;
     clip.constant = avatar.clip ? DOOR_PLANE_X : 1000;
     g.rotation.y = avatar.shown;
 
@@ -177,6 +183,15 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
           <cylinderGeometry args={[0.215, 0.2, 0.08, 16]} />
           <M c={C.hoodieDark} />
         </mesh>
+        {/* rok lipit mengembang */}
+        <mesh position={[0, 0.5, 0]} castShadow>
+          <cylinderGeometry args={[0.215, 0.31, 0.24, 18, 1, true]} />
+          <meshStandardMaterial color={C.skirt} roughness={0.8} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.385, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.305, 0.014, 6, 24]} />
+          <M c={C.skirtDark} />
+        </mesh>
         {/* kantong depan */}
         <mesh position={[0, 0.7, -0.18]} rotation={[0.12, 0, 0]}>
           <boxGeometry args={[0.24, 0.1, 0.04]} />
@@ -250,9 +265,28 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
           </mesh>
           {/* rambut: menutup belakang & samping */}
           <mesh rotation={[0.55, 0, 0]} scale={[1.04, 1.02, 1.04]}>
-            <sphereGeometry args={[0.27, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
+            <sphereGeometry args={[0.27, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.68]} />
             <M c={C.hair} r={0.85} />
           </mesh>
+          {/* dua kepang panjang dengan ikat rambut */}
+          {[-1, 1].map((sd) => (
+            <group key={sd} position={[sd * 0.2, -0.12, 0.08]} rotation={[0.18, 0, sd * 0.12]}>
+              {[0, 1, 2, 3].map((i) => (
+                <mesh key={i} position={[0, -i * 0.085, 0]} scale={[1, 0.9, 1]}>
+                  <sphereGeometry args={[0.058 - i * 0.006, 12, 10]} />
+                  <M c={C.hair} r={0.85} />
+                </mesh>
+              ))}
+              <mesh position={[0, -0.33, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.032, 0.014, 6, 12]} />
+                <M c={C.tie} r={0.5} />
+              </mesh>
+              <mesh position={[0, -0.39, 0]} scale={[0.8, 1.3, 0.8]}>
+                <sphereGeometry args={[0.04, 10, 8]} />
+                <M c={C.hair} r={0.85} />
+              </mesh>
+            </group>
+          ))}
           {/* poni */}
           {[-0.1, 0, 0.1].map((x, i) => (
             <mesh key={x} position={[x, 0.1, -0.235]} rotation={[0.5, 0, (i - 1) * 0.3]} scale={[1, 0.7, 0.6]}>
@@ -273,6 +307,13 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
               <mesh key={x} position={[x, 0, 0]} scale={[1, 1.3, 0.6]}>
                 <sphereGeometry args={[0.028, 10, 8]} />
                 <meshStandardMaterial color={C.ink} roughness={0.3} />
+              </mesh>
+            ))}
+            {/* bulu mata */}
+            {[-1, 1].map((sd) => (
+              <mesh key={sd} position={[sd * 0.115, 0.03, 0.005]} rotation={[0, 0, sd * -0.6]}>
+                <boxGeometry args={[0.03, 0.009, 0.01]} />
+                <meshStandardMaterial color={C.ink} />
               </mesh>
             ))}
           </group>

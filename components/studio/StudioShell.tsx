@@ -25,7 +25,10 @@ import {
   Maximize2,
   Crown,
   Store,
+  ScanEye,
+  PersonStanding,
 } from "lucide-react";
+import { useCamView, setCamView } from "@/lib/client/camview";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
 import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, XmasToggle, SkyClock, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
@@ -396,6 +399,28 @@ function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () 
   );
 }
 
+/** Mode jalan: pilih kamera orang ketiga (karakter terlihat) atau orang pertama (POV). */
+function CamViewToggle({ label, className }: { label?: boolean; className?: string }) {
+  const v = useCamView();
+  const pov = v === "pertama";
+  return (
+    <button
+      type="button"
+      data-sfx="none"
+      onClick={() => {
+        setCamView(pov ? "ketiga" : "pertama");
+        play("toggle");
+      }}
+      aria-label={pov ? "Kamera: orang pertama (POV). Ganti ke orang ketiga" : "Kamera: orang ketiga. Ganti ke orang pertama (POV)"}
+      title={pov ? "Sudut pandang mata sendiri (POV). Ketuk atau tekan V untuk melihat karakter" : "Karakter terlihat dari belakang. Ketuk atau tekan V untuk sudut pandang mata sendiri (POV)"}
+      className={cx("btn btn-ghost btn-sm border-transparent bg-transparent", label ? "gap-1.5" : "btn-icon", className)}
+    >
+      {pov ? <ScanEye size={17} /> : <PersonStanding size={17} />}
+      {label && <span>{pov ? "POV" : "Orang ketiga"}</span>}
+    </button>
+  );
+}
+
 function useTour(kind: View) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -708,6 +733,7 @@ function Shell3D({
                 { value: "jalan", label: <><Footprints size={15} />{!mobile && "Mode jalan"}</>, title: "Masuk dan berjalan di ruangan" },
               ]}
             />
+            {mode === "jalan" && !mobile && <CamViewToggle label />}
             {!mobile && <ViewToggle view="3d" onView={onView} size="sm" />}
             {!mobile && <TimeToggle className="border-transparent bg-transparent" />}
             {!mobile && <XmasToggle className="border-transparent bg-transparent" />}
@@ -772,6 +798,7 @@ function Shell3D({
                   atau panah: berjalan
                 </span>
                 <span>Seret mouse: menoleh</span>
+                <span className="flex items-center gap-1.5"><kbd className="rounded-md bg-white/15 px-1.5 text-[0.8rem] font-bold">V</kbd> ganti kamera</span>
                 <span>Klik benda: buka fitur</span>
               </div>
             )}
@@ -782,6 +809,15 @@ function Shell3D({
       {/* Tombol arah untuk HP/tablet di mode jalan */}
       {mode === "jalan" && !open && !showCard && (
         <DPad move={move} touch={mobile || vp.touch} compact={phoneLand} raised={!phoneLand && mobile} />
+      )}
+      {mode === "jalan" && mobile && !open && !showCard && (
+        <CamViewToggle
+          label
+          className={cx(
+            "absolute right-3 z-30 !min-h-0 h-10 rounded-full !border-white/80 !bg-white/90 px-3.5 shadow-[var(--shadow-2)] backdrop-blur",
+            phoneLand ? "bottom-[68px]" : "bottom-[76px]"
+          )}
+        />
       )}
 
       {/* Kartu fitur setelah benda diklik */}

@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, MousePointerClick, RotateCcw, UserRound, BadgeCheck } from "lucide-react";
 import { NAV, navOf, type StationKey } from "@/components/studio/nav";
 import { startDemo } from "@/lib/actions/auth";
-import { YarnLoader, cx } from "@/components/ui";
+import { YarnLoader, TimeToggle, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
 import type { Insets, MoveInput } from "@/components/studio/room/Room3D";
 
@@ -109,6 +109,10 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
             embed
           />
         )
+      )}
+
+      {gl !== false && (
+        <TimeToggle className="absolute bottom-3 left-3 z-20 !min-h-0 h-10 w-10 rounded-full border-white/80 bg-white/90 shadow-[var(--shadow-2)] backdrop-blur" />
       )}
 
       {/* Petunjuk saat belum memilih */}

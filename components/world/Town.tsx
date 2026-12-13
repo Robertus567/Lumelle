@@ -1,8 +1,9 @@
 "use client";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { carGeos } from "./carGeo";
+import { useNight } from "@/lib/client/daynight";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useCanvasTex, fitText } from "./tex";
 
@@ -19,6 +20,8 @@ function Instances({
   emissive,
   glow = 0,
   vcol,
+  emap,
+  basic,
 }: {
   geo: THREE.BufferGeometry;
   items: Inst[];
@@ -29,6 +32,10 @@ function Instances({
   emissive?: string;
   glow?: number;
   vcol?: boolean;
+  /** peta cahaya malam (jendela menyala) */
+  emap?: THREE.Texture | null;
+  /** material tanpa cahaya (lampu yang menyala) */
+  basic?: boolean;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -51,7 +58,13 @@ function Instances({
   if (!items.length) return null;
   return (
     <instancedMesh ref={ref} args={[geo, undefined, items.length]} frustumCulled={false}>
-      <meshStandardMaterial roughness={rough} metalness={metal} map={map} flatShading={flat} emissive={emissive} emissiveIntensity={glow} toneMapped={!emissive} vertexColors={vcol} />
+      {basic ? (
+        <meshBasicMaterial vertexColors={vcol} toneMapped={false} />
+      ) : emap ? (
+        <meshStandardMaterial key="e" roughness={rough} metalness={metal} map={map} emissive="#FFFFFF" emissiveMap={emap} emissiveIntensity={1} />
+      ) : (
+        <meshStandardMaterial key="n" roughness={rough} metalness={metal} map={map} flatShading={flat} emissive={emissive} emissiveIntensity={glow} toneMapped={!emissive} vertexColors={vcol} />
+      )}
     </instancedMesh>
   );
 }
@@ -59,14 +72,51 @@ function Instances({
 /** Banyak mobil sekaligus: bodi berwarna, kaca & roda gelap, lampu depan/belakang. */
 function CarFleet({ items }: { items: Inst[] }) {
   const g = useMemo(() => carGeos(), []);
+  const night = useNight();
   const dark = useMemo(() => items.map((it) => ({ ...it, c: "#262A33" })), [items]);
   const white = useMemo(() => items.map((it) => ({ ...it, c: "#FFFFFF" })), [items]);
   return (
     <>
       <Instances geo={g.body} items={items} rough={0.32} metal={0.25} />
       <Instances geo={g.dark} items={dark} rough={0.25} metal={0.1} />
-      <Instances geo={g.lights} items={white} rough={0.4} vcol />
+      <Instances key={night ? "n" : "d"} geo={g.lights} items={white} rough={0.4} vcol basic={night} />
     </>
+  );
+}
+
+/** Bintang (satu draw call) + bulan, hanya saat malam. */
+function NightSky() {
+  const stars = useMemo(() => {
+    const n = 700;
+    const pos = new Float32Array(n * 3);
+    const r = rng(42);
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2;
+      const e = 0.12 + r() * 1.3;
+      const d = 470;
+      pos[i * 3] = Math.cos(a) * Math.cos(e) * d;
+      pos[i * 3 + 1] = Math.sin(e) * d;
+      pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * d - 60;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, []);
+  useEffect(() => () => stars.dispose(), [stars]);
+  return (
+    <group>
+      <points geometry={stars}>
+        <pointsMaterial color="#FFFFFF" size={1.8} sizeAttenuation={false} fog={false} transparent opacity={0.9} />
+      </points>
+      <mesh position={[-160, 240, -380]}>
+        <sphereGeometry args={[16, 24, 16]} />
+        <meshBasicMaterial color="#FFF4D2" fog={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[-160, 240, -382]}>
+        <circleGeometry args={[30, 32]} />
+        <meshBasicMaterial color="#9FB0FF" transparent opacity={0.12} fog={false} depthWrite={false} />
+      </mesh>
+    </group>
   );
 }
 
@@ -94,6 +144,7 @@ const HOME_CAR: Inst[] = [{ p: [5.1, 0.03, 2.4], s: [1, 1, 1], c: "#E8708F", r: 
 
 export function Town() {
   const carG = useMemo(() => carGeos(), []);
+  const night = useNight();
   const geo = useMemo(() => {
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-0.5, 0);
@@ -195,6 +246,75 @@ export function Town() {
     },
     []
   );
+  /* peta cahaya malam: dinding hitam, sebagian jendela menyala hangat */
+  const lit = (i: number) => (i * 2654435761) % 100 < 62;
+  const towerNight = useCanvasTex(
+    64,
+    128,
+    (g) => {
+      g.fillStyle = "#000000";
+      g.fillRect(0, 0, 64, 128);
+      let k = 0;
+      for (let y = 5; y < 128; y += 12)
+        for (let x = 4; x < 64; x += 15) {
+          g.fillStyle = lit(k++) ? (k % 3 ? "#FFD27A" : "#CFE6FF") : "#0B1020";
+          g.fillRect(x, y, 11, 7);
+        }
+    },
+    [],
+    [1, 4]
+  );
+  const aptNight = useCanvasTex(
+    64,
+    64,
+    (g) => {
+      g.fillStyle = "#000000";
+      g.fillRect(0, 0, 64, 64);
+      let k = 3;
+      for (let y = 6; y < 64; y += 16)
+        for (let x = 5; x < 64; x += 18) {
+          g.fillStyle = lit(k++) ? "#FFCB73" : "#0B1020";
+          g.fillRect(x, y, 12, 8);
+        }
+    },
+    [],
+    [1, 3]
+  );
+  const houseNight = useCanvasTex(
+    128,
+    64,
+    (g) => {
+      g.fillStyle = "#000000";
+      g.fillRect(0, 0, 128, 64);
+      g.fillStyle = "#FFC56B";
+      g.fillRect(12, 20, 26, 22);
+      g.fillRect(90, 20, 26, 22);
+      g.fillStyle = "#000000";
+      g.fillRect(24, 20, 2, 22);
+      g.fillRect(102, 20, 2, 22);
+      g.fillStyle = "#3A1A10";
+      g.fillRect(56, 18, 16, 46);
+    },
+    []
+  );
+  const rukoNight = useCanvasTex(
+    64,
+    128,
+    (g) => {
+      g.fillStyle = "#000000";
+      g.fillRect(0, 0, 64, 128);
+      for (const y of [10, 46]) {
+        g.fillStyle = "#FFC977";
+        g.fillRect(8, y, 20, 24);
+        g.fillStyle = "#151A2A";
+        g.fillRect(36, y, 20, 24);
+      }
+      g.fillStyle = "#FFE7B8";
+      g.fillRect(6, 86, 52, 40);
+    },
+    []
+  );
+
   const road = useCanvasTex(
     128,
     256,
@@ -433,6 +553,8 @@ export function Town() {
     return out;
   }, []);
 
+  const lampHeads = useMemo<Inst[]>(() => town.lamps.map((l) => ({ p: [l.p[0], l.s[1] - 0.05, l.p[2]], s: [0.7, 0.22, 0.7], c: "#FFF6DF" })), [town.lamps]);
+
   /* ---------- benda bergerak: mobil, pesawat, burung, awan ---------- */
   const traffic = useRef<THREE.InstancedMesh>(null);
   const trafficDark = useRef<THREE.InstancedMesh>(null);
@@ -540,7 +662,7 @@ export function Town() {
         </mesh>
       ))}
 
-      <Instances geo={geo.box} items={town.houses} map={houseTex} rough={0.9} />
+      <Instances geo={geo.box} items={town.houses} map={houseTex} rough={0.9} emap={night ? houseNight : null} />
       <Instances geo={geo.gable} items={town.gables} rough={0.6} flat />
       <Instances geo={geo.hip} items={town.hips} rough={0.6} flat />
       <Instances geo={geo.box} items={town.hedges} rough={1} />
@@ -549,12 +671,13 @@ export function Town() {
       <Instances geo={geo.trunk} items={town.trunks} />
       <Instances geo={geo.crown} items={town.crowns} flat />
       <CarFleet items={town.cars} />
-      <Instances geo={geo.box} items={town.ruko} map={rukoTex} rough={0.8} />
+      <Instances geo={geo.box} items={town.ruko} map={rukoTex} rough={0.8} emap={night ? rukoNight : null} />
       <Instances geo={geo.box} items={town.awnings} rough={0.7} />
       <Instances geo={geo.box} items={town.roofs} rough={0.9} />
-      <Instances geo={geo.box} items={town.apts} map={aptTex} rough={0.8} />
-      <Instances geo={geo.box} items={town.towers} map={towerTex} rough={0.35} metal={0.15} />
+      <Instances geo={geo.box} items={town.apts} map={aptTex} rough={0.8} emap={night ? aptNight : null} />
+      <Instances geo={geo.box} items={town.towers} map={towerTex} rough={0.35} metal={0.15} emap={night ? towerNight : null} />
       <Instances geo={geo.box} items={town.lamps} rough={0.5} />
+      <Instances key={night ? "ln" : "ld"} geo={geo.box} items={lampHeads} rough={0.4} emissive={night ? "#FFD98A" : undefined} glow={night ? 2.2 : 0} />
 
       {/* gapura perumahan */}
       {[
@@ -765,7 +888,7 @@ export function Town() {
         {/* etalase kaca hangat di podium */}
         <mesh position={[0, 4.4, 28.05]}>
           <planeGeometry args={[110, 6.6]} />
-          <meshStandardMaterial color="#FFE2B3" emissive="#FFC979" emissiveIntensity={0.45} roughness={0.2} />
+          <meshStandardMaterial color="#FFE2B3" emissive="#FFC979" emissiveIntensity={night ? 1.5 : 0.45} roughness={0.2} />
         </mesh>
         {Array.from({ length: 23 }, (_, i) => (
           <mesh key={i} position={[-55 + i * 5, 4.4, 28.15]}>
@@ -862,7 +985,7 @@ export function Town() {
         <meshStandardMaterial roughness={0.25} metalness={0.1} />
       </instancedMesh>
       <instancedMesh ref={trafficLights} args={[carG.lights, undefined, lanes.length]} frustumCulled={false}>
-        <meshStandardMaterial roughness={0.4} vertexColors />
+        {night ? <meshBasicMaterial key="n" vertexColors toneMapped={false} /> : <meshStandardMaterial key="d" roughness={0.4} vertexColors />}
       </instancedMesh>
 
       {/* pesawat melintas */}
@@ -912,6 +1035,8 @@ export function Town() {
         ))}
       </group>
 
+      {night && <NightSky />}
+
       {/* awan */}
       <group ref={clouds}>
         {[
@@ -925,7 +1050,7 @@ export function Town() {
           <group key={i} position={[x, y, z]}>
             {[0, 1, 2, 3].map((k) => (
               <mesh key={k} position={[k * 4 - 6, Math.sin(k * 2) * 1.2, (k % 2) * 2]} scale={4 + (k % 3)} geometry={geo.puff}>
-                <meshStandardMaterial color="#FFFFFF" roughness={1} emissive="#FFFFFF" emissiveIntensity={0.25} />
+                <meshStandardMaterial color={night ? "#5E6690" : "#FFFFFF"} roughness={1} emissive="#FFFFFF" emissiveIntensity={night ? 0.03 : 0.25} />
               </mesh>
             ))}
           </group>

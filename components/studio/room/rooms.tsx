@@ -1,5 +1,6 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useNight } from "@/lib/client/daynight";
 import * as THREE from "three";
 import { Mat, Block, P, Plant, YarnBall } from "./objects";
 import { ROOM, SIDE_ROOMS, ROOM_H2, DOOR_H, type Vec } from "./layout";
@@ -131,39 +132,65 @@ function DoorFrame({ axis, at, from, to, name, inward }: { axis: "x" | "z"; at: 
 
 /** Jendela persegi dua daun berkusen putih (sama seperti jendela rumah dari luar). */
 export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position: Vec; rotation: Vec; w?: number; h?: number }) {
+  const night = useNight();
   const view = useMemo(
     () =>
       tex(256, 200, (g) => {
         const grd = g.createLinearGradient(0, 0, 0, 200);
-        grd.addColorStop(0, "#8FC6E6");
-        grd.addColorStop(0.7, "#DDF0F4");
-        grd.addColorStop(1, "#F7E6C8");
+        if (night) {
+          grd.addColorStop(0, "#0D1433");
+          grd.addColorStop(0.7, "#27305E");
+          grd.addColorStop(1, "#3E3A66");
+        } else {
+          grd.addColorStop(0, "#8FC6E6");
+          grd.addColorStop(0.7, "#DDF0F4");
+          grd.addColorStop(1, "#F7E6C8");
+        }
         g.fillStyle = grd;
         g.fillRect(0, 0, 256, 200);
+        if (night) {
+          // bintang & bulan sabit
+          g.fillStyle = "#FFFFFF";
+          for (let i = 0; i < 40; i++) g.fillRect((i * 97) % 256, (i * 53) % 110, i % 5 ? 1 : 2, i % 5 ? 1 : 2);
+          g.fillStyle = "#FFF3C9";
+          g.beginPath();
+          g.arc(196, 42, 15, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#14204A";
+          g.beginPath();
+          g.arc(203, 37, 13, 0, Math.PI * 2);
+          g.fill();
+        }
         // atap rumah tetangga & palem di kejauhan (sama dengan perumahan di luar)
-        g.fillStyle = "#AFC5B0";
+        g.fillStyle = night ? "#2A3A3A" : "#AFC5B0";
         g.fillRect(0, 160, 256, 40);
         for (const [x, s] of [
           [20, 1],
           [120, 1.2],
           [210, 0.9],
         ]) {
-          g.fillStyle = "#F4F1EC";
+          g.fillStyle = night ? "#5D6075" : "#F4F1EC";
           g.fillRect(x, 150 - 26 * s, 60 * s, 40 * s);
-          g.fillStyle = "#4A5059";
+          if (night) {
+            // jendela tetangga menyala hangat
+            g.fillStyle = "#FFCF7A";
+            g.fillRect(x + 8 * s, 150 - 16 * s, 12 * s, 10 * s);
+            g.fillRect(x + 40 * s, 150 - 16 * s, 12 * s, 10 * s);
+          }
+          g.fillStyle = night ? "#1E2330" : "#4A5059";
           g.beginPath();
           g.moveTo(x - 6, 150 - 26 * s);
           g.lineTo(x + 30 * s, 150 - 52 * s);
           g.lineTo(x + 60 * s + 6, 150 - 26 * s);
           g.fill();
         }
-        g.strokeStyle = "#7A6A50";
+        g.strokeStyle = night ? "#2B2A26" : "#7A6A50";
         g.lineWidth = 3;
         g.beginPath();
         g.moveTo(100, 168);
         g.quadraticCurveTo(104, 120, 98, 82);
         g.stroke();
-        g.fillStyle = "#4E9A62";
+        g.fillStyle = night ? "#1D3A2A" : "#4E9A62";
         for (let i = 0; i < 6; i++) {
           g.save();
           g.translate(98, 82);
@@ -174,8 +201,9 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
           g.restore();
         }
       }),
-    []
+    [night]
   );
+  useEffect(() => () => view.dispose(), [view]);
   const t = 0.07;
   return (
     <group position={position} rotation={rotation}>
@@ -205,6 +233,7 @@ export function RectWindow({ position, rotation, w = 1.6, h = 1.3 }: { position:
 
 function Floor({ box, map, color }: { box: [number, number, number, number]; map?: THREE.Texture; color?: string }) {
   const [x0, x1, z0, z1] = box;
+  const night = useNight();
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(x0 + x1) / 2, 0.006, (z0 + z1) / 2]} receiveShadow>
@@ -220,7 +249,7 @@ function Floor({ box, map, color }: { box: [number, number, number, number]; map
         <cylinderGeometry args={[0.32, 0.32, 0.06, 24]} />
         <meshStandardMaterial color="#FFF6E6" emissive="#FFE2B0" emissiveIntensity={1.2} toneMapped={false} />
       </mesh>
-      <pointLight position={[(x0 + x1) / 2, ROOM_H2 - 0.4, (z0 + z1) / 2]} intensity={7} distance={8} decay={1.6} color="#FFE9CC" />
+      <pointLight position={[(x0 + x1) / 2, ROOM_H2 - 0.4, (z0 + z1) / 2]} intensity={night ? 11 : 7} distance={8} decay={1.6} color="#FFE9CC" />
     </>
   );
 }

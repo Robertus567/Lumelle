@@ -7,6 +7,7 @@ import { ArrowLeft, FastForward, Loader2 } from "lucide-react";
 import type { MallShop } from "@/lib/types";
 import { getMyMall } from "@/lib/actions/mall";
 import { play } from "@/lib/client/sfx";
+import { useNight } from "@/lib/client/daynight";
 import { Town, MALL_Z, HOME } from "./Town";
 import { ShopCard, Arrows } from "./MallHud";
 import { useCardFrac } from "./useCardFrac";
@@ -92,6 +93,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
   const [failed, setFailed] = useState(false);
   const [idx, setIdx] = useState(0);
   const [show, setShow] = useState(false);
+  const night = useNight();
   const [settled, setSettled] = useState(false);
   const flightDone = useRef(false);
   const { ref: cardRef, frac } = useCardFrac();
@@ -160,7 +162,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
       role="dialog"
       aria-modal="true"
       aria-label="Perjalanan ke tokomu"
-      className={"fixed inset-0 z-[80] overflow-hidden bg-[#CFEAFF] transition-opacity duration-500 " + (show ? "opacity-100" : "opacity-0")}
+      className={"fixed inset-0 z-[80] overflow-hidden transition-opacity duration-500 " + (night ? "bg-[#0B1230] " : "bg-[#CFEAFF] ") + (show ? "opacity-100" : "opacity-0")}
     >
       {phase !== "mall" ? (
         <>
@@ -169,18 +171,18 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
             camera={{ fov: 50, near: 0.5, far: 1000, position: [0, 24, MALL_Z + 100] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
           >
-            <color attach="background" args={["#BFE4FF"]} />
-            <fog attach="fog" args={["#D3ECFF", 150, 560]} />
-            <hemisphereLight args={["#FFFFFF", "#E9F1DC", 1.5]} />
-            <ambientLight intensity={0.25} />
-            <directionalLight position={[60, 120, 40]} intensity={1.8} color="#FFF3DC" />
+            <color attach="background" args={[night ? "#0B1230" : "#BFE4FF"]} />
+            <fog attach="fog" args={[night ? "#141C3D" : "#D3ECFF", 150, 560]} />
+            <hemisphereLight args={night ? ["#8E9EE0", "#2A3042", 0.62] : ["#FFFFFF", "#E9F1DC", 1.5]} />
+            <ambientLight intensity={night ? 0.18 : 0.25} color={night ? "#B5C0FF" : "#FFFFFF"} />
+            <directionalLight position={night ? [-90, 140, -120] : [60, 120, 40]} intensity={night ? 0.55 : 1.8} color={night ? "#B4C6FF" : "#FFF3DC"} />
             <Suspense fallback={null}>
               <Town />
             </Suspense>
             <Flight key={phase} reverse={phase === "back"} onDone={phase === "back" ? home : toMall} />
           </Canvas>
           {/* bingkai lembut supaya terasa sinematik tapi tetap cerah */}
-          <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_rgba(255,255,255,.55)]" />
+          <div className={"pointer-events-none absolute inset-0 " + (night ? "shadow-[inset_0_0_140px_rgba(5,8,30,.6)]" : "shadow-[inset_0_0_120px_rgba(255,255,255,.55)]")} />
           <div className="pointer-events-none absolute top-[72px] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full sm:top-5 bg-white/85 px-4 py-2 text-[0.92rem] font-semibold text-ink shadow-lg backdrop-blur">
             {phase === "back" ? "Pulang ke ruang kerja…" : "Menuju tokomu di Plaza Kriya…"}
           </div>

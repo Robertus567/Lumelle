@@ -8,6 +8,7 @@ import { play } from "@/lib/client/sfx";
 import { ShopCard, Arrows } from "./MallHud";
 import { useCardFrac } from "./useCardFrac";
 import { hasWebGL } from "./tex";
+import { TimeToggle } from "@/components/ui";
 
 const MallStage = dynamic(() => import("./MallStage"), {
   ssr: false,
@@ -147,9 +148,12 @@ export default function JelajahMall({ shops, initialQ = "", initialSlug }: { sho
         >
           <List size={17} /> Daftar toko ({shops.length})
         </button>
-        <span className="absolute top-3 right-3 z-20 rounded-full bg-white/80 px-3 py-1.5 text-[0.8rem] font-semibold text-ink-2 backdrop-blur">
-          {idx + 1} / {shops.length}
-        </span>
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
+          <TimeToggle className="!min-h-0 h-9 w-9 rounded-full border-white/80 bg-white/90 shadow-lg backdrop-blur" />
+          <span className="rounded-full bg-white/80 px-3 py-1.5 text-[0.8rem] font-semibold text-ink-2 backdrop-blur">
+            {idx + 1} / {shops.length}
+          </span>
+        </div>
 
         <Arrows onPrev={() => pick(idx - 1)} onNext={() => pick(idx + 1)} canPrev={idx > 0} canNext={idx < shops.length - 1} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(14px,env(safe-area-inset-bottom))]">

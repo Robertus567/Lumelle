@@ -2,9 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, isValidElement } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, Sun, Moon, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
 import { play, sfxEnabled, setSfxEnabled } from "@/lib/client/sfx";
 import { musicEnabled, setMusicEnabled, startMusic, stopMusic } from "@/lib/client/music";
+import { useTimeMode, setTimeMode } from "@/lib/client/daynight";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -537,6 +538,29 @@ export function MusicToggle({ className }: { className?: string }) {
     >
       <Music2 size={17} />
       {!on && <span aria-hidden className="pointer-events-none absolute h-[2px] w-5 rotate-45 rounded-full bg-current" />}
+    </button>
+  );
+}
+
+/* ---------- Mode siang / malam untuk dunia 3D ---------- */
+export function TimeToggle({ className, withLabel }: { className?: string; withLabel?: boolean }) {
+  const mode = useTimeMode();
+  const night = mode === "malam";
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setTimeMode(night ? "siang" : "malam");
+        play("toggle");
+      }}
+      data-sfx="none"
+      aria-pressed={night}
+      aria-label={night ? "Ganti ke mode siang" : "Ganti ke mode malam"}
+      title={night ? "Mode malam (ketuk untuk siang)" : "Mode siang (ketuk untuk malam)"}
+      className={cx("btn btn-ghost btn-sm", withLabel ? "gap-1.5" : "btn-icon", className)}
+    >
+      {night ? <Moon size={17} /> : <Sun size={17} />}
+      {withLabel && <span>{night ? "Malam" : "Siang"}</span>}
     </button>
   );
 }

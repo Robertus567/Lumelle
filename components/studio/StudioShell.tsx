@@ -27,7 +27,7 @@ import {
   Store,
 } from "lucide-react";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
-import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, Badge } from "@/components/ui";
+import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
 import { play } from "@/lib/client/sfx";
@@ -707,6 +707,7 @@ function Shell3D({
               ]}
             />
             {!mobile && <ViewToggle view="3d" onView={onView} size="sm" />}
+            <TimeToggle className="border-transparent bg-transparent" />
             <MusicToggle className="border-transparent bg-transparent" />
             {!mobile && <SoundToggle className="border-transparent bg-transparent" />}
             <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
@@ -846,6 +847,7 @@ function Shell3D({
                 <ViewToggle view="3d" onView={onView} size="sm" />
                 <SoundToggle />
                 <MusicToggle />
+                <TimeToggle withLabel />
               </div>
               <ul className="grid grid-cols-2 gap-2">
                 {items.map((n) => (

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useNight } from "@/lib/client/daynight";
 import type { MallShop } from "@/lib/types";
 import { Storefront, SHOP_W } from "./Storefront";
 import { useCanvasTex } from "./tex";
@@ -186,6 +187,7 @@ export default function MallStage({
   className?: string;
 }) {
   const [dpr] = useState(() => (typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio, window.innerWidth < 760 ? 1.25 : 1.5)));
+  const night = useNight();
   const near = shops.map((s, i) => ({ s, i })).filter(({ i }) => Math.abs(i - index) <= 2);
   return (
     <div className={className ?? "absolute inset-0"}>
@@ -196,11 +198,11 @@ export default function MallStage({
         gl={{ antialias: true, powerPreference: "high-performance" }}
         style={{ touchAction: "pan-y" }}
       >
-        <color attach="background" args={["#F6EFE7"]} />
-        <fog attach="fog" args={["#F6EFE7", 24, 60]} />
-        <hemisphereLight args={["#FFFFFF", "#D9C6B0", 1.25]} />
-        <ambientLight intensity={0.35} />
-        <directionalLight position={[4, 9, 10]} intensity={1.35} color="#FFF4E4" />
+        <color attach="background" args={[night ? "#2A2340" : "#F6EFE7"]} />
+        <fog attach="fog" args={[night ? "#2A2340" : "#F6EFE7", 24, 60]} />
+        <hemisphereLight args={night ? ["#FFE9D2", "#4A3A52", 1.0] : ["#FFFFFF", "#D9C6B0", 1.25]} />
+        <ambientLight intensity={night ? 0.25 : 0.35} />
+        <directionalLight position={[4, 9, 10]} intensity={night ? 0.9 : 1.35} color={night ? "#FFD9B0" : "#FFF4E4"} />
         <Suspense fallback={null}>
           <Corridor count={shops.length} />
           {near.map(({ s, i }) => (

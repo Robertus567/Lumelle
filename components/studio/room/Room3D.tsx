@@ -26,6 +26,7 @@ import {
 } from "./objects";
 import { Fox, grab } from "./Fox";
 import { play } from "@/lib/client/sfx";
+import { useNight } from "@/lib/client/daynight";
 
 export type Insets = { top: number; right: number; bottom: number; left: number };
 export type MoveInput = { f: number; s: number };
@@ -465,6 +466,7 @@ function ShadowOnce({ on }: { on: boolean }) {
 export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel }: Props) {
   const [hovered, setHovered] = useState<StationKey | null>(null);
   const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
+  const night = useNight();
   const labelEls = useRef<Partial<Record<StationKey, HTMLElement | null>>>({});
   const foxLabel = useRef<HTMLDivElement>(null);
   const doorLabel = useRef<HTMLDivElement>(null);
@@ -491,15 +493,15 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
         onPointerMissed={() => setHovered(null)}
         style={{ touchAction: embed ? "pan-y" : "none" }}
       >
-        <color attach="background" args={["#F3E3DE"]} />
-        <fog attach="fog" args={["#F3E3DE", 26, 60]} />
+        <color attach="background" args={[night ? "#1C1B33" : "#F3E3DE"]} />
+        <fog attach="fog" args={[night ? "#1C1B33" : "#F3E3DE", 26, 60]} />
         <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(quality === "high" ? 1.6 : 1.25)} flipflops={2} />
-        <hemisphereLight args={["#FFF6EC", "#C9A487", 1.15]} />
-        <ambientLight intensity={0.35} />
+        <hemisphereLight args={night ? ["#B9B6EE", "#5B4656", 0.62] : ["#FFF6EC", "#C9A487", 1.15]} />
+        <ambientLight intensity={night ? 0.22 : 0.35} color={night ? "#C7C4FF" : "#FFFFFF"} />
         <directionalLight
           position={[-6, 11, 7]}
-          intensity={1.55}
-          color="#FFF1DE"
+          intensity={night ? 0.42 : 1.55}
+          color={night ? "#AFC2FF" : "#FFF1DE"}
           castShadow={shadows}
           shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-11}
@@ -511,8 +513,8 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           shadow-bias={-0.0006}
           shadow-normalBias={0.03}
         />
-        <pointLight position={[-1.1, 3.9, -2.0]} intensity={6} distance={7} color="#FFD9A0" />
-        <pointLight position={[3.0, 3.9, -0.6]} intensity={5} distance={6} color="#FFD3DD" />
+        <pointLight position={[-1.1, 3.9, -2.0]} intensity={night ? 13 : 6} distance={night ? 9 : 7} color="#FFD9A0" />
+        <pointLight position={[3.0, 3.9, -0.6]} intensity={night ? 11 : 5} distance={night ? 8 : 6} color="#FFD3DD" />
         {shadows && <ShadowOnce on={shadows} />}
         <Suspense fallback={null}>
           <RoomShell quality={quality} walk={mode === "jalan"} />

@@ -550,6 +550,13 @@ function Shell3D({
   const phoneLand = vp.touch && vp.h < 560 && vp.w > vp.h;
   const mobile = vp.w < 768 || phoneLand;
   const tour = useTour("3d");
+  // pulang dari mall: karakter masuk lagi lewat pintu
+  const [homeCount, setHomeCount] = useState(0);
+  const wasTraveling = useRef(traveling);
+  useEffect(() => {
+    if (wasTraveling.current && !traveling) setHomeCount((n) => n + 1);
+    wasTraveling.current = traveling;
+  }, [traveling]);
   // Saat halaman dibuka langsung lewat alamat (mis. /studio/pesanan), panel langsung terbuka.
   const [open, setOpen] = useState(station !== "ringkasan");
   const [card, setCard] = useState<StationKey | null>(null);
@@ -642,6 +649,7 @@ function Shell3D({
         locked={locked}
         onPick={goStation}
         paused={open || traveling}
+        replayIntro={homeCount}
         insets={insets}
         onTravel={onTravel}
         move={move}

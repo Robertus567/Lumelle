@@ -49,6 +49,8 @@ type Props = {
   embed?: boolean;
   /** Pintu diklik: pergi ke toko (animasi terbang). */
   onTravel?: () => void;
+  /** Bertambah tiap pulang dari mall: adegan masuk lewat pintu diputar lagi. */
+  replayIntro?: number;
 };
 
 const STATION_MESH: Record<StationKey, React.FC<{ notes?: number }>> = {
@@ -712,7 +714,7 @@ function ShadowOnce({ on }: { on: boolean }) {
   return null;
 }
 
-export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel }: Props) {
+export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel, replayIntro = 0 }: Props) {
   const [hovered, setHovered] = useState<StationKey | null>(null);
   const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
   const sky = useSky();
@@ -725,6 +727,11 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   const lockedSet = useMemo(() => new Set(locked), [locked]);
   const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
   const [intro, setIntro] = useState(() => shouldPlayIntro(embed));
+  useEffect(() => {
+    if (!replayIntro || embed) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    setIntro(true);
+  }, [replayIntro, embed]);
   const showLabels = !intro && (mode === "jalan" || !focus || focus === "ringkasan");
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);

@@ -5,7 +5,8 @@ import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-t
 import * as THREE from "three";
 import { Lock, Store } from "lucide-react";
 import { NAV, type StationKey } from "../nav";
-import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, corners, center, type Vec } from "./layout";
+import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, SIDE_ROOMS, ROOM_H2, DOOR_H, corners, center, type Vec } from "./layout";
+import { Avatar, avatar, doorAnim } from "./Avatar";
 import { SideRooms } from "./rooms";
 import {
   RoomShell,
@@ -164,6 +165,11 @@ function ViewRig({ focus, insets, enabled, embed }: { focus: StationKey | null; 
     c.maxPolarAngle = Math.PI;
     c.minDistance = 0.1;
     c.maxDistance = 200;
+    if (handoff.look) {
+      // lanjut mulus dari akhir adegan masuk
+      void c.setLookAt(cam.position.x, cam.position.y, cam.position.z, handoff.look.x, handoff.look.y, handoff.look.z, false);
+      handoff.look = null;
+    }
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, true).then(() => {
       if (token.current !== my) return;
       const az = Math.atan2(dir.x, dir.z);
@@ -203,19 +209,59 @@ function RoomXmas({ quality }: { quality: "high" | "low" }) {
       <LightString from={[-7.8, 5.75, ROOM.zBack + 0.12]} to={[7.8, 5.75, ROOM.zBack + 0.12]} count={44} sag={0.28} />
       <LightString from={[-ROOM.x + 0.08, 5.55, ROOM.zBack + 0.2]} to={[-ROOM.x + 0.08, 5.55, 4.6]} count={30} sag={0.25} />
       <LightString from={[ROOM.x - 0.08, 5.55, ROOM.zBack + 0.2]} to={[ROOM.x - 0.08, 5.55, 4.6]} count={30} sag={0.25} />
-      <Wreath position={[DOOR.center[0] - 0.1, 1.95, DOOR.center[2]]} rotation={[0, -Math.PI / 2, 0]} scale={0.75} />
+      <Wreath position={[DOOR.center[0] - 0.06, 1.75, DOOR.center[2] + 1.05]} rotation={[0, -Math.PI / 2, 0]} scale={0.6} />
       <Snow box={[-ROOM.x, ROOM.x, 6.5, ROOM.zBack, ROOM.zFront]} count={quality === "high" ? 380 : 220} size={0.07} speed={0.8} />
     </group>
   );
 }
 
+/** Ruang yang boleh ditempati kamera orang ketiga: x0, x1, z0, z1, tinggi plafon. */
+const CAM_ZONES: [number, number, number, number, number][] = (() => {
+  const m = 0.15;
+  const z: [number, number, number, number, number][] = [[-ROOM.x + m, ROOM.x - m, ROOM.zBack + m, ROOM.zFront - m, ROOM.h - 0.4]];
+  for (const r of SIDE_ROOMS) {
+    const [x0, x1, z0, z1] = r.box;
+    z.push([x0 + m, x1 - m, z0 + m, z1 - m, ROOM_H2 - 0.25]);
+    const d = r.door;
+    if (d.axis === "x") z.push([d.at - 0.6, d.at + 0.6, d.from + 0.12, d.to - 0.12, DOOR_H - 0.15]);
+    else z.push([d.from + 0.12, d.to - 0.12, d.at - 0.6, d.at + 0.6, DOOR_H - 0.15]);
+  }
+  return z;
+})();
+const camOk = (x: number, y: number, z: number) => CAM_ZONES.some(([x0, x1, z0, z1, h]) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && y <= h);
+
+const HEAD_Y = 1.32;
+const CAM_DIST = 3.0;
+
+/** Layar tegak (HP) butuh kamera sedikit lebih jauh supaya karakter tidak memenuhi layar. */
+function chaseDist(aspect: number, base = CAM_DIST) {
+  return base + (aspect < 1 ? (1 - aspect) * 3.2 : 0);
+}
+
+/** Posisi kamera orang ketiga di belakang karakter, didekatkan bila menabrak dinding. */
+function chaseCam(out: THREE.Vector3, ax: number, az: number, yaw: number, pitch: number, dist = CAM_DIST) {
+  const cp = Math.cos(pitch);
+  const fx = -Math.sin(yaw) * cp;
+  const fy = Math.sin(pitch);
+  const fz = -Math.cos(yaw) * cp;
+  const ty = HEAD_Y + 0.25;
+  for (let d = dist; d >= 0.55; d -= 0.08) {
+    out.set(ax - fx * d, ty - fy * d, az - fz * d);
+    if (camOk(out.x, out.y, out.z)) return out;
+  }
+  return out.set(ax - fx * 0.55, ty - fy * 0.55, az - fz * 0.55);
+}
+
+/* ---------- Kamera: mode jalan orang ketiga (WASD/panah, seret untuk memutar kamera) ---------- */
 function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: Insets }) {
   const { camera, gl, size } = useThree();
-  const yaw = useRef(0);
-  const pitch = useRef(-0.08);
+  const yaw = useRef(avatar.yaw);
+  const pitch = useRef(-0.3);
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
   const look = useRef<number | null>(null);
+  const want = useMemo(() => new THREE.Vector3(), []);
+  const lookAt = useMemo(() => new THREE.Vector3(), []);
   const xmasOn = useXmas();
   const blocks = useMemo(
     () => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS, ...SIDE_BLOCKS, ...(xmasOn ? [XMAS_TREE_BLOCK] : [])],
@@ -232,12 +278,12 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   }, [camera]);
 
   useEffect(() => {
-    camera.position.set(0.4, 1.62, 2.7);
-    yaw.current = 0;
-    pitch.current = -0.1;
+    // kamera mulai tepat di belakang karakter
+    yaw.current = avatar.shown;
+    pitch.current = -0.3;
+    avatar.wave = 0;
     const el = gl.domElement;
-    // Hanya satu jari/kursor yang boleh memutar kamera. Jari lain (mis. di tombol arah) diabaikan,
-    // supaya kamera tidak "melompat" menghadap ke bawah saat dua jari dipakai bersamaan.
+    // Hanya satu jari/kursor yang boleh memutar kamera. Jari lain (mis. di tombol arah) diabaikan.
     let lx = 0;
     let ly = 0;
     const down = (e: PointerEvent) => {
@@ -253,11 +299,10 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       lx = e.clientX;
       ly = e.clientY;
       if (grab.active) return;
-      // layar sentuh: satu kali usap selebar layar ≈ setengah putaran
       const k = e.pointerType === "mouse" ? 0.0042 : Math.max(0.008, 3.4 / Math.max(320, window.innerWidth));
       if (Math.abs(dx) > 120 || Math.abs(dy) > 120) return; // lompatan aneh: abaikan
       yaw.current -= dx * k;
-      pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.8, -0.9, 0.7);
+      pitch.current = THREE.MathUtils.clamp(pitch.current - dy * k * 0.7, -1.05, 0.12);
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId === look.current) look.current = null;
@@ -288,6 +333,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", blur);
+      avatar.speed = 0;
     };
   }, [camera, gl]);
 
@@ -298,17 +344,20 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
     let s = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0) + (move.current?.s ?? 0);
     f = THREE.MathUtils.clamp(f, -1, 1);
     s = THREE.MathUtils.clamp(s, -1, 1);
-    const speed = 2.8;
-    if (f || s) {
-      // sambil berjalan (tanpa menoleh), pandangan pelan-pelan kembali lurus ke depan
-      if (look.current === null) pitch.current += (-0.08 - pitch.current) * Math.min(1, dt * 2.5);
+    const mag = Math.min(1, Math.hypot(f, s));
+    const speed = 2.6;
+    if (mag > 0.05 && !grab.active) {
+      // arah jalan mengikuti arah kamera; karakter berbalik menghadap arah jalan
       const fx = -Math.sin(yaw.current);
       const fz = -Math.cos(yaw.current);
-      let nx = camera.position.x + (fx * f + -fz * s) * speed * dt;
-      let nz = camera.position.z + (fz * f + fx * s) * speed * dt;
-      // boleh melangkah hanya di dalam ruang tamu, ambang pintu, atau ruangan tambahan
-      const ox = camera.position.x;
-      const oz = camera.position.z;
+      const dx = fx * f + -fz * s;
+      const dz = fz * f + fx * s;
+      const len = Math.hypot(dx, dz) || 1;
+      let nx = avatar.x + (dx / len) * mag * speed * dt;
+      let nz = avatar.z + (dz / len) * mag * speed * dt;
+      avatar.yaw = Math.atan2(-dx, -dz);
+      const ox = avatar.x;
+      const oz = avatar.z;
       const inside = (x: number, z: number) => WALK_ZONES.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
       if (!inside(nx, nz)) {
         if (inside(nx, oz)) nz = oz;
@@ -319,31 +368,180 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
         }
       }
       for (const [bx, bz, r] of blocks) {
-        const dx = nx - bx;
-        const dz = nz - bz;
-        const dist = Math.hypot(dx, dz);
+        const ddx = nx - bx;
+        const ddz = nz - bz;
+        const dist = Math.hypot(ddx, ddz);
         if (dist < r) {
-          nx = bx + (dx / (dist || 1)) * r;
-          nz = bz + (dz / (dist || 1)) * r;
+          nx = bx + (ddx / (dist || 1)) * r;
+          nz = bz + (ddz / (dist || 1)) * r;
         }
       }
       if (!inside(nx, nz)) {
         nx = ox;
         nz = oz;
       }
-      camera.position.x = nx;
-      camera.position.z = nz;
-      stepT.current += dt;
-      camera.position.y = 1.62 + Math.sin(stepT.current * 11) * 0.025;
-      if (stepT.current > 0.42) {
+      const moved = Math.hypot(nx - ox, nz - oz);
+      avatar.x = nx;
+      avatar.z = nz;
+      avatar.speed = moved / Math.max(dt, 1e-4);
+      // sambil berjalan, kamera pelan-pelan kembali ke sudut belakang bahu
+      if (look.current === null) pitch.current += (-0.3 - pitch.current) * Math.min(1, dt * 1.5);
+      stepT.current += dt * Math.min(1, avatar.speed / speed);
+      if (stepT.current > 0.38) {
         stepT.current = 0;
         play("step");
       }
+    } else {
+      avatar.speed = 0;
     }
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
-    camera.quaternion.slerp(q, 1 - Math.exp(-dt * 18));
+    chaseCam(want, avatar.x, avatar.z, yaw.current, pitch.current, chaseDist(size.width / size.height));
+    // dekat dinding kamera langsung mendekat (tanpa menembus), selain itu mengikuti dengan halus
+    const closer = want.distanceTo(lookAt.set(avatar.x, HEAD_Y, avatar.z)) < camera.position.distanceTo(lookAt);
+    camera.position.lerp(want, 1 - Math.exp(-dt * (closer ? 14 : 7)));
+    lookAt.set(avatar.x, HEAD_Y + 0.12, avatar.z);
+    camera.lookAt(lookAt);
   });
   return null;
+}
+
+/* ---------- Adegan masuk: karakter membuka pintu dan masuk ke ruang kerja ---------- */
+/** Diputar sekali tiap kali halaman ruang kerja dibuka. */
+let introPlayed = false;
+/** Titik pandang terakhir adegan masuk, agar kamera mode lihat melanjutkan dengan mulus. */
+const handoff: { look: THREE.Vector3 | null } = { look: null };
+
+export const INTRO_LEN = 6.2;
+const P0: [number, number] = [8.7, DOOR.center[2]];
+const P1: [number, number] = [6.3, DOOR.center[2]];
+const P2: [number, number] = [3.7, 3.0];
+const ease = (t: number) => t * t * (3 - 2 * t);
+const seg = (t: number, a: number, b: number) => THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
+
+function IntroRig({ onDone, insets }: { onDone: () => void; insets: Insets }) {
+  const { camera, size } = useThree();
+  const t = useRef(0);
+  const done = useRef(false);
+  const want = useMemo(() => new THREE.Vector3(), []);
+  const lookAt = useMemo(() => new THREE.Vector3(), []);
+  const lookCur = useRef<THREE.Vector3 | null>(null);
+  const sfx = useRef({ door: false, close: false, hi: false });
+
+  useEffect(() => {
+    applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
+  }, [camera, size.width, size.height, insets]);
+
+  useEffect(() => {
+    camera.position.set(4.3, 2.05, -1.9);
+    avatar.x = P0[0];
+    avatar.z = P0[1];
+    avatar.yaw = avatar.shown = Math.PI / 2;
+    avatar.wave = 0;
+    avatar.clip = true;
+    doorAnim.open = 0;
+    return () => {
+      avatar.clip = false;
+      doorAnim.open = 0;
+      avatar.speed = 0;
+      avatar.wave = 0;
+      if (!done.current && introPlayed) {
+        // dilewati: karakter langsung berdiri di tengah ruangan
+        done.current = true;
+        avatar.x = P2[0];
+        avatar.z = P2[1];
+        avatar.yaw = avatar.shown = Math.PI - 0.5;
+      }
+    };
+  }, [camera]);
+
+  useFrame((_, dtRaw) => {
+    if (done.current) return;
+    const dt = Math.min(dtRaw, 0.05);
+    const now = (t.current += dt);
+    // pintu: buka 0.2–0.9 dtk, tutup lagi 3.0–3.7 dtk
+    doorAnim.open = ease(seg(now, 0.2, 0.9)) * (1 - ease(seg(now, 3.0, 3.7)));
+    if (!sfx.current.door && now > 0.2) {
+      sfx.current.door = true;
+      play("open");
+    }
+    if (!sfx.current.close && now > 3.55) {
+      sfx.current.close = true;
+      play("thud");
+    }
+    // jalan: masuk lurus lewat pintu, lalu serong ke tengah ruangan
+    const a = seg(now, 0.65, 2.55);
+    const b = seg(now, 2.55, 4.6);
+    const px = avatar.x;
+    const pz = avatar.z;
+    if (b > 0) {
+      const e = b < 1 ? b : 1;
+      avatar.x = P1[0] + (P2[0] - P1[0]) * e;
+      avatar.z = P1[1] + (P2[1] - P1[1]) * e;
+      avatar.yaw = b < 1 ? Math.atan2(-(P2[0] - P1[0]), -(P2[1] - P1[1])) : avatar.yaw;
+    } else {
+      avatar.x = P0[0] + (P1[0] - P0[0]) * a;
+      avatar.z = P0[1];
+      avatar.yaw = Math.PI / 2;
+    }
+    avatar.speed = Math.hypot(avatar.x - px, avatar.z - pz) / Math.max(dt, 1e-4);
+    // akhir: berbalik ke kamera dan melambai
+    if (now > 4.75) {
+      avatar.yaw = Math.atan2(-(camera.position.x - avatar.x), -(camera.position.z - avatar.z));
+      avatar.wave = now > 5.0 && now < 6.1 ? 1 : 0;
+      if (!sfx.current.hi && now > 5.0) {
+        sfx.current.hi = true;
+        play("chime");
+      }
+    }
+    if (now > 4.6) avatar.speed = 0;
+    // kamera: menunggu di dalam menghadap pintu, lalu ikut dari belakang bahu
+    if (now < 2.5) {
+      want.set(4.3, 2.05, -1.9);
+    } else {
+      const yawBack = Math.atan2(-(P2[0] - P1[0]), -(P2[1] - P1[1]));
+      chaseCam(want, avatar.x, avatar.z, yawBack, -0.33, chaseDist(size.width / size.height, 2.7));
+    }
+    camera.position.lerp(want, 1 - Math.exp(-dt * (now < 2.5 ? 6 : 2.6)));
+    lookAt.set(avatar.x, HEAD_Y - 0.05, avatar.z);
+    if (!lookCur.current) lookCur.current = lookAt.clone();
+    lookCur.current.lerp(lookAt, 1 - Math.exp(-dt * 6));
+    camera.lookAt(lookCur.current);
+    if (now >= INTRO_LEN) finish();
+  });
+
+  const finish = () => {
+    if (done.current) return;
+    done.current = true;
+    introPlayed = true;
+    avatar.clip = false;
+    doorAnim.open = 0;
+    avatar.speed = 0;
+    avatar.wave = 0;
+    avatar.x = P2[0];
+    avatar.z = P2[1];
+    handoff.look = lookCur.current?.clone() ?? new THREE.Vector3(P2[0], HEAD_Y, P2[1]);
+    onDone();
+  };
+
+  useEffect(() => {
+    // lewati dengan tombol apa pun
+    const skip = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter" || e.key === " ") finish();
+    };
+    window.addEventListener("keydown", skip);
+    return () => window.removeEventListener("keydown", skip);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return null;
+}
+
+function skipIntro() {
+  introPlayed = true;
+}
+
+export function shouldPlayIntro(embed?: boolean) {
+  if (embed || introPlayed || typeof window === "undefined") return false;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  return true;
 }
 
 /* ---------- Stasiun yang bisa diklik ---------- */
@@ -498,7 +696,8 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   const shadows = quality === "high";
   const lockedSet = useMemo(() => new Set(locked), [locked]);
   const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
-  const showLabels = mode === "jalan" || !focus || focus === "ringkasan";
+  const [intro, setIntro] = useState(() => shouldPlayIntro(embed));
+  const showLabels = !intro && (mode === "jalan" || !focus || focus === "ringkasan");
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
 
@@ -548,6 +747,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           <Lounge />
           <Door onTravel={onTravel} label={doorLabel} mode={mode} />
           <Fox mode={mode} label={foxLabel} enabled={!paused} />
+          <Avatar />
           {xmas && <RoomXmas quality={quality} />}
           {visible.map((n) => {
             const Mesh = STATION_MESH[n.key];
@@ -568,9 +768,28 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
             );
           })}
         </Suspense>
-        {mode === "jalan" ? <WalkRig move={move} insets={insets} /> : <ViewRig focus={focus} insets={insets} enabled={!paused} embed={embed} />}
+        {intro ? (
+          <IntroRig onDone={() => setIntro(false)} insets={insets} />
+        ) : mode === "jalan" ? (
+          <WalkRig move={move} insets={insets} />
+        ) : (
+          <ViewRig focus={focus} insets={insets} enabled={!paused} embed={embed} />
+        )}
         <LabelProjector els={labelEls} mode={mode} />
       </Canvas>
+
+      {intro && (
+        <button
+          type="button"
+          onClick={() => {
+            skipIntro();
+            setIntro(false);
+          }}
+          className="absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink/80 px-4 py-2 text-[0.85rem] font-semibold text-white shadow-[var(--shadow-2)] backdrop-blur hover:bg-ink"
+        >
+          Lewati ›
+        </button>
+      )}
 
       {/* Label nama fitur di atas benda */}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden={!showLabels}>

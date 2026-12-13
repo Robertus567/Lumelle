@@ -401,7 +401,8 @@ function useTour(kind: View) {
   useEffect(() => {
     const key = `lumelle_tour_${kind}`;
     if (!localStorage.getItem(key)) {
-      const t = setTimeout(() => setOpen(true), 700);
+      // 3D: tunggu adegan karakter masuk lewat pintu selesai dulu
+      const t = setTimeout(() => setOpen(true), kind === "3d" ? 6900 : 700);
       return () => clearTimeout(t);
     }
   }, [kind]);

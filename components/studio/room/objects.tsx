@@ -5,6 +5,8 @@ import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { ROOM, type Vec } from "./layout";
 import { RectWindow, WalkSideWalls } from "./rooms";
+import { doorAnim } from "./Avatar";
+import { useSky, skyColor } from "@/lib/client/daynight";
 
 /* Semua benda dibangun dari bentuk dasar + tekstur yang digambar kode (tanpa model/aset luar). */
 
@@ -1052,18 +1054,81 @@ export function TeamLockers() {
 }
 
 /** Pintu keluar: diklik untuk "Pergi ke tokomu". */
+/** Pemandangan halaman depan yang terlihat saat pintu terbuka (diwarnai sesuai langit). */
+function DoorOutside() {
+  const sky = useSky();
+  const tex = useMemo(
+    () =>
+      canvasTex(128, 256, (g) => {
+        const grd = g.createLinearGradient(0, 0, 0, 256);
+        grd.addColorStop(0, "#9ED3F2");
+        grd.addColorStop(0.55, "#E4F3F6");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 128, 256);
+        g.fillStyle = "#8CC47A";
+        g.fillRect(0, 150, 128, 106);
+        g.fillStyle = "#E9DCC6";
+        g.beginPath();
+        g.moveTo(44, 150);
+        g.lineTo(84, 150);
+        g.lineTo(128, 256);
+        g.lineTo(0, 256);
+        g.fill();
+        g.fillStyle = "#5E9E5A";
+        for (const [x, y, r] of [
+          [10, 146, 22],
+          [118, 140, 26],
+          [30, 136, 14],
+        ]) {
+          g.beginPath();
+          g.arc(x, y, r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = "#F7F2EC";
+        g.fillRect(52, 96, 30, 40);
+        g.fillStyle = "#9B2C5E";
+        g.beginPath();
+        g.moveTo(48, 98);
+        g.lineTo(67, 80);
+        g.lineTo(86, 98);
+        g.fill();
+      }),
+    []
+  );
+  return (
+    <mesh position={[0, 1.17, 0.051]}>
+      <planeGeometry args={[1.12, 2.34]} />
+      <meshBasicMaterial map={tex} color={skyColor(sky, "#FFFFFF", "#38406E", "#FFC09A", 0.45)} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export function TravelDoor({ glow = 0 }: { glow?: number }) {
+  const leaf = useRef<THREE.Group>(null);
+  const out = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (leaf.current) leaf.current.rotation.y = doorAnim.open * 1.55;
+    if (out.current) out.current.visible = doorAnim.open > 0.01;
+  });
   return (
     <group position={[7.97, 0, 1.35]} rotation={[0, -Math.PI / 2, 0]}>
       <Block args={[1.3, 2.48, 0.06]} position={[0, 1.24, 0.02]} color={P.trim} radius={0.02} />
-      <Block args={[1.12, 2.34, 0.05]} position={[0, 1.18, 0.05]} color={P.berry} radius={0.02} />
-      {[0.62, 1.6].map((y) => (
-        <Block key={y} args={[0.84, y === 0.62 ? 0.78 : 0.92, 0.02]} position={[0, y, 0.085]} color="#B23D72" radius={0.015} />
-      ))}
-      <mesh position={[0.42, 1.12, 0.12]}>
-        <sphereGeometry args={[0.05, 12, 10]} />
-        <Mat color={P.gold} metal={0.8} rough={0.25} />
-      </mesh>
+      <group ref={out} visible={false}>
+        <DoorOutside />
+      </group>
+      {/* daun pintu berengsel di sisi depan, membuka ke dalam ruangan */}
+      <group ref={leaf} position={[0.56, 0, 0.05]}>
+        <group position={[-0.56, 0, -0.05]}>
+          <Block args={[1.12, 2.34, 0.05]} position={[0, 1.18, 0.05]} color={P.berry} radius={0.02} />
+          {[0.62, 1.6].map((y) => (
+            <Block key={y} args={[0.84, y === 0.62 ? 0.78 : 0.92, 0.02]} position={[0, y, 0.085]} color="#B23D72" radius={0.015} />
+          ))}
+          <mesh position={[-0.42, 1.12, 0.12]}>
+            <sphereGeometry args={[0.05, 12, 10]} />
+            <Mat color={P.gold} metal={0.8} rough={0.25} />
+          </mesh>
+        </group>
+      </group>
       {/* papan "Tokomu" bercahaya di atas pintu */}
       <group position={[0, 2.68, 0.06]}>
         <Block args={[0.9, 0.26, 0.06]} color={P.ink} radius={0.03} />

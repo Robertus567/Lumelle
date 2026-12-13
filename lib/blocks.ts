@@ -20,7 +20,7 @@ export type BlockType =
 export type Block = { id: string; type: BlockType; props: Record<string, string> };
 
 /** kind "json": daftar (tautan kontak, kartu katalog, menu navbar) disimpan sebagai teks JSON, diedit dengan editor khusus. */
-export type FieldDef = { key: string; label: string; kind: "text" | "textarea" | "select" | "json"; hint?: string; options?: { value: string; label: string }[] };
+export type FieldDef = { key: string; label: string; kind: "text" | "textarea" | "select" | "json" | "link"; hint?: string; options?: { value: string; label: string }[] };
 
 /* ---------- Daftar di dalam blok ---------- */
 export const SOCIAL_KEYS = [
@@ -81,12 +81,15 @@ function cleanJson(type: BlockType, key: string, raw: unknown): string {
 
 export type BlockGroup = "Pembuka" | "Cerita" | "Jualan" | "Info";
 
-const LINK_OPTIONS = [
-  { value: "katalog", label: "Ke bagian Katalog" },
-  { value: "pesan", label: "Ke formulir pesan" },
-  { value: "kontak", label: "Ke bagian Kontak" },
-  { value: "wa", label: "Chat WhatsApp toko" },
-];
+/** Tujuan tombol: "wa", "produk" (halaman semua produk), "b:<idBlok>", nama bagian lama ("katalog", "pesan", "kontak"), atau https://… */
+export function okLink(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  if (/^(wa|produk|katalog|pesan|kontak|tentang|galeri|proses|ulasan|tanya)$/.test(t)) return t;
+  if (/^b:[a-z0-9]{4,16}$/i.test(t)) return t;
+  if (/^https?:\/\/[^\s]{1,300}$/i.test(t)) return t;
+  return null;
+}
 
 export const BLOCK_DEFS: Record<
   BlockType,
@@ -112,8 +115,14 @@ export const BLOCK_DEFS: Record<
       { key: "title", label: "Judul utama", kind: "textarea" },
       { key: "subtitle", label: "Kalimat pendukung", kind: "textarea" },
       { key: "cta", label: "Tulisan tombol", kind: "text" },
+      { key: "target", label: "Tombol menuju", kind: "link" },
+      { key: "cta2", label: "Tulisan tombol kedua", kind: "text", hint: "Kosongkan kalau cukup satu tombol." },
+      { key: "target2", label: "Tombol kedua menuju", kind: "link" },
     ],
     defaults: {
+      target: "katalog",
+      cta2: "",
+      target2: "wa",
       eyebrow: "Buatan tangan, dibuat satu per satu",
       title: "Hangatnya dibuat pelan-pelan, untuk kamu.",
       subtitle: "Karya handmade yang dibuat dengan sabar dari rumah kami, untuk dipakai dan disayang lama.",
@@ -242,7 +251,7 @@ export const BLOCK_DEFS: Record<
     fields: [
       { key: "text", label: "Isi pengumuman", kind: "text" },
       { key: "button", label: "Tulisan tautan", kind: "text", hint: "Kosongkan kalau tidak perlu tautan" },
-      { key: "target", label: "Tautan menuju", kind: "select", options: LINK_OPTIONS },
+      { key: "target", label: "Tautan menuju", kind: "link" },
     ],
     defaults: { text: "Pre-order kado akhir tahun dibuka sampai 20 Desember!", button: "Pesan sekarang", target: "pesan" },
   },
@@ -314,7 +323,7 @@ export const BLOCK_DEFS: Record<
       { key: "title", label: "Judul", kind: "text" },
       { key: "subtitle", label: "Kalimat pendukung", kind: "textarea" },
       { key: "button", label: "Tulisan tombol", kind: "text" },
-      { key: "target", label: "Tombol menuju", kind: "select", options: LINK_OPTIONS },
+      { key: "target", label: "Tombol menuju", kind: "link" },
     ],
     defaults: {
       title: "Punya ide hadiah sendiri?",
@@ -366,6 +375,10 @@ export function sanitizeSite(input: unknown): Block[] {
       const v = src[f.key];
       if (f.kind === "json") {
         props[f.key] = v === undefined ? def.defaults[f.key] ?? "" : cleanJson(type, f.key, v);
+        continue;
+      }
+      if (f.kind === "link") {
+        props[f.key] = okLink(v) ?? def.defaults[f.key] ?? "wa";
         continue;
       }
       if (f.kind === "select") {

@@ -139,7 +139,7 @@ export function SiteRenderer({
       ) : (
         <div id="top">
           {body.map((b) => {
-            const node = <BlockView key={b.id} block={b} shop={shop} products={products} preview={preview} />;
+            const node = <BlockView key={b.id} block={b} shop={shop} products={products} preview={preview} page={page} />;
             return (
               <div key={b.id} id={`b-${b.id}`} className="scroll-mt-24">
                 {renderBlock ? renderBlock(b, node) : node}
@@ -216,13 +216,29 @@ function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
   );
 }
 
-function linkFor(target: string, shop: SiteShop, preview?: boolean) {
-  if (target === "wa") return preview || !shop.whatsapp ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}!`);
-  return `#${target}`;
+type Ctx = { shop: SiteShop; preview?: boolean; page: "home" | "produk" };
+
+/** Alamat tujuan tombol. target: wa | produk | b:<idBlok> | nama bagian | https://… */
+function linkFor(target: string, { shop, preview, page }: Ctx) {
+  if (preview) return undefined;
+  if (target === "wa") return shop.whatsapp ? waLink(shop.whatsapp, `Halo ${shop.name}!`) : undefined;
+  if (target === "produk") return `/s/${shop.slug}/produk`;
+  if (/^https?:/i.test(target)) return target;
+  const hash = target.startsWith("b:") ? `#b-${target.slice(2)}` : `#${target}`;
+  return page === "home" ? hash : `/s/${shop.slug}${hash}`;
+}
+function LinkBtn({ target, ctx, className, style, children }: { target: string; ctx: Ctx; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  const out = target === "wa" || /^https?:/i.test(target);
+  return (
+    <a href={linkFor(target, ctx)} data-link-target={target} target={out ? "_blank" : undefined} rel={out ? "noopener noreferrer" : undefined} className={className} style={style}>
+      {children}
+    </a>
+  );
 }
 
-function BlockView({ block, shop, products, preview }: { block: Block; shop: SiteShop; products: SiteProduct[]; preview?: boolean }) {
+function BlockView({ block, shop, products, preview, page = "home" }: { block: Block; shop: SiteShop; products: SiteProduct[]; preview?: boolean; page?: "home" | "produk" }) {
   const p = block.props;
+  const ctx: Ctx = { shop, preview, page };
   switch (block.type) {
     case "hero":
       return (
@@ -239,9 +255,14 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
               <T k="title" v={p.title} as="h1" className="s-display block text-[2.7rem] @xl:text-[3.4rem] @4xl:text-[4.4rem]" multiline placeholder="Judul utama" />
               <T k="subtitle" v={p.subtitle} as="p" className="mt-6 block max-w-xl text-[1.15rem] leading-relaxed" style={muted} multiline placeholder="Kalimat pendukung" />
               <div className="mt-9 flex flex-wrap gap-3">
-                <a href="#katalog" className="s-btn">
+                <LinkBtn target={p.target || "katalog"} ctx={ctx} className="s-btn">
                   <T k="cta" v={p.cta} placeholder="Tulisan tombol" /> <ArrowRight size={18} />
-                </a>
+                </LinkBtn>
+                {p.cta2 && (
+                  <LinkBtn target={p.target2 || "wa"} ctx={ctx} className="s-btn s-btn-ghost">
+                    <T k="cta2" v={p.cta2} placeholder="Tombol kedua" />
+                  </LinkBtn>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -261,9 +282,9 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
             <Megaphone size={18} className="shrink-0" />
             <T k="text" v={p.text} placeholder="Isi pengumuman" />
             {(p.button || !p.text) && (
-              <a href={linkFor(p.target, shop, preview)} target={p.target === "wa" ? "_blank" : undefined} rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+              <LinkBtn target={p.target} ctx={ctx} className="inline-flex items-center gap-1 underline underline-offset-4">
                 <T k="button" v={p.button} placeholder="Tulisan tautan" /> <ArrowRight size={16} />
-              </a>
+              </LinkBtn>
             )}
           </div>
         </div>
@@ -422,15 +443,14 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
           <div className="relative overflow-hidden p-8 text-center @3xl:p-14" style={{ background: "var(--s-accent)", color: "var(--s-accent-ink)", borderRadius: "var(--s-radius)" }}>
             <T k="title" v={p.title} as="h2" className="s-display block text-[2.2rem] @3xl:text-[3rem]" placeholder="Judul" />
             <T k="subtitle" v={p.subtitle} as="p" className="mx-auto mt-4 block max-w-xl text-[1.1rem] leading-relaxed opacity-90" multiline placeholder="Kalimat pendukung" />
-            <a
-              href={linkFor(p.target, shop, preview)}
-              target={p.target === "wa" ? "_blank" : undefined}
-              rel="noopener noreferrer"
+            <LinkBtn
+              target={p.target}
+              ctx={ctx}
               className="mt-8 inline-flex min-h-[52px] items-center gap-2 px-7 text-[1.05rem] font-semibold"
               style={{ background: "var(--s-accent-ink)", color: "var(--s-accent)", borderRadius: "999px" }}
             >
               <T k="button" v={p.button} placeholder="Tulisan tombol" /> <ArrowRight size={18} />
-            </a>
+            </LinkBtn>
           </div>
         </Section>
       );

@@ -573,3 +573,12 @@ body[data-panel="1"] .demo-top {
 :root {
   color-scheme: only light;
 }
+.site .s-btn-ghost {
+  background: transparent;
+  color: var(--s-ink, inherit);
+  box-shadow: inset 0 0 0 1.5px var(--s-line);
+}
+.site .s-btn-ghost:hover {
+  box-shadow: inset 0 0 0 1.5px var(--s-accent);
+  filter: none;
+}

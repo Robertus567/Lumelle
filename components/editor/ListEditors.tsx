@@ -283,3 +283,34 @@ export function CardsEditor({ value, products, onChange }: { value: string; prod
     </div>
   );
 }
+
+/* ---------- Tujuan tombol ---------- */
+const LEGACY: Record<string, Block["type"]> = {
+  katalog: "catalog", pesan: "order", kontak: "contact", tentang: "about", galeri: "gallery", proses: "process", ulasan: "testimonials", tanya: "faq",
+};
+/** Pilih ke mana tombol mengarah: WhatsApp, halaman semua produk, bagian mana pun di beranda, atau tautan luar. */
+export function LinkPicker({ value, blocks, self, label, onChange }: { value: string; blocks: Block[]; self?: string; label: string; onChange: (v: string) => void }) {
+  const targets = blocks.filter((b) => b.type !== "navbar" && b.id !== self);
+  const labelOf = (b: Block) => `${BLOCK_DEFS[b.type].label}${b.props.title ? ` · ${b.props.title.slice(0, 24)}` : ""}`;
+  const legacy = LEGACY[value] ? targets.find((b) => b.type === LEGACY[value]) : undefined;
+  const ext = /^https?:/i.test(value);
+  const sel = ext ? "url" : legacy ? `b:${legacy.id}` : value === "wa" || value === "produk" || targets.some((b) => `b:${b.id}` === value) ? value : "";
+  return (
+    <div className="grid gap-2">
+      <select className="input" aria-label={label} value={sel} onChange={(e) => onChange(e.target.value === "url" ? "https://" : e.target.value)}>
+        {sel === "" && <option value="">Pilih tujuan…</option>}
+        <option value="wa">Chat WhatsApp toko</option>
+        <option value="produk">Halaman: Semua produk</option>
+        {targets.map((b) => (
+          <option key={b.id} value={`b:${b.id}`}>
+            Bagian: {labelOf(b)}
+          </option>
+        ))}
+        <option value="url">Tautan luar (https://…)</option>
+      </select>
+      {sel === "url" && (
+        <input className="input" value={value} placeholder="https://" aria-label={`${label} (alamat)`} maxLength={300} onChange={(e) => onChange(e.target.value.trim())} />
+      )}
+    </div>
+  );
+}

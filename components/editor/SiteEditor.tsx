@@ -61,7 +61,7 @@ import { saveSite, publishSite } from "@/lib/actions/studio";
 import { aiWriteProfile } from "@/lib/actions/ai";
 import { SiteRenderer, type SiteShop, type SiteProduct } from "@/components/site/SiteRenderer";
 import { EditScope } from "@/components/site/Editable";
-import { NavEditor, LinksEditor, CardsEditor } from "./ListEditors";
+import { NavEditor, LinksEditor, CardsEditor, LinkPicker } from "./ListEditors";
 import { Logo, Modal, Field, AiSource, YarnLoader, Badge, SoundToggle, ToastProvider, useToast, useConfirm, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
 
@@ -1040,6 +1040,14 @@ function Inspector({
               ) : (
                 <CardsEditor value={v} products={products} onChange={(x) => onProp(block.id, f.key, x)} />
               )}
+            </div>
+          );
+        if (f.kind === "link")
+          return (
+            <div key={f.key} className="block">
+              <span className="field-label">{f.label}</span>
+              <LinkPicker value={v} blocks={blocks} self={block.id} label={f.label} onChange={(x) => onProp(block.id, f.key, x)} />
+              {f.hint && <span className="field-hint block">{f.hint}</span>}
             </div>
           );
         return (

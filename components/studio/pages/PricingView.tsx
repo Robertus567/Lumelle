@@ -18,6 +18,7 @@ type M = { id: string; name: string; unit: string; price: number };
 const EXAMPLES = [
   { label: "Boneka", text: "boneka beruang: benang milk cotton 2 gulung @15rb, dakron 200 gram 8rb, mata boneka 2rb, ngerjain 8 jam, jadi 1" },
   { label: "Gantungan 10 pcs", text: "gantungan kunci 10 pcs: benang 1 gulung 15rb, ring 10 pcs 7rb, kapas 5rb, total kerja 12 jam" },
+  { label: "Lilin aroma 6 pcs", text: "lilin aroma 6 gelas: soy wax 1 kg 60rb, minyak aroma 25rb, sumbu 6 pcs 6rb, gelas 6 pcs 30rb, kerja 3 jam" },
 ];
 
 const num = (v: string) => Number(v.replace(",", ".").replace(/[^0-9.]/g, "")) || 0;
@@ -127,7 +128,7 @@ export function PricingView({
         id="harga"
         steps={[
           <>Isi <b>bahan yang dipakai</b>. Ketik santai lalu biarkan AI membaca, atau tambah baris sendiri.</>,
-          <>Isi <b>lama merajut</b> dan <b>berapa buah</b> yang jadi dari bahan tersebut.</>,
+          <>Isi <b>lama pengerjaan</b> dan <b>berapa buah</b> yang jadi dari bahan tersebut.</>,
           <>Atur <b>upah per jam</b> dan <b>untung</b> yang kamu mau. Hasilnya langsung muncul di kanan.</>,
           <>Simpan harga ke <b>produk yang sudah ada</b> atau jadikan <b>produk baru</b>.</>,
         ]}
@@ -197,7 +198,7 @@ export function PricingView({
                 </div>
                 {items.map((it, i) => (
                   <div key={i} className="grid grid-cols-[minmax(0,1fr)_40px] gap-2 rounded-[14px] bg-paper-2/60 p-2 @xl:grid-cols-[minmax(0,1fr)_96px_132px_40px] @xl:bg-transparent @xl:p-0">
-                    <input className="input !min-h-[44px]" aria-label="Nama bahan" placeholder="mis. benang katun" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />
+                    <input className="input !min-h-[44px]" aria-label="Nama bahan" placeholder="mis. kain katun" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />
                     <button className="grid h-11 w-10 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad @xl:order-last" aria-label="Hapus baris" onClick={() => setItems((x) => x.filter((_, j) => j !== i))}>
                       <Trash2 size={17} />
                     </button>
@@ -223,7 +224,7 @@ export function PricingView({
               <Field label="Berapa buah yang jadi dari bahan di atas?" hint="Contoh: bahan di atas cukup untuk 10 gantungan → isi 10.">
                 <input className="input tabular" inputMode="numeric" value={units} onChange={(e) => setUnits(Math.max(1, Number(e.target.value.replace(/[^0-9]/g, "")) || 1))} />
               </Field>
-              <Field label="Lama merajut satu buah (jam)" hint="Perkiraan saja. 30 menit = 0.5 jam.">
+              <Field label="Lama pengerjaan satu buah (jam)" hint="Perkiraan saja. 30 menit = 0.5 jam.">
                 <input className="input tabular" inputMode="decimal" value={hoursPerUnit || ""} placeholder="mis. 3" onChange={(e) => setHours(num(e.target.value))} />
               </Field>
             </div>
@@ -232,7 +233,7 @@ export function PricingView({
           {/* 3. Upah & untung */}
           <StepCard n={3} done icon={<HeartHandshake size={19} />} color="#5B4BB5" title="Upahmu & keuntungan" desc="Tenagamu juga harus dibayar, bukan cuma bahannya.">
             <Slider
-              label="Upah per jam merajut"
+              label="Upah per jam kerja"
               hint="Berapa yang pantas untuk 1 jam kerjamu? Bawaan diambil dari Pengaturan toko."
               value={hourlyWage}
               min={5000}
@@ -365,7 +366,7 @@ export function PricingView({
                 <button className="btn btn-primary" disabled={saving || r.hpp === 0 || (target === "lama" ? !productId : newName.trim().length < 2)} onClick={save}>
                   {saving ? <YarnLoader /> : <Save size={18} />} {target === "lama" ? `Pakai ${rupiah(r.retail)}` : `Simpan sebagai produk baru`}
                 </button>
-                <p className="text-[0.84rem] text-ink-3">Yang disimpan: harga jual, modal per buah, dan lama merajut. Foto & deskripsi bisa dilengkapi di Produk.</p>
+                <p className="text-[0.84rem] text-ink-3">Yang disimpan: harga jual, modal per buah, dan lama pengerjaan. Foto & deskripsi bisa dilengkapi di Produk.</p>
               </div>
             )}
           </section>

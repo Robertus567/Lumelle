@@ -44,9 +44,9 @@ export const BLOCK_DEFS: Record<
       { key: "cta", label: "Tulisan tombol", kind: "text" },
     ],
     defaults: {
-      eyebrow: "Rajutan tangan, dibuat satu per satu",
+      eyebrow: "Buatan tangan, dibuat satu per satu",
       title: "Hangatnya dibuat pelan-pelan, untuk kamu.",
-      subtitle: "Boneka, tas, dan aksesori crochet yang dirajut dengan sabar dari rumah kami.",
+      subtitle: "Karya handmade yang dibuat dengan sabar dari rumah kami, untuk dipakai dan disayang lama.",
       cta: "Lihat karya",
     },
   },
@@ -57,11 +57,11 @@ export const BLOCK_DEFS: Record<
     fields: [
       { key: "title", label: "Judul", kind: "text" },
       { key: "body", label: "Cerita", kind: "textarea" },
-      { key: "since", label: "Merajut sejak", kind: "text", hint: "Contoh: 2019" },
+      { key: "since", label: "Berkarya sejak", kind: "text", hint: "Contoh: 2019" },
     ],
     defaults: {
-      title: "Dari satu gulung benang",
-      body: "Semuanya dimulai dari hobi di sela waktu luang. Sekarang setiap karya kami rajut dengan tangan, memakai benang pilihan, dan dicek satu per satu sebelum sampai ke tanganmu.",
+      title: "Dari hobi jadi karya",
+      body: "Semuanya dimulai dari hobi di sela waktu luang. Sekarang setiap karya kami buat dengan tangan, memakai bahan pilihan, dan dicek satu per satu sebelum sampai ke tanganmu.",
       since: "2020",
     },
   },
@@ -89,8 +89,8 @@ export const BLOCK_DEFS: Record<
     defaults: {
       title: "Bagaimana karya kami dibuat",
       s1: "Ngobrol dulu soal warna, ukuran, dan kebutuhanmu",
-      s2: "Pilih benang yang lembut dan awet",
-      s3: "Dirajut tangan, tusuk demi tusuk",
+      s2: "Pilih bahan yang bagus dan awet",
+      s3: "Dibuat dengan tangan, satu per satu",
       s4: "Dicek, dikemas rapi, lalu dikirim",
     },
   },
@@ -152,11 +152,11 @@ export const BLOCK_DEFS: Record<
     defaults: {
       title: "Sering ditanyakan",
       q1: "Berapa lama pengerjaannya?",
-      a1: "Tergantung ukuran. Boneka kecil sekitar 3–5 hari kerja, tas sekitar 1–2 minggu.",
+      a1: "Tergantung ukuran. Karya kecil sekitar 3–5 hari kerja, yang besar sekitar 1–2 minggu.",
       q2: "Bisa pilih warna sendiri?",
-      a2: "Bisa. Kirim contoh warna, kami carikan benang yang paling mendekati.",
+      a2: "Bisa. Kirim contoh warna, kami carikan bahan yang paling mendekati.",
       q3: "Bagaimana cara merawatnya?",
-      a3: "Cuci tangan dengan air dingin, jangan diperas keras, lalu keringkan di tempat teduh.",
+      a3: "Simpan di tempat kering dan teduh. Cara merawat khusus kami sertakan di setiap paket.",
     },
   },
   announce: {
@@ -179,8 +179,8 @@ export const BLOCK_DEFS: Record<
       { key: "body", label: "Isi", kind: "textarea" },
     ],
     defaults: {
-      title: "Kenapa rajutan tangan?",
-      body: "Setiap tusuk dibuat dengan tangan, jadi tidak ada dua karya yang benar-benar sama. Itu yang membuatnya istimewa untuk dijadikan kado.",
+      title: "Kenapa buatan tangan?",
+      body: "Setiap detail dibuat dengan tangan, jadi tidak ada dua karya yang benar-benar sama. Itu yang membuatnya istimewa untuk dijadikan kado.",
     },
   },
   features: {
@@ -200,8 +200,8 @@ export const BLOCK_DEFS: Record<
       title: "Yang kamu dapat",
       t1: "Bisa custom",
       d1: "Pilih warna, ukuran, sampai inisial nama.",
-      t2: "Benang lembut",
-      d2: "Memakai benang katun susu yang aman untuk anak.",
+      t2: "Bahan pilihan",
+      d2: "Memakai bahan yang aman, nyaman, dan awet.",
       t3: "Dikemas rapi",
       d3: "Siap jadi kado, lengkap dengan kartu ucapan.",
     },
@@ -242,7 +242,7 @@ export const BLOCK_DEFS: Record<
     ],
     defaults: {
       title: "Punya ide hadiah sendiri?",
-      subtitle: "Ceritakan saja, kami bantu wujudkan jadi rajutan.",
+      subtitle: "Ceritakan saja, kami bantu wujudkan jadi karya.",
       button: "Chat sekarang",
       target: "wa",
     },
@@ -293,7 +293,7 @@ export const THEMES: Record<
   { name: string; desc: string; vars: Record<string, string>; swatch: string[] }
 > = {
   hangat: {
-    name: "Benang Hangat",
+    name: "Hangat",
     desc: "Krem lembut, terakota, huruf berkait yang ramah",
     swatch: ["#F6EFE4", "#B5502F", "#2B2420"],
     vars: {

@@ -142,7 +142,7 @@ function MyTasks({ tasks, money }: { tasks: TaskRow[]; money: boolean }) {
         id="tugasku"
         steps={[
           <>Setiap kartu adalah bagian pesanan yang harus kamu kerjakan, lengkap dengan <b>tenggat</b> dan <b>kontak pembeli</b>.</>,
-          <>Tekan <b>Mulai kerjakan</b> saat mulai merajut, supaya tim tahu.</>,
+          <>Tekan <b>Mulai kerjakan</b> saat mulai mengerjakan, supaya tim tahu.</>,
           <>Sudah jadi? Tekan <b>Tandai selesai</b>. Kalau semua bagian selesai, pesanan otomatis pindah ke &ldquo;Siap kirim&rdquo;.</>,
         ]}
       />

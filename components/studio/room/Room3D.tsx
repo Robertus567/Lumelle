@@ -5,7 +5,8 @@ import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-t
 import * as THREE from "three";
 import { Lock, Store } from "lucide-react";
 import { NAV, type StationKey } from "../nav";
-import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, corners, center, type Vec } from "./layout";
+import { SPOTS, ROOM, DOOR, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, corners, center, type Vec } from "./layout";
+import { SideRooms } from "./rooms";
 import {
   RoomShell,
   WebsiteDesk,
@@ -195,11 +196,16 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
   const keys = useRef<Record<string, boolean>>({});
   const stepT = useRef(0);
   const look = useRef<number | null>(null);
-  const blocks = useMemo(() => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS], []);
+  const blocks = useMemo(() => [...Object.values(SPOTS).flatMap((s) => s.block ?? []), ...EXTRA_BLOCKS, ...SIDE_BLOCKS], []);
 
   useEffect(() => {
     applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
   }, [camera, size.width, size.height, insets]);
+
+  useEffect(() => {
+    // alat uji: posisi kamera bisa dibaca hanya jika mode debug dinyalakan di perangkat ini
+    if (localStorage.getItem("lumelle_debug") === "1") (window as unknown as { __cam?: THREE.Camera }).__cam = camera;
+  }, [camera]);
 
   useEffect(() => {
     camera.position.set(0.4, 1.62, 2.7);
@@ -276,8 +282,18 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       const fz = -Math.cos(yaw.current);
       let nx = camera.position.x + (fx * f + -fz * s) * speed * dt;
       let nz = camera.position.z + (fz * f + fx * s) * speed * dt;
-      nx = THREE.MathUtils.clamp(nx, -ROOM.x + 0.55, ROOM.x - 0.55);
-      nz = THREE.MathUtils.clamp(nz, ROOM.zBack + 0.6, ROOM.zFront - 0.3);
+      // boleh melangkah hanya di dalam ruang tamu, ambang pintu, atau ruangan tambahan
+      const ox = camera.position.x;
+      const oz = camera.position.z;
+      const inside = (x: number, z: number) => WALK_ZONES.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+      if (!inside(nx, nz)) {
+        if (inside(nx, oz)) nz = oz;
+        else if (inside(ox, nz)) nx = ox;
+        else {
+          nx = ox;
+          nz = oz;
+        }
+      }
       for (const [bx, bz, r] of blocks) {
         const dx = nx - bx;
         const dz = nz - bz;
@@ -286,6 +302,10 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
           nx = bx + (dx / (dist || 1)) * r;
           nz = bz + (dz / (dist || 1)) * r;
         }
+      }
+      if (!inside(nx, nz)) {
+        nx = ox;
+        nz = oz;
       }
       camera.position.x = nx;
       camera.position.z = nz;
@@ -495,7 +515,8 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
         <pointLight position={[3.0, 3.9, -0.6]} intensity={5} distance={6} color="#FFD3DD" />
         {shadows && <ShadowOnce on={shadows} />}
         <Suspense fallback={null}>
-          <RoomShell quality={quality} />
+          <RoomShell quality={quality} walk={mode === "jalan"} />
+          {mode === "jalan" && <SideRooms />}
           {mode === "jalan" && <FrontWall />}
           <Lounge />
           <Door onTravel={onTravel} label={doorLabel} mode={mode} />

@@ -63,7 +63,7 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
         eyebrow="Lemari bahan & alat"
         accent="#5B4BB5"
         title="Persediaan"
-        desc="Catat bahan (benang, dakron, mata boneka) dan alat (hakpen, gunting, kemasan). Kamu diberi tanda saat stok hampir habis."
+        desc="Catat bahan (kain, benang, lilin, kayu, kemasan) dan alat (gunting, jarum, kuas, cetakan). Kamu diberi tanda saat stok hampir habis."
         action={
           canManage && (
             <button className="btn btn-primary" onClick={() => setEdit({ kind: "bahan", unit: "gulung", qty: 0, min_qty: 2, price_per_unit: 0 })}>
@@ -89,7 +89,7 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
       {materials.length === 0 ? (
         <Empty
           title="Lemari masih kosong"
-          desc="Tambahkan benang, bahan isian, atau alat yang kamu punya."
+          desc="Tambahkan bahan baku, kemasan, atau alat yang kamu punya."
           action={canManage ? <button className="btn btn-primary" onClick={() => setEdit({ kind: "bahan", unit: "gulung", qty: 0, min_qty: 2, price_per_unit: 0 })}><Plus size={18} /> Tambah barang</button> : undefined}
         />
       ) : (
@@ -240,7 +240,7 @@ function MaterialForm({ initial, unitOpts, onDone }: { initial: Partial<Material
         onDone();
       }}
     >
-      <Field label="Jenis barang" hint={kind === "bahan" ? "Bahan habis dipakai saat membuat produk." : "Alat dipakai berulang kali, mis. hakpen atau gunting."}>
+      <Field label="Jenis barang" hint={kind === "bahan" ? "Bahan habis dipakai saat membuat produk." : "Alat dipakai berulang kali, mis. gunting, jarum, atau cetakan."}>
         <Segmented
           label="Jenis barang"
           className="w-full [&>button]:flex-1"
@@ -254,7 +254,7 @@ function MaterialForm({ initial, unitOpts, onDone }: { initial: Partial<Material
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Nama barang" required className={kind === "alat" ? "sm:col-span-2" : ""}>
-          <input name="name" className="input" defaultValue={initial.name} maxLength={60} required placeholder={kind === "bahan" ? "Benang katun susu" : "Hakpen 3 mm"} />
+          <input name="name" className="input" defaultValue={initial.name} maxLength={60} required placeholder={kind === "bahan" ? "Kain katun" : "Gunting kain"} />
         </Field>
         {kind === "bahan" ? (
           <Field label="Warna" hint="Boleh kosong.">

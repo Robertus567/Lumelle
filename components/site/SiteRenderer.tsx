@@ -71,7 +71,7 @@ export function SiteRenderer({
           </div>
           {shop.whatsapp && (
             <a
-              href={preview ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}, saya tertarik dengan karya rajutnya.`)}
+              href={preview ? undefined : waLink(shop.whatsapp, `Halo ${shop.name}, saya tertarik dengan karya buatan tangannya.`)}
               target="_blank"
               rel="noopener noreferrer"
               className="s-btn !min-h-[42px] !px-4 text-[0.95rem]"
@@ -182,7 +182,7 @@ function BlockView({ block, shop, products, preview }: { block: Block; shop: Sit
               <p className="s-display mt-4 text-[4.5rem] leading-none">
                 <T k="since" v={p.since} placeholder="Tahun" />
                 <span className="mt-2 block text-[1rem] font-medium" style={{ fontFamily: "var(--s-body)", color: "var(--s-muted)" }}>
-                  mulai merajut
+                  mulai berkarya
                 </span>
               </p>
             </div>

@@ -1,11 +1,14 @@
 /**
  * Efek suara kecil yang disintesis langsung dengan Web Audio (tanpa file audio, tanpa unduhan).
- * Volume sengaja pelan. Bisa dimatikan; pilihan disimpan di perangkat.
+ * Melewati kompresor supaya terdengar jelas tanpa pecah. Bisa dimatikan; pilihan disimpan di perangkat.
  */
-export type Sfx = "hover" | "click" | "open" | "close" | "success" | "error" | "toggle" | "step" | "focus" | "pat" | "lift" | "drop" | "whoosh" | "thud" | "chime";
+export type Sfx = "hover" | "click" | "open" | "close" | "success" | "error" | "toggle" | "step" | "focus" | "pat" | "lift" | "drop" | "whoosh" | "thud" | "chime" | "takeoff" | "fly" | "arrive" | "home";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let bus: AudioNode | null = null;
+/** Pengali volume semua efek (dulu terlalu pelan di speaker HP/laptop). */
+const VOL = 3.4;
 const KEY = "lumelle_sfx";
 
 export function sfxEnabled() {
@@ -24,12 +27,27 @@ function ac() {
     const C = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!C) return null;
     ctx = new C();
+    // kompresor + limiter lembut: suara keras tapi tidak pecah
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 10;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.18;
+    comp.connect(ctx.destination);
+    bus = comp;
     master = ctx.createGain();
-    master.gain.value = 0.55;
-    master.connect(ctx.destination);
+    master.gain.value = 0.95;
+    master.connect(comp);
   }
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
+}
+
+/** Dipakai pemutar musik supaya berbagi satu AudioContext + kompresor yang sama. */
+export function audioBus(): { ctx: AudioContext; out: AudioNode } | null {
+  const c = ac();
+  return c && bus ? { ctx: c, out: bus } : null;
 }
 
 function tone(freq: number, to: number, dur: number, gain: number, type: OscillatorType = "sine", delay = 0) {
@@ -42,7 +60,7 @@ function tone(freq: number, to: number, dur: number, gain: number, type: Oscilla
   o.frequency.setValueAtTime(freq, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(Math.min(0.6, gain * VOL), t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(master);
   o.start(t);
@@ -65,7 +83,8 @@ function noise(dur: number, gain: number, from: number, to: number, delay = 0) {
   f.frequency.setValueAtTime(from, t);
   f.frequency.exponentialRampToValueAtTime(to, t + dur);
   const g = c.createGain();
-  g.gain.setValueAtTime(gain, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.min(0.7, gain * VOL), t + Math.min(0.04, dur * 0.3));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f).connect(g).connect(master);
   src.start(t);
@@ -127,6 +146,32 @@ export function play(s: Sfx) {
       case "thud":
         tone(110, 55, 0.22, 0.09, "sine");
         noise(0.12, 0.05, 900, 180);
+        break;
+      case "takeoff":
+        // tarikan napas angin naik + nada naik
+        noise(1.1, 0.08, 220, 2400);
+        tone(180, 420, 0.9, 0.035, "sine", 0.05);
+        tone(523, 784, 0.35, 0.03, "triangle", 0.15);
+        break;
+      case "fly":
+        // angin panjang selama melayang di atas kota
+        noise(2.6, 0.07, 500, 900);
+        noise(2.2, 0.04, 1800, 700, 0.35);
+        tone(98, 82, 2.4, 0.03, "sine", 0.1);
+        break;
+      case "arrive":
+        // turun + denting riang di depan mall
+        noise(0.6, 0.06, 2600, 300);
+        tone(523, 523, 0.22, 0.045, "triangle", 0.35);
+        tone(659, 659, 0.22, 0.045, "triangle", 0.47);
+        tone(784, 784, 0.3, 0.045, "triangle", 0.59);
+        tone(1047, 1047, 0.55, 0.04, "sine", 0.71);
+        break;
+      case "home":
+        // pintu rumah: dua nada hangat turun
+        noise(0.5, 0.05, 2200, 300);
+        tone(784, 784, 0.25, 0.045, "sine", 0.3);
+        tone(587, 587, 0.45, 0.045, "sine", 0.45);
         break;
       case "chime":
         tone(659, 659, 0.2, 0.04, "sine");

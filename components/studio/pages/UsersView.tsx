@@ -11,7 +11,7 @@ import { Toggle } from "./ProductsView";
 type Draft = { id?: string; name: string; username: string; password: string; title: string; phone: string; perms: Perm[]; active: boolean };
 
 const PRESETS: { label: string; desc: string; perms: Perm[] }[] = [
-  { label: "Perajut", desc: "Hanya melihat & menyelesaikan tugas", perms: DEFAULT_STAFF_PERMS },
+  { label: "Pengrajin", desc: "Hanya melihat & menyelesaikan tugas", perms: DEFAULT_STAFF_PERMS },
   {
     label: "Admin pesanan",
     desc: "Mengurus pesanan, produk, stok",
@@ -21,7 +21,7 @@ const PRESETS: { label: string; desc: string; perms: Perm[] }[] = [
 ];
 
 const randomPw = () => {
-  const w = ["benang", "rajut", "hakpen", "pita", "kapas", "bunga", "mawar", "kancing"];
+  const w = ["benang", "kain", "lilin", "pita", "kapas", "bunga", "mawar", "kancing"];
   return `${w[Math.floor(Math.random() * w.length)]}${Math.floor(1000 + Math.random() * 9000)}`;
 };
 
@@ -249,8 +249,8 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
           </button>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Jabatan" hint="Mis. Perajut, Admin.">
-            <input className="input" value={d.title} maxLength={40} onChange={(e) => set("title", e.target.value)} placeholder="Perajut" />
+          <Field label="Jabatan" hint="Mis. Pengrajin, Admin.">
+            <input className="input" value={d.title} maxLength={40} onChange={(e) => set("title", e.target.value)} placeholder="Pengrajin" />
           </Field>
           <Field label="No. HP">
             <input className="input" inputMode="tel" value={d.phone} maxLength={20} onChange={(e) => set("phone", e.target.value)} placeholder="0812…" />

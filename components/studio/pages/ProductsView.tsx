@@ -288,7 +288,7 @@ function ProductForm({
         const s = r.data;
         setD((x) => ({
           ...x,
-          name: s.name && s.name !== "Bukan karya rajut" ? s.name : x.name,
+          name: s.name && !/^Bukan karya/i.test(s.name) ? s.name : x.name,
           category: s.category || x.category,
           description: (s.description + (s.care ? ` Perawatan: ${s.care}` : "")).slice(0, 600),
           colors: s.colors.slice(0, 120),
@@ -372,9 +372,9 @@ function ProductForm({
               <Sparkles size={18} className="text-iris" /> Isi otomatis dari foto
             </p>
             <p className="mt-1 text-[0.93rem] leading-relaxed text-ink-2">
-              AI melihat fotomu lalu menuliskan nama, kategori, deskripsi, warna, kata kunci, dan perkiraan lama merajut. Kamu tinggal memeriksa.
+              AI melihat fotomu lalu menuliskan nama, kategori, deskripsi, warna, kata kunci, dan perkiraan lama pengerjaan. Kamu tinggal memeriksa.
             </p>
-            <input className="input mt-3" value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Catatan (boleh kosong), mis. tinggi 25 cm, benang katun susu" maxLength={200} />
+            <input className="input mt-3" value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Catatan (boleh kosong), mis. tinggi 25 cm, bahan katun" maxLength={200} />
             <button type="button" className="btn btn-cool btn-sm mt-3" disabled={!hasImage || busy === "ai"} onClick={fillWithAi}>
               {busy === "ai" ? <YarnLoader size={18} /> : <Sparkles size={16} />} {busy === "ai" ? "AI sedang melihat foto…" : "Isi otomatis"}
             </button>
@@ -410,7 +410,7 @@ function ProductForm({
             <Lock size={15} /> Modal produk hanya terlihat oleh yang diberi akses.
           </div>
         )}
-        <Field label="Lama merajut per buah (jam)" hint={labor ? `Setara upah ${rupiah(labor)}` : "Dipakai untuk memperkirakan tanggal selesai pesanan."}>
+        <Field label="Lama pengerjaan per buah (jam)" hint={labor ? `Setara upah ${rupiah(labor)}` : "Dipakai untuk memperkirakan tanggal selesai pesanan."}>
           <input className="input tabular" inputMode="decimal" value={d.hours} onChange={(e) => set("hours", e.target.value.replace(/[^0-9.,]/g, "").replace(",", "."))} />
         </Field>
         <Field label="Deskripsi" className="sm:col-span-2">

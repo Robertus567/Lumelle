@@ -1084,11 +1084,11 @@ function ProfileAi({ open, onClose, onApply }: { open: boolean; onClose: () => v
   return (
     <Modal open={open} onClose={onClose} title="Tulis profil toko dengan AI" desc="Jawab pertanyaan singkat ini. AI menuliskan teks sampul dan cerita toko, lalu kamu bisa mengeditnya.">
       <div className="grid gap-4">
-        <Field label="Sejak kapan mulai merajut?">
+        <Field label="Sejak kapan mulai berkarya?">
           <input className="input" value={a.since} onChange={(e) => setA({ ...a, since: e.target.value })} placeholder="2019, waktu hamil anak pertama" maxLength={60} />
         </Field>
         <Field label="Apa yang spesial dari karyamu?">
-          <textarea className="input" rows={2} value={a.special} onChange={(e) => setA({ ...a, special: e.target.value })} placeholder="Motif bertema laut, benang katun susu yang aman untuk bayi" maxLength={300} />
+          <textarea className="input" rows={2} value={a.special} onChange={(e) => setA({ ...a, special: e.target.value })} placeholder="Motif khas daerah, bahan alami yang aman untuk anak" maxLength={300} />
         </Field>
         <Field label="Siapa yang biasanya membeli?">
           <input className="input" value={a.buyers} onChange={(e) => setA({ ...a, buyers: e.target.value })} placeholder="Kado ulang tahun anak, suvenir acara" maxLength={200} />

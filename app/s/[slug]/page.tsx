@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const shop = await getPublicShop(slug);
   if (!shop) return { title: "Toko tidak ditemukan" };
-  const desc = shop.tagline || `Karya crochet buatan tangan dari ${shop.name}${shop.city ? `, ${shop.city}` : ""}.`;
+  const desc = shop.tagline || `Karya handmade buatan tangan dari ${shop.name}${shop.city ? `, ${shop.city}` : ""}.`;
   return {
     title: { absolute: `${shop.name}${shop.city ? ` — ${shop.city}` : ""}` },
     description: desc,

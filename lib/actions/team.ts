@@ -152,7 +152,7 @@ export async function deleteTask(id: string): Promise<Res> {
 
 /**
  * Ubah tahap tugas. Pemegang tugas boleh mengubah tugasnya sendiri; pengatur tim boleh semua.
- * Efek ke pesanan: mulai dikerjakan -> pesanan pindah ke "Dirajut";
+ * Efek ke pesanan: mulai dikerjakan -> pesanan pindah ke "Dikerjakan";
  * semua bagian selesai -> pesanan pindah ke "Siap kirim".
  */
 export async function setTaskStatus(id: string, status: "todo" | "proses" | "selesai"): Promise<Res> {

@@ -137,7 +137,7 @@ export function SettingsView({
               <input name="city" className="input" defaultValue={shop.city} maxLength={60} placeholder="Semarang" />
             </Field>
             <Field label="Slogan singkat" className="@2xl:col-span-2">
-              <input name="tagline" className="input" defaultValue={shop.tagline} maxLength={120} placeholder="Crochet bertema laut, dirajut tangan" />
+              <input name="tagline" className="input" defaultValue={shop.tagline} maxLength={120} placeholder="Karya buatan tangan dari rumah" />
             </Field>
             <Field label="Nomor WhatsApp" hint="Untuk tombol “Chat penjual” di website.">
               <input name="whatsapp" className="input" inputMode="tel" defaultValue={shop.whatsapp} placeholder="0812xxxx" />
@@ -152,7 +152,7 @@ export function SettingsView({
               <SectionTitle icon={<Clock size={19} />} color="#1E7C74" title="Waktu kerja & upah" />
               <p className="mt-1 text-[0.93rem] text-ink-2">Dipakai untuk memperkirakan tanggal selesai pesanan dan menghitung Harga Adil.</p>
             </div>
-            <RangeField label="Jam merajut per hari" show={`${hpd} jam`} name="hours_per_day" min={0.5} max={12} step={0.5} value={hpd} onChange={setHpd} />
+            <RangeField label="Jam kerja per hari" show={`${hpd} jam`} name="hours_per_day" min={0.5} max={12} step={0.5} value={hpd} onChange={setHpd} />
             <RangeField label="Hari kerja per minggu" show={`${dpw} hari`} name="days_per_week" min={1} max={7} step={1} value={dpw} onChange={setDpw} />
             <RangeField label="Upah per jam" show={rupiah(wage)} name="hourly_wage" min={5000} max={50000} step={1000} value={wage} onChange={setWage} />
             <p className="rounded-[16px] bg-teal-soft/70 p-4 font-medium @2xl:col-span-3">

@@ -27,7 +27,7 @@ export async function aiReadCosts(text: string): Promise<Out<{ items: CostItem[]
     shopId: shop.id,
     feature: "biaya",
     system:
-      "Kamu membaca catatan belanja pengrajin crochet berbahasa Indonesia santai. Ambil setiap bahan beserta jumlah, satuan, dan TOTAL harga bahan itu dalam rupiah (angka bulat, '15rb' = 15000, '2 gulung @15rb' = 30000). units = jumlah produk jadi dari bahan tersebut (default 1). total_hours = total jam kerja yang disebut (0 jika tidak ada). Jangan mengarang bahan yang tidak disebut.",
+      "Kamu membaca catatan belanja pengrajin handmade berbahasa Indonesia santai. Ambil setiap bahan beserta jumlah, satuan, dan TOTAL harga bahan itu dalam rupiah (angka bulat, '15rb' = 15000, '2 gulung @15rb' = 30000). units = jumlah produk jadi dari bahan tersebut (default 1). total_hours = total jam kerja yang disebut (0 jika tidak ada). Jangan mengarang bahan yang tidak disebut.",
     parts: [{ text: input }],
     schema: S.obj({
       items: S.arr(S.obj({ name: S.str(), qty: S.num(), unit: S.str(), price: S.int("total rupiah") })),
@@ -77,7 +77,7 @@ export async function aiProductFromPhoto(dataUrl: string, hint: string, categori
     feature: "foto",
     kind: "vision",
     system:
-      `Kamu asisten katalog untuk pengrajin crochet Indonesia. Lihat foto karya rajut lalu isi lembar produk dalam Bahasa Indonesia yang hangat, jujur, tidak berlebihan, tanpa emoji. Deskripsi 2–3 kalimat untuk pembeli (bahan yang terlihat, ukuran perkiraan, kegunaan). category salah satu: ${cats.join(", ")}. tags 3–5 kata kunci dipisah koma. est_hours perkiraan jam merajut untuk satu buah. Jika foto bukan karya rajut, isi name dengan 'Bukan karya rajut'.`,
+      `Kamu asisten katalog untuk pengrajin handmade Indonesia. Lihat foto karya kerajinan tangan lalu isi lembar produk dalam Bahasa Indonesia yang hangat, jujur, tidak berlebihan, tanpa emoji. Deskripsi 2–3 kalimat untuk pembeli (bahan yang terlihat, ukuran perkiraan, kegunaan). category salah satu: ${cats.join(", ")}. tags 3–5 kata kunci dipisah koma. est_hours perkiraan jam pengerjaan untuk satu buah. Jika foto bukan karya kerajinan atau produk buatan tangan, isi name dengan 'Bukan karya handmade'.`,
     parts: [
       { inlineData: { mimeType: m[1], data: m[2] } },
       { text: hint ? `Catatan pengrajin: ${hint.slice(0, 200)}` : "Isi lembar produk." },
@@ -110,7 +110,7 @@ export async function aiReadOrderChat(text: string): Promise<Out<ParsedOrder>> {
     shopId: shop.id,
     feature: "chat",
     cacheKeyExtra: today,
-    system: `Hari ini ${today}. Kamu merapikan chat pesanan crochet (Bahasa Indonesia santai) menjadi kartu pesanan. customer_name: nama pemesan jika disebut, kosong jika tidak. title: produk + warna singkat. quantity: angka. colors: warna dipisah koma. due_date: format YYYY-MM-DD atau kosong jika tidak disebut. details: ringkasan permintaan khusus (ukuran, warna, catatan) maksimal 2 kalimat. Jangan mengarang data pribadi.`,
+    system: `Hari ini ${today}. Kamu merapikan chat pesanan produk handmade (Bahasa Indonesia santai) menjadi kartu pesanan. customer_name: nama pemesan jika disebut, kosong jika tidak. title: produk + warna singkat. quantity: angka. colors: warna dipisah koma. due_date: format YYYY-MM-DD atau kosong jika tidak disebut. details: ringkasan permintaan khusus (ukuran, warna, catatan) maksimal 2 kalimat. Jangan mengarang data pribadi.`,
     parts: [{ text: input }],
     schema: S.obj({
       customer_name: S.str(),
@@ -153,21 +153,21 @@ export async function aiWriteProfile(answers: { since: string; special: string; 
     tone: answers.tone.slice(0, 30),
   };
   const fallback: ProfileCopy = {
-    eyebrow: `Rajutan tangan dari ${shop.city || "rumah kami"}`,
-    title: `${shop.name}: dirajut sabar, dibuat untuk dipakai lama.`,
-    subtitle: a.special ? `${a.special.replace(/\.$/, "")}. Bisa custom warna dan ukuran.` : "Setiap karya dirajut satu per satu dan bisa custom warna serta ukuran.",
-    about_title: a.since ? `Merajut sejak ${a.since}` : "Cerita kami",
-    about_body: `${shop.name} berawal dari kecintaan pada benang dan kait.${a.special ? " " + a.special.replace(/\.$/, "") + "." : ""}${a.buyers ? ` Karya kami banyak dipilih untuk ${a.buyers.replace(/\.$/, "")}.` : ""} Setiap pesanan dikerjakan dengan tangan dan dicek sebelum dikirim.`,
+    eyebrow: `Buatan tangan dari ${shop.city || "rumah kami"}`,
+    title: `${shop.name}: dibuat dengan sabar, untuk dipakai lama.`,
+    subtitle: a.special ? `${a.special.replace(/\.$/, "")}. Bisa custom warna dan ukuran.` : "Setiap karya dibuat tangan satu per satu dan bisa custom warna serta ukuran.",
+    about_title: a.since ? `Berkarya sejak ${a.since}` : "Cerita kami",
+    about_body: `${shop.name} berawal dari kecintaan pada kerajinan tangan.${a.special ? " " + a.special.replace(/\.$/, "") + "." : ""}${a.buyers ? ` Karya kami banyak dipilih untuk ${a.buyers.replace(/\.$/, "")}.` : ""} Setiap pesanan dikerjakan dengan tangan dan dicek sebelum dikirim.`,
   };
   const r = await askGemini<ProfileCopy>({
     shopId: shop.id,
     feature: "profil",
     cacheKeyExtra: shop.name + shop.city,
     system:
-      "Kamu penulis profil usaha kecil. Tulis teks website untuk toko crochet dalam Bahasa Indonesia yang hangat, konkret, dan jujur. Hindari klise seperti 'kualitas terbaik', 'terpercaya', 'nomor satu', dan jangan memakai emoji. eyebrow ≤ 6 kata. title ≤ 12 kata. subtitle ≤ 25 kata. about_title ≤ 6 kata. about_body 3–4 kalimat.",
+      "Kamu penulis profil usaha kecil. Tulis teks website untuk toko handmade dalam Bahasa Indonesia yang hangat, konkret, dan jujur. Hindari klise seperti 'kualitas terbaik', 'terpercaya', 'nomor satu', dan jangan memakai emoji. eyebrow ≤ 6 kata. title ≤ 12 kata. subtitle ≤ 25 kata. about_title ≤ 6 kata. about_body 3–4 kalimat.",
     parts: [
       {
-        text: `Nama toko: ${shop.name}\nKota: ${shop.city || "-"}\nMulai merajut: ${a.since || "-"}\nYang spesial: ${a.special || "-"}\nPembeli biasanya: ${a.buyers || "-"}\nGaya bahasa: ${a.tone || "hangat"}`,
+        text: `Nama toko: ${shop.name}\nKota: ${shop.city || "-"}\nMulai berkarya: ${a.since || "-"}\nYang spesial: ${a.special || "-"}\nPembeli biasanya: ${a.buyers || "-"}\nGaya bahasa: ${a.tone || "hangat"}`,
       },
     ],
     schema: S.obj({ eyebrow: S.str(), title: S.str(), subtitle: S.str(), about_title: S.str(), about_body: S.str() }),
@@ -199,7 +199,7 @@ export async function aiWeeklyAdvice(): Promise<Out<Advice>> {
   const tips: Advice["tips"] = [];
   if (stats.underpriced) tips.push({ title: "Ada harga di bawah modal", body: `${stats.underpriced} produk dijual lebih murah dari harga pokoknya. Buka Harga Adil dan perbarui harganya.` });
   if (stats.late) tips.push({ title: "Pesanan melewati tenggat", body: `${stats.late} pesanan sudah lewat tanggal janji. Kabari pembeli lebih dulu dan tawarkan tanggal baru yang jujur.` });
-  if (stats.low) tips.push({ title: "Benang hampir habis", body: `${stats.low} barang di persediaan di bawah batas aman. Kulakan sekarang supaya pesanan tidak tertunda.` });
+  if (stats.low) tips.push({ title: "Bahan hampir habis", body: `${stats.low} barang di persediaan di bawah batas aman. Kulakan sekarang supaya pesanan tidak tertunda.` });
   if (stats.unpaid) tips.push({ title: "Tagihan belum lunas", body: `${stats.unpaid} pesanan sudah jadi tapi belum dibayar. Kirim pengingat sopan lewat WhatsApp.` });
   if (stats.active === 0) tips.push({ title: "Papan pesanan kosong", body: "Bagikan link website tokomu ke grup WhatsApp dan status supaya ada pesanan baru." });
   const fallback: Advice = {
@@ -212,7 +212,7 @@ export async function aiWeeklyAdvice(): Promise<Out<Advice>> {
     feature: "saran",
     cacheKeyExtra: week + shop.id,
     system:
-      "Kamu pendamping usaha untuk pengrajin crochet rumahan. Dari angka berikut, beri judul singkat dan maksimal 3 saran yang sangat konkret dan bisa dikerjakan minggu ini. Bahasa Indonesia sederhana, ramah, tanpa istilah bisnis rumit, tanpa emoji. Setiap body maksimal 2 kalimat.",
+      "Kamu pendamping usaha untuk pengrajin handmade rumahan. Dari angka berikut, beri judul singkat dan maksimal 3 saran yang sangat konkret dan bisa dikerjakan minggu ini. Bahasa Indonesia sederhana, ramah, tanpa istilah bisnis rumit, tanpa emoji. Setiap body maksimal 2 kalimat.",
     parts: [
       {
         text: `Pesanan aktif: ${stats.active}\nTerlambat: ${stats.late}\nSudah jadi tapi belum dibayar: ${stats.unpaid}\nBahan hampir habis: ${stats.low}\nPemasukan 30 hari: Rp${stats.income}\nPengeluaran 30 hari: Rp${stats.expense}\nJumlah produk: ${stats.products}\nProduk di bawah harga pokok: ${stats.underpriced}`,

@@ -3,9 +3,9 @@ import "./globals.css";
 import { SoundLayer } from "@/components/common/SoundLayer";
 
 export const metadata: Metadata = {
-  title: { default: "Lumelle — Studio digital untuk pengrajin crochet", template: "%s · Lumelle" },
+  title: { default: "Lumelle — Studio digital untuk UMKM handmade", template: "%s · Lumelle" },
   description:
-    "Lumelle adalah studio digital untuk usaha rajut: kelola pesanan, hitung harga yang adil, atur stok, bagi tugas ke tim, dan terbitkan website toko sendiri, dibantu AI.",
+    "Lumelle adalah studio digital untuk usaha handmade: kelola pesanan, hitung harga yang adil, atur stok, bagi tugas ke tim, dan terbitkan website toko sendiri, dibantu AI.",
   applicationName: "Lumelle",
 };
 

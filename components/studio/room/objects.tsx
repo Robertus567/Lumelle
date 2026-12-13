@@ -4,15 +4,16 @@ import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { ROOM, type Vec } from "./layout";
+import { RectWindow, WalkSideWalls } from "./rooms";
 
 /* Semua benda dibangun dari bentuk dasar + tekstur yang digambar kode (tanpa model/aset luar). */
 
 export const P = {
-  wall: "#F3E3DE",
-  wallSide: "#F0DED9",
-  wainscot: "#2F6B68",
-  wainscotSide: "#2B6461",
-  trim: "#FBF3EA",
+  wall: "#F7F2EC",
+  wallSide: "#F2ECE4",
+  wainscot: "#BFB3A2",
+  wainscotSide: "#B6AA98",
+  trim: "#FFFFFF",
   wood: "#C08A5B",
   woodDark: "#8E5E3B",
   woodLight: "#DDB287",
@@ -117,12 +118,14 @@ function useWallTex(base: string) {
 }
 
 /* ---------- Ruangan ---------- */
-export function RoomShell({ quality }: { quality: "low" | "high" }) {
+export function RoomShell({ quality, walk = false }: { quality: "low" | "high"; walk?: boolean }) {
   const floor = useFloorTex();
   const wallTex = useWallTex(P.wall);
   const W = ROOM.x * 2;
-  const depth = -ROOM.zBack + ROOM.extend;
-  const midZ = (ROOM.zBack + ROOM.extend) / 2;
+  // mode jalan: ruangan tertutup dinding depan, jadi lantai & dinding cukup sampai sana
+  const zEnd = walk ? ROOM.zFront : ROOM.extend;
+  const depth = -ROOM.zBack + zEnd;
+  const midZ = (ROOM.zBack + zEnd) / 2;
   const wain = 1.15;
   return (
     <group>
@@ -144,26 +147,30 @@ export function RoomShell({ quality }: { quality: "low" | "high" }) {
         <boxGeometry args={[W, 0.07, 0.08]} />
         <Mat color={P.trim} />
       </mesh>
-      {/* dinding kiri & kanan */}
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[s * ROOM.x, ROOM.h / 2, midZ]} rotation={[0, -s * Math.PI / 2, 0]} receiveShadow>
-            <planeGeometry args={[depth, ROOM.h]} />
-            <meshStandardMaterial map={wallTex} roughness={0.95} color="#f6ebe8" />
-          </mesh>
-          <mesh position={[s * (ROOM.x - 0.03), wain / 2, midZ]} receiveShadow>
-            <boxGeometry args={[0.06, wain, depth]} />
-            <Mat color={P.wainscotSide} rough={0.7} />
-          </mesh>
-          <mesh position={[s * (ROOM.x - 0.07), wain + 0.03, midZ]}>
-            <boxGeometry args={[0.08, 0.07, depth]} />
-            <Mat color={P.trim} />
-          </mesh>
-        </group>
-      ))}
-      {/* jendela melengkung di dinding kiri */}
-      <ArchWindow position={[-ROOM.x + 0.05, 2.9, -4.9]} rotation={[0, Math.PI / 2, 0]} />
-      <ArchWindow position={[ROOM.x - 0.05, 3.0, -4.6]} rotation={[0, -Math.PI / 2, 0]} />
+      {/* dinding kiri & kanan (mode jalan: berlubang untuk pintu kamar tidur & kamar mandi) */}
+      {walk ? (
+        <WalkSideWalls wallTex={wallTex} wain={wain} wainColor={P.wainscotSide} />
+      ) : (
+        [-1, 1].map((s) => (
+          <group key={s}>
+            <mesh position={[s * ROOM.x, ROOM.h / 2, midZ]} rotation={[0, -s * Math.PI / 2, 0]} receiveShadow>
+              <planeGeometry args={[depth, ROOM.h]} />
+              <meshStandardMaterial map={wallTex} roughness={0.95} color="#F7F3EE" />
+            </mesh>
+            <mesh position={[s * (ROOM.x - 0.03), wain / 2, midZ]} receiveShadow>
+              <boxGeometry args={[0.06, wain, depth]} />
+              <Mat color={P.wainscotSide} rough={0.7} />
+            </mesh>
+            <mesh position={[s * (ROOM.x - 0.07), wain + 0.03, midZ]}>
+              <boxGeometry args={[0.08, 0.07, depth]} />
+              <Mat color={P.trim} />
+            </mesh>
+          </group>
+        ))
+      )}
+      {/* jendela persegi berkusen putih, sama dengan jendela rumah dari luar */}
+      <RectWindow position={[-ROOM.x + 0.04, 2.7, -4.9]} rotation={[0, Math.PI / 2, 0]} w={1.9} h={1.6} />
+      <RectWindow position={[ROOM.x - 0.04, 2.7, -4.6]} rotation={[0, -Math.PI / 2, 0]} w={1.9} h={1.6} />
       {/* bendera segitiga */}
       <Bunting from={[-6.8, 5.0, ROOM.zBack + 0.15]} to={[6.8, 5.0, ROOM.zBack + 0.15]} />
       {/* karpet bundar */}
@@ -174,68 +181,9 @@ export function RoomShell({ quality }: { quality: "low" | "high" }) {
       {/* tanaman & benang hiasan */}
       <Plant position={[-7.3, 0, -5.8]} s={1.25} />
       <Plant position={[7.3, 0, -5.7]} s={1.05} leaf="#3E8A5A" />
-      <Plant position={[7.2, 0, 3.4]} s={1.35} />
+      <Plant position={[7.3, 0, 2.6]} s={1.2} />
       <Plant position={[-7.3, 0, 3.0]} s={1.0} leaf="#4F9363" />
       {quality === "high" && <WallShelf position={[-1.9, 4.55, ROOM.zBack + 0.14]} />}
-    </group>
-  );
-}
-
-function ArchWindow({ position, rotation }: { position: Vec; rotation: Vec }) {
-  const sky = useMemo(
-    () =>
-      canvasTex(64, 256, (g) => {
-        const grd = g.createLinearGradient(0, 0, 0, 256);
-        grd.addColorStop(0, "#9CCBE0");
-        grd.addColorStop(0.6, "#DDEFEA");
-        grd.addColorStop(1, "#FCE7C8");
-        g.fillStyle = grd;
-        g.fillRect(0, 0, 64, 256);
-      }),
-    []
-  );
-  const shape = useMemo(() => {
-    const s = new THREE.Shape();
-    s.moveTo(-0.8, -1.1);
-    s.lineTo(0.8, -1.1);
-    s.lineTo(0.8, 0.4);
-    s.absarc(0, 0.4, 0.8, 0, Math.PI, false);
-    s.lineTo(-0.8, -1.1);
-    return s;
-  }, []);
-  return (
-    <group position={position} rotation={rotation}>
-      <mesh position={[0, 0, 0.005]}>
-        <shapeGeometry args={[shape, 24]} />
-        <meshBasicMaterial map={sky} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, 0.02]}>
-        <extrudeGeometry args={[shape, { depth: 0.02, bevelEnabled: false, curveSegments: 24 }]} />
-        <meshStandardMaterial color="#ffffff" transparent opacity={0.08} />
-      </mesh>
-      {/* kusen */}
-      <mesh position={[0, -0.32, 0.05]}>
-        <boxGeometry args={[0.06, 2.3, 0.06]} />
-        <Mat color={P.trim} />
-      </mesh>
-      <mesh position={[0, -0.25, 0.05]}>
-        <boxGeometry args={[1.6, 0.06, 0.06]} />
-        <Mat color={P.trim} />
-      </mesh>
-      <mesh position={[0, -1.17, 0.1]}>
-        <boxGeometry args={[1.9, 0.08, 0.22]} />
-        <Mat color={P.trim} />
-      </mesh>
-      <mesh position={[0, 0.4, 0.03]}>
-        <torusGeometry args={[0.82, 0.05, 8, 32, Math.PI]} />
-        <Mat color={P.trim} />
-      </mesh>
-      {[-0.84, 0.84].map((x) => (
-        <mesh key={x} position={[x, -0.35, 0.03]}>
-          <boxGeometry args={[0.07, 1.55, 0.07]} />
-          <Mat color={P.trim} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -1108,9 +1056,9 @@ export function TravelDoor({ glow = 0 }: { glow?: number }) {
   return (
     <group position={[7.97, 0, 1.35]} rotation={[0, -Math.PI / 2, 0]}>
       <Block args={[1.3, 2.48, 0.06]} position={[0, 1.24, 0.02]} color={P.trim} radius={0.02} />
-      <Block args={[1.12, 2.34, 0.05]} position={[0, 1.18, 0.05]} color={P.iris} radius={0.02} />
+      <Block args={[1.12, 2.34, 0.05]} position={[0, 1.18, 0.05]} color={P.berry} radius={0.02} />
       {[0.62, 1.6].map((y) => (
-        <Block key={y} args={[0.84, y === 0.62 ? 0.78 : 0.92, 0.02]} position={[0, y, 0.085]} color="#6A5BC2" radius={0.015} />
+        <Block key={y} args={[0.84, y === 0.62 ? 0.78 : 0.92, 0.02]} position={[0, y, 0.085]} color="#B23D72" radius={0.015} />
       ))}
       <mesh position={[0.42, 1.12, 0.12]}>
         <sphereGeometry args={[0.05, 12, 10]} />
@@ -1181,18 +1129,32 @@ export function FrontWall() {
       {/* dinding depan membelakangi matahari: beri lampu hangat sendiri */}
       <pointLight position={[-2, 4.2, z - 3.2]} intensity={14} distance={11} decay={1.6} color="#FFE2C4" />
       <pointLight position={[4, 4.2, z - 3.2]} intensity={10} distance={10} decay={1.6} color="#FFD8E2" />
-      <mesh position={[0, ROOM.h / 2, z]} rotation={[0, Math.PI, 0]} receiveShadow>
-        <planeGeometry args={[W, ROOM.h]} />
-        <meshStandardMaterial map={wallTex} roughness={0.95} />
-      </mesh>
-      <mesh position={[0, wain / 2, z - 0.03]}>
-        <boxGeometry args={[W, wain, 0.06]} />
-        <Mat color={P.wainscot} rough={0.7} />
-      </mesh>
-      <mesh position={[0, wain + 0.03, z - 0.07]}>
-        <boxGeometry args={[W, 0.07, 0.08]} />
-        <Mat color={P.trim} />
-      </mesh>
+      {/* dinding depan dengan celah pintu ke dapur (x 5.9 … 7.3) */}
+      {[
+        [-ROOM.x, 5.9, 0, ROOM.h],
+        [7.3, ROOM.x, 0, ROOM.h],
+        [5.9, 7.3, 2.5, ROOM.h],
+      ].map(([a, b, y0, y1], i) => (
+        <mesh key={i} position={[(a + b) / 2, (y0 + y1) / 2, z]} rotation={[0, Math.PI, 0]} receiveShadow>
+          <planeGeometry args={[b - a, y1 - y0]} />
+          <meshStandardMaterial map={wallTex} roughness={0.95} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {[
+        [-ROOM.x, 5.9],
+        [7.3, ROOM.x],
+      ].map(([a, b]) => (
+        <group key={a}>
+          <mesh position={[(a + b) / 2, wain / 2, z - 0.03]}>
+            <boxGeometry args={[b - a, wain, 0.06]} />
+            <Mat color={P.wainscot} rough={0.7} />
+          </mesh>
+          <mesh position={[(a + b) / 2, wain + 0.03, z - 0.07]}>
+            <boxGeometry args={[b - a, 0.07, 0.08]} />
+            <Mat color={P.trim} />
+          </mesh>
+        </group>
+      ))}
       {/* rak kubus berisi benang warna-warni */}
       <group position={[-4.6, 2.55, z - 0.22]}>
         <Block args={[2.6, 1.42, 0.36]} color={P.woodLight} radius={0.04} />

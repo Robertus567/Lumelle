@@ -14,14 +14,14 @@ export const FAQS: Faq[] = [
     id: "apa",
     cat: "Mengenal Lumelle",
     q: "Lumelle itu aplikasi apa?",
-    a: "Lumelle adalah ruang kerja online untuk usaha rajut (crochet) rumahan. Di satu tempat kamu bisa mencatat pesanan, menyimpan katalog produk, menghitung harga jual yang adil, memantau stok bahan dan alat, mencatat uang masuk-keluar, membagi pekerjaan ke tim, dan membuat website toko sendiri.",
+    a: "Lumelle adalah ruang kerja online untuk UMKM handmade rumahan, seperti rajut, sulam, makrame, lilin aroma, sabun, atau kerajinan kayu. Di satu tempat kamu bisa mencatat pesanan, menyimpan katalog produk, menghitung harga jual yang adil, memantau stok bahan dan alat, mencatat uang masuk-keluar, membagi pekerjaan ke tim, dan membuat website toko sendiri.",
     keys: ["apa", "aplikasi", "lumelle", "itu", "fungsi", "kegunaan", "tentang"],
   },
   {
     id: "untuk-siapa",
     cat: "Mengenal Lumelle",
     q: "Lumelle cocok untuk siapa?",
-    a: "Untuk pengrajin rajut, crochet, atau kerajinan tangan sejenis yang berjualan dari rumah, baik sendirian maupun bersama beberapa karyawan. Tampilannya dibuat sederhana, ada Mode Mudah dengan huruf lebih besar, jadi tetap nyaman untuk yang belum terbiasa dengan aplikasi.",
+    a: "Untuk pengrajin produk handmade (rajut, jahit, sulam, lilin, sabun, kayu, gerabah, manik-manik, dan sejenisnya) yang berjualan dari rumah, baik sendirian maupun bersama beberapa karyawan. Tampilannya dibuat sederhana, ada Mode Mudah dengan huruf lebih besar, jadi tetap nyaman untuk yang belum terbiasa dengan aplikasi.",
     keys: ["cocok", "siapa", "pengrajin", "umkm", "pemula", "ibu", "rumahan"],
   },
   {
@@ -79,7 +79,7 @@ export const FAQS: Faq[] = [
     id: "kapasitas",
     cat: "Pesanan & tim",
     q: "Bagaimana Lumelle tahu pesanan bisa selesai tepat waktu?",
-    a: "Dari jam kerja yang kamu isi di Pengaturan (jam per hari dan hari per minggu) dan perkiraan lama merajut tiap pesanan. Lumelle menyusun antrean dari tenggat terdekat lalu memperkirakan tanggal selesai. Kalau ada yang berisiko terlambat, kamu diberi tanda sejak awal.",
+    a: "Dari jam kerja yang kamu isi di Pengaturan (jam per hari dan hari per minggu) dan perkiraan lama pengerjaan tiap pesanan. Lumelle menyusun antrean dari tenggat terdekat lalu memperkirakan tanggal selesai. Kalau ada yang berisiko terlambat, kamu diberi tanda sejak awal.",
     keys: ["tepat", "waktu", "terlambat", "tenggat", "deadline", "kapasitas", "jadwal", "selesai", "antrean"],
   },
   {
@@ -101,7 +101,7 @@ export const FAQS: Faq[] = [
     id: "foto",
     cat: "Produk & harga",
     q: "Apa itu isi otomatis dari foto?",
-    a: "Saat menambah produk, pilih foto karyamu lalu tekan Isi otomatis. AI melihat foto dan menuliskan nama, kategori, deskripsi, warna, kata kunci, cara merawat, dan perkiraan lama merajut. Kamu tinggal memeriksa, mengisi harga, lalu menyimpan.",
+    a: "Saat menambah produk, pilih foto karyamu lalu tekan Isi otomatis. AI melihat foto dan menuliskan nama, kategori, deskripsi, warna, kata kunci, cara merawat, dan perkiraan lama pengerjaan. Kamu tinggal memeriksa, mengisi harga, lalu menyimpan.",
     keys: ["foto", "otomatis", "isi", "gambar", "produk", "deskripsi", "katalog"],
   },
   {
@@ -115,14 +115,14 @@ export const FAQS: Faq[] = [
     id: "harga-adil",
     cat: "Produk & harga",
     q: "Bagaimana cara menghitung harga jual di Harga Adil?",
-    a: "Ada 3 langkah. 1) Isi bahan yang dipakai: ketik santai seperti chat lalu tekan Baca dengan AI, atau tambah baris sendiri. 2) Isi berapa buah yang jadi dan lama merajut per buah. 3) Atur upah per jam, biaya kecil lain (listrik, kemasan), dan keuntungan. Hasilnya langsung muncul: modal per buah, saran harga eceran, dan harga grosir. Simpan ke produk yang sudah ada atau jadikan produk baru.",
+    a: "Ada 3 langkah. 1) Isi bahan yang dipakai: ketik santai seperti chat lalu tekan Baca dengan AI, atau tambah baris sendiri. 2) Isi berapa buah yang jadi dan lama pengerjaan per buah. 3) Atur upah per jam, biaya kecil lain (listrik, kemasan), dan keuntungan. Hasilnya langsung muncul: modal per buah, saran harga eceran, dan harga grosir. Simpan ke produk yang sudah ada atau jadikan produk baru.",
     keys: ["harga", "adil", "hitung", "hpp", "modal", "jual", "untung", "upah", "margin"],
   },
   {
     id: "upah",
     cat: "Produk & harga",
-    q: "Kenapa upah merajut ikut dihitung?",
-    a: "Karena waktu merajut adalah kerja. Banyak pengrajin hanya menghitung harga benang sehingga tanpa sadar rugi tenaga. Harga Adil memasukkan upah per jam supaya harga jualmu membayar bahan sekaligus tenagamu.",
+    q: "Kenapa upah kerja ikut dihitung?",
+    a: "Karena waktu membuat karya adalah kerja. Banyak pengrajin hanya menghitung harga bahan sehingga tanpa sadar rugi tenaga. Harga Adil memasukkan upah per jam supaya harga jualmu membayar bahan sekaligus tenagamu.",
     keys: ["upah", "tenaga", "kenapa", "rugi", "gaji", "jam"],
   },
   // Stok & keuangan
@@ -130,7 +130,7 @@ export const FAQS: Faq[] = [
     id: "persediaan",
     cat: "Stok & keuangan",
     q: "Apa bedanya bahan dan alat di Persediaan?",
-    a: "Bahan habis dipakai saat membuat produk (benang, dakron, mata boneka). Alat dipakai berulang (hakpen, gunting, kotak kemasan). Keduanya bisa diberi batas aman. Kalau stok sama atau di bawah batas itu, barang ditandai hampir habis.",
+    a: "Bahan habis dipakai saat membuat produk (benang, kain, lilin, kemasan). Alat dipakai berulang (gunting, jarum, cetakan, kuas). Keduanya bisa diberi batas aman. Kalau stok sama atau di bawah batas itu, barang ditandai hampir habis.",
     keys: ["bahan", "alat", "persediaan", "stok", "gudang", "benang", "habis"],
   },
   {
@@ -245,18 +245,18 @@ export const FAQS: Faq[] = [
 ];
 
 /** Ringkasan aplikasi untuk instruksi sistem asisten FAQ. */
-export const APP_BRIEF = `Lumelle adalah web app gratis (bukan marketplace, tanpa pembayaran di dalam aplikasi, tanpa potongan) untuk pengrajin crochet/rajut rumahan di Indonesia. Bisa dipakai di browser HP, tablet, dan laptop.
+export const APP_BRIEF = `Lumelle adalah web app gratis (bukan marketplace, tanpa pembayaran di dalam aplikasi, tanpa potongan) untuk pengrajin/UMKM handmade rumahan di Indonesia. Bisa dipakai di browser HP, tablet, dan laptop.
 
 Menu studio:
 - Ringkasan: keadaan toko hari ini (pesanan aktif, antrean kerja dalam minggu, sisa bersih 30 hari, persediaan menipis, tugasku), langkah awal untuk pemilik baru, saran mingguan AI (khusus pemilik).
-- Pesanan: daftar dengan tab per tahap (Baru, Dirajut, Siap kirim, Selesai), cari, tandai lunas (otomatis masuk Keuangan), chat WhatsApp pembeli, perkiraan tanggal selesai dari jam kerja, "Baca dari chat" (AI merapikan chat WA jadi kartu pesanan). Pesanan dari formulir website masuk otomatis.
-- Produk: katalog dengan foto (memenuhi kotak), cari & saring kategori, "Isi otomatis" dari foto (AI menulis nama, kategori, deskripsi, warna, kata kunci, lama merajut), kategori bisa ditambah sendiri dan tersimpan per akun, stok, tampil/sembunyi di website, modal per buah (hanya untuk yang berhak).
-- Harga Adil: 3 langkah (bahan; jumlah jadi & lama merajut; upah per jam, biaya kecil lain %, untung %). Bahan bisa diketik santai lalu dibaca AI atau tanpa AI, atau diambil dari Persediaan. Hasil: modal per buah, saran harga eceran, harga grosir/titip, status dibanding harga sekarang (rugi/tipis/sehat). Simpan ke produk lama atau buat produk baru dengan kategori.
-- Persediaan (dulu Gudang Benang): bahan dan alat, satuan bisa ditambah sendiri, batas aman, tombol -/+ dan Ubah, Beli/kulakan yang otomatis jadi pengeluaran Keuangan.
+- Pesanan: daftar dengan tab per tahap (Baru, Dikerjakan, Siap kirim, Selesai), cari, tandai lunas (otomatis masuk Keuangan), chat WhatsApp pembeli, perkiraan tanggal selesai dari jam kerja, "Baca dari chat" (AI merapikan chat WA jadi kartu pesanan). Pesanan dari formulir website masuk otomatis.
+- Produk: katalog dengan foto (memenuhi kotak), cari & saring kategori, "Isi otomatis" dari foto (AI menulis nama, kategori, deskripsi, warna, kata kunci, lama pengerjaan), kategori bisa ditambah sendiri dan tersimpan per akun, stok, tampil/sembunyi di website, modal per buah (hanya untuk yang berhak).
+- Harga Adil: 3 langkah (bahan; jumlah jadi & lama pengerjaan; upah per jam, biaya kecil lain %, untung %). Bahan bisa diketik santai lalu dibaca AI atau tanpa AI, atau diambil dari Persediaan. Hasil: modal per buah, saran harga eceran, harga grosir/titip, status dibanding harga sekarang (rugi/tipis/sehat). Simpan ke produk lama atau buat produk baru dengan kategori.
+- Persediaan: bahan dan alat, satuan bisa ditambah sendiri, batas aman, tombol -/+ dan Ubah, Beli/kulakan yang otomatis jadi pengeluaran Keuangan.
 - Keuangan: filter 3 hari, 1 minggu, bulan ini, 1 bulan (mengikuti kalender), 1 tahun, atau tanggal sendiri; grafik batang masuk/keluar dengan tabel; per kategori; perbandingan periode sebelumnya; catat/ubah/hapus transaksi dengan kategori.
 - Website Toko: editor terpisah layar penuh. Sidebar: Widget (14 jenis: Sampul, Pengumuman, Tentang Kami, Teks Bebas, Keunggulan, Angka Toko, Proses Pembuatan, Katalog, Galeri Foto, Kata Pembeli, Ajakan, Formulir Pesan, Tanya Jawab, Kontak), Susunan (seret urutan), Ubah isi, Tema (4 tema). Seret widget ke kanvas, seret untuk mengurutkan, ketik langsung di kanvas (sinkron dengan sidebar), pratinjau Laptop/Tablet/HP, urungkan/ulangi, simpan otomatis, AI penulis sampul & cerita, Terbitkan dengan alamat /s/nama-toko. Toko terbit muncul di halaman Jelajah.
 - Tim & Tugas: tab Tugasku (tugas sendiri dengan tenggat, kontak pembeli, catatan; tombol Mulai kerjakan & Tandai selesai) dan Kelola pengerjaan (pemilik atau yang diberi akses): bagi pesanan ke anggota per jumlah pcs dengan tenggat & catatan, saring pesanan, Rekap per orang (pesanan selesai, pcs, nilai pekerjaan, persen tepat waktu). Semua bagian selesai → pesanan otomatis Siap kirim.
-- Kelola Pengguna (khusus pemilik): buat akun karyawan dengan username & kata sandi, centang akses per fitur (contoh pilihan cepat: Perajut, Admin pesanan, Wakil pemilik), nonaktifkan atau hapus akun.
+- Kelola Pengguna (khusus pemilik): buat akun karyawan dengan username & kata sandi, centang akses per fitur (contoh pilihan cepat: Pengrajin, Admin pesanan, Wakil pemilik), nonaktifkan atau hapus akun.
 - Pengaturan: akun sendiri & ganti kata sandi, Mode Mudah (huruf besar), efek suara, profil toko (nama, kota, slogan, WhatsApp, Instagram), jam kerja per hari, hari kerja per minggu, upah per jam, pemakaian AI.
 
 Tampilan studio: Ruang 3D (setiap fitur adalah benda; klik benda → kamera mendekat → tombol Buka membuka panel lebar; fitur tanpa akses digembok) atau tampilan 2D biasa. Mode lihat semua dan Mode jalan (laptop: W A S D/panah + seret mouse; HP/tablet: tombol arah di layar). Efek suara bisa dimatikan.
@@ -341,7 +341,7 @@ export function localAnswer(question: string): { answer: string; related: string
   if (!hits.length) {
     return {
       answer:
-        "Hmm, aku belum menemukan jawaban yang pas untuk itu. Secara singkat, Lumelle membantu usaha rajut rumahan mengurus pesanan, katalog produk, harga jual yang adil, stok bahan, keuangan, pembagian tugas tim, dan website toko. Coba tanyakan dengan kata lain, atau pilih salah satu topik di bawah ini.",
+        "Hmm, aku belum menemukan jawaban yang pas untuk itu. Secara singkat, Lumelle membantu UMKM handmade rumahan mengurus pesanan, katalog produk, harga jual yang adil, stok bahan, keuangan, pembagian tugas tim, dan website toko. Coba tanyakan dengan kata lain, atau pilih salah satu topik di bawah ini.",
       related: ["apa", "pesanan", "harga-adil", "website"],
     };
   }

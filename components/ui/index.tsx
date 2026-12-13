@@ -2,8 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, isValidElement } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, X, Sparkles, Leaf, Archive, Volume2, VolumeX, Music2, HelpCircle, ChevronDown, Plus, Check, Trash2 } from "lucide-react";
 import { play, sfxEnabled, setSfxEnabled } from "@/lib/client/sfx";
+import { musicEnabled, setMusicEnabled, startMusic, stopMusic } from "@/lib/client/music";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -22,7 +23,7 @@ const CHAIN: [number, number, number][] = [
 ];
 
 /**
- * Logo Lumelle: huruf "L" dari rantai tusukan crochet (tusukan pertama setiap perajut),
+ * Logo Lumelle: huruf "L" dari rantai tusukan crochet (simpul pertama dalam kerajinan tangan),
  * ujung benangnya melengkung naik menjadi kilau cahaya ("lume" = cahaya).
  */
 export function LogoMark({ size = 34, className }: { size?: number; className?: string }) {
@@ -482,6 +483,60 @@ export function SoundToggle({ className }: { className?: string }) {
       className={cx("btn btn-ghost btn-sm btn-icon", className)}
     >
       {on ? <Volume2 size={18} /> : <VolumeX size={18} />}
+    </button>
+  );
+}
+
+/* ---------- Musik lofi ruang kerja ---------- */
+/**
+ * Pasang sekali di ruang kerja: musik mulai setelah sentuhan/klik pertama (aturan autoplay browser),
+ * berhenti saat keluar dari ruang kerja, dan jeda saat tab disembunyikan.
+ */
+export function StudioMusic() {
+  useEffect(() => {
+    let armed = true;
+    const go = () => {
+      if (!armed) return;
+      armed = false;
+      startMusic();
+    };
+    const vis = () => (document.hidden ? stopMusic(0.3) : musicEnabled() && !armed && startMusic());
+    const pref = () => (musicEnabled() ? ((armed = false), startMusic()) : stopMusic());
+    window.addEventListener("pointerdown", go, { once: true });
+    window.addEventListener("keydown", go, { once: true });
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("lumelle-music", pref);
+    return () => {
+      window.removeEventListener("pointerdown", go);
+      window.removeEventListener("keydown", go);
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("lumelle-music", pref);
+      stopMusic(0.6);
+    };
+  }, []);
+  return null;
+}
+
+export function MusicToggle({ className }: { className?: string }) {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    setOn(musicEnabled());
+    const f = () => setOn(musicEnabled());
+    window.addEventListener("lumelle-music", f);
+    return () => window.removeEventListener("lumelle-music", f);
+  }, []);
+  return (
+    <button
+      type="button"
+      onClick={() => setMusicEnabled(!on)}
+      data-sfx="toggle"
+      aria-pressed={on}
+      aria-label={on ? "Matikan musik" : "Nyalakan musik"}
+      title={on ? "Matikan musik lofi" : "Nyalakan musik lofi"}
+      className={cx("btn btn-ghost btn-sm btn-icon relative", className)}
+    >
+      <Music2 size={17} />
+      {!on && <span aria-hidden className="pointer-events-none absolute h-[2px] w-5 rotate-45 rounded-full bg-current" />}
     </button>
   );
 }

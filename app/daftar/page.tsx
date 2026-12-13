@@ -8,7 +8,7 @@ export const metadata = { title: "Daftar" };
 export default async function Daftar() {
   if (await getActor()) redirect("/studio");
   return (
-    <AuthShell title="Buka studio rajutmu" desc="Gratis. Tidak perlu kartu atau rekening, tidak ada potongan penjualan.">
+    <AuthShell title="Buka studio handmade-mu" desc="Gratis. Tidak perlu kartu atau rekening, tidak ada potongan penjualan.">
       <RegisterForm />
     </AuthShell>
   );

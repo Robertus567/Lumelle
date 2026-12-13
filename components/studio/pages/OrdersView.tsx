@@ -30,8 +30,8 @@ import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx, Ho
 import { useAccess } from "../access";
 
 export const STAGES: { key: OrderStatus; label: string; short: string; color: string; next?: string }[] = [
-  { key: "baru", label: "Baru masuk", short: "Baru", color: "#D9534F", next: "Mulai dirajut" },
-  { key: "dikerjakan", label: "Sedang dirajut", short: "Dirajut", color: "#E09A2D", next: "Tandai siap kirim" },
+  { key: "baru", label: "Baru masuk", short: "Baru", color: "#D9534F", next: "Mulai dikerjakan" },
+  { key: "dikerjakan", label: "Sedang dikerjakan", short: "Dikerjakan", color: "#E09A2D", next: "Tandai siap kirim" },
   { key: "siap", label: "Siap kirim", short: "Siap", color: "#1E7C74", next: "Tandai selesai" },
   { key: "selesai", label: "Selesai", short: "Selesai", color: "#23794A" },
 ];
@@ -128,7 +128,7 @@ export function OrdersView({
         id="pesanan"
         steps={[
           <>Tekan <b>Pesanan baru</b>, atau <b>Tempel chat</b> pembeli dan biarkan AI mengisi formulirnya.</>,
-          <>Setiap pesanan punya 4 tahap. Tekan tombol <b>Mulai dirajut</b>, <b>Tandai siap kirim</b>, lalu <b>Tandai selesai</b> saat pekerjaan maju.</>,
+          <>Setiap pesanan punya 4 tahap. Tekan tombol <b>Mulai dikerjakan</b>, <b>Tandai siap kirim</b>, lalu <b>Tandai selesai</b> saat pekerjaan maju.</>,
           <>Centang <b>Lunas</b> saat pembeli sudah bayar. Uangnya otomatis tercatat di Keuangan.</>,
         ]}
       />

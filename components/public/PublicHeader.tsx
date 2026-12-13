@@ -17,7 +17,7 @@ export function PublicFooter() {
         <div>
           <Logo light />
           <p className="mt-4 max-w-sm text-[0.98rem] leading-relaxed text-white/75">
-            Ruang kerja online untuk usaha rajut rumahan: pesanan, harga, stok, uang, tim, dan website toko di satu tempat.
+            Ruang kerja online untuk UMKM handmade: pesanan, harga, stok, uang, tim, dan website toko di satu tempat.
           </p>
         </div>
         <div>

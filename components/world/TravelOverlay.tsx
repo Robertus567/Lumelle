@@ -26,24 +26,24 @@ function Flight({ onDone, reverse }: { onDone: () => void; reverse?: boolean }) 
     () => ({
       pos: new THREE.CatmullRomCurve3(
         [
-          [HOME[0] + 7, 6, HOME[2] + 14],
-          [HOME[0] + 9, 34, HOME[2] + 30],
-          [4, 58, 4],
-          [0, 62, -50],
-          [0, 40, -100],
-          [0, 12, MALL_Z + 34],
+          [HOME[0] + 3, 7, HOME[2] + 10],
+          [HOME[0] + 2, 32, HOME[2] + 26],
+          [6, 62, 0],
+          [0, 64, -30],
+          [0, 44, -40],
+          [0, 24, MALL_Z + 100],
         ].map((p) => new THREE.Vector3(...p)),
         false,
         "centripetal"
       ),
       look: new THREE.CatmullRomCurve3(
         [
-          [HOME[0], 4, HOME[2]],
-          [HOME[0], 0, HOME[2] - 2],
-          [0, 0, -30],
-          [0, 0, -95],
-          [0, 4, MALL_Z],
-          [0, 8, MALL_Z + 10],
+          [HOME[0] - 1, 3, HOME[2]],
+          [HOME[0], 0, HOME[2] - 4],
+          [0, 0, -40],
+          [0, 6, -110],
+          [0, 13, MALL_Z + 4],
+          [0, 12, MALL_Z - 6],
         ].map((p) => new THREE.Vector3(...p)),
         false,
         "centripetal"
@@ -56,7 +56,7 @@ function Flight({ onDone, reverse }: { onDone: () => void; reverse?: boolean }) 
     // pakai jam asli: di perangkat lambat, frame dilewati, durasi tetap singkat
     const now = performance.now();
     if (!start.current) start.current = now;
-    const u = Math.min(1, (now - start.current) / 1000 / FLIGHT);
+    const u = THREE.MathUtils.clamp((now - start.current) / 1000 / FLIGHT, 0, 1);
     // dua "dorongan" ala sinematik: cepat naik, melayang, lalu menukik (dibalik saat pulang)
     const k = reverse ? 1 - smooth(u) : smooth(u);
     camera.position.copy(path.pos.getPoint(k));
@@ -64,12 +64,17 @@ function Flight({ onDone, reverse }: { onDone: () => void; reverse?: boolean }) 
     const cam = camera as THREE.PerspectiveCamera;
     cam.fov = 50 + Math.sin(Math.PI * u) * 12;
     cam.updateProjectionMatrix();
-    if (u > 0.36 && !cues.current[0]) {
+    // suara perjalanan: lepas landas → angin di atas kota → menukik
+    if (!cues.current[0]) {
       cues.current[0] = 1;
-      play("whoosh");
+      play("takeoff");
     }
-    if (u > 0.68 && !cues.current[1]) {
+    if (u > 0.28 && !cues.current[1]) {
       cues.current[1] = 1;
+      play("fly");
+    }
+    if (u > 0.74 && !cues.current[2]) {
+      cues.current[2] = 1;
       play("whoosh");
     }
     if (u >= 1 && !done.current) {
@@ -111,7 +116,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
     if (phase === "mall") return;
     flightDone.current = true;
     setFlash((f) => f + 1);
-    play("chime");
+    play("arrive");
     setPhase("mall");
   };
 
@@ -124,6 +129,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
     } else onClose();
   };
   const home = () => {
+    play("home");
     setShow(false);
     window.setTimeout(onClose, 450);
   };
@@ -160,11 +166,11 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
         <>
           <Canvas
             dpr={Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio, 1.5)}
-            camera={{ fov: 50, near: 0.5, far: 900, position: [0, 12, MALL_Z + 34] }}
+            camera={{ fov: 50, near: 0.5, far: 1000, position: [0, 24, MALL_Z + 100] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
           >
             <color attach="background" args={["#BFE4FF"]} />
-            <fog attach="fog" args={["#D3ECFF", 110, 420]} />
+            <fog attach="fog" args={["#D3ECFF", 150, 560]} />
             <hemisphereLight args={["#FFFFFF", "#E9F1DC", 1.5]} />
             <ambientLight intensity={0.25} />
             <directionalLight position={[60, 120, 40]} intensity={1.8} color="#FFF3DC" />

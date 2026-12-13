@@ -29,8 +29,8 @@ import { HomeRoom } from "@/components/public/HomeRoom";
 const FEATURES = [
   { icon: ClipboardList, color: "#9B2C5E", title: "Pesanan", body: "Semua pesanan dari chat, website, dan catatan sendiri ada di satu daftar. Kelihatan mana yang harus dikerjakan dulu." },
   { icon: ShoppingBag, color: "#3E7CC2", title: "Produk", body: "Katalog karyamu dengan foto. Tinggal foto, detailnya bisa diisi otomatis oleh AI." },
-  { icon: Scale, color: "#D9841C", title: "Harga Adil", body: "Hitung harga jual dari bahan, lama merajut, dan untung. Tenagamu ikut dibayar, tidak rugi diam-diam." },
-  { icon: Boxes, color: "#5B4BB5", title: "Persediaan", body: "Catat benang, bahan, dan alat. Diberi tanda kalau hampir habis, belanjanya langsung tercatat." },
+  { icon: Scale, color: "#D9841C", title: "Harga Adil", body: "Hitung harga jual dari bahan, lama pengerjaan, dan untung. Tenagamu ikut dibayar, tidak rugi diam-diam." },
+  { icon: Boxes, color: "#5B4BB5", title: "Persediaan", body: "Catat bahan baku, kemasan, dan alat. Diberi tanda kalau hampir habis, belanjanya langsung tercatat." },
   { icon: Wallet, color: "#1E7C74", title: "Keuangan", body: "Uang masuk dan keluar beserta grafiknya. Lihat per minggu, per bulan, atau setahun." },
   { icon: ListChecks, color: "#6A4FB0", title: "Tim & Tugas", body: "Bagi pesanan ke karyawan, lengkap dengan tenggat dan kontak pembeli. Pantau siapa mengerjakan apa." },
   { icon: Globe, color: "#E8708F", title: "Website Toko", body: "Bikin website toko sendiri dengan seret-taruh. Pembeli bisa langsung memesan dari sana." },
@@ -54,13 +54,13 @@ export default function Home() {
           <div className="relative mx-auto grid max-w-6xl gap-12 px-5 pt-12 pb-20 md:px-8 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:pt-20 lg:pb-28">
             <div className="rise">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-[0.92rem] font-semibold text-berry-deep shadow-[var(--shadow-1)]">
-                <span className="h-2 w-2 rounded-full bg-grad" /> Untuk usaha rajut & crochet rumahan
+                <span className="h-2 w-2 rounded-full bg-grad" /> Untuk UMKM handmade & kerajinan rumahan
               </p>
               <h1 className="font-display text-[2.6rem] leading-[1.04] text-ink sm:text-[3.4rem] lg:text-[4rem]">
-                Urus toko rajutmu dari <span className="text-grad">satu tempat</span>, tanpa ribet.
+                Urus usaha handmade-mu dari <span className="text-grad">satu tempat</span>, tanpa ribet.
               </h1>
               <p className="mt-6 max-w-xl text-[1.13rem] leading-relaxed text-ink-2">
-                Catat pesanan, hitung harga jual yang tidak bikin rugi, pantau benang, bagi tugas ke tim, sampai punya website toko sendiri. Ada AI yang siap membantu, dan semuanya gratis.
+                Catat pesanan, hitung harga jual yang tidak bikin rugi, pantau bahan, bagi tugas ke tim, sampai punya website toko sendiri. Ada AI yang siap membantu, dan semuanya gratis.
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-3">
                 <form action={loginDemo}>
@@ -178,7 +178,7 @@ export default function Home() {
             <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-end">
               <div>
                 <p className="eyebrow text-white/80">Coba langsung di sini</p>
-                <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Masuk ke ruang rajut 3D, tanpa daftar</h2>
+                <h2 className="mt-2 font-display text-[2.2rem] leading-tight sm:text-[2.8rem]">Masuk ke ruang kerja 3D, tanpa daftar</h2>
                 <p className="mt-4 max-w-xl text-[1.08rem] leading-relaxed text-white/85">
                   Setiap fitur adalah benda di ruangan ini. Klik salah satunya, lalu tekan <b>Coba</b>. Kamu akan masuk ke toko contoh milikmu sendiri, bebas diutak-atik, dan bisa kembali ke Beranda kapan saja.
                 </p>
@@ -208,7 +208,7 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-5 py-20 md:px-8">
           <div className="relative overflow-hidden rounded-[32px] bg-grad p-8 text-white shadow-[var(--shadow-3)] sm:p-12">
             <div className="pointer-events-none absolute -right-16 -bottom-20 h-72 w-72 rounded-full bg-white/15 blur-2xl" />
-            <h2 className="max-w-2xl font-display text-[2.1rem] leading-tight sm:text-[2.7rem]">Siap merapikan usaha rajutmu?</h2>
+            <h2 className="max-w-2xl font-display text-[2.1rem] leading-tight sm:text-[2.7rem]">Siap merapikan usaha handmade-mu?</h2>
             <ul className="mt-5 grid gap-2 text-[1.02rem] text-white/90 sm:grid-cols-2">
               {["Gratis, tanpa potongan penjualan", "Coba dulu di toko contoh", "Bisa dipakai bersama karyawan", "Tetap jalan walau AI sedang sibuk"].map((t) => (
                 <li key={t} className="flex items-center gap-2">

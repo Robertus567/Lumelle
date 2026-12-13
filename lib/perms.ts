@@ -68,7 +68,7 @@ export const FEATURE_PERMS: FeatureDef[] = [
     desc: "Stok bahan dan alat kerja.",
     perms: [
       { key: "persediaan.lihat", label: "Melihat stok bahan dan alat" },
-      { key: "persediaan.pakai", label: "Mengurangi atau menambah jumlah stok", hint: "Misal setelah memakai 2 gulung benang", needs: "persediaan.lihat" },
+      { key: "persediaan.pakai", label: "Mengurangi atau menambah jumlah stok", hint: "Misal setelah memakai 2 meter kain", needs: "persediaan.lihat" },
       { key: "persediaan.kelola", label: "Menambah, mengubah, dan menghapus barang", needs: "persediaan.lihat" },
       { key: "persediaan.kulakan", label: "Mencatat kulakan (otomatis jadi pengeluaran)", needs: "persediaan.lihat" },
     ],

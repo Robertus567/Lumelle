@@ -51,3 +51,54 @@ export const EXTRA_BLOCKS: [number, number, number][] = [
   [1.8, 5.55, 0.9],
   [-0.2, 4.15, 0.65],
 ];
+
+/* ---------- Ruangan tambahan (hanya di mode jalan) ---------- */
+/** Kotak ruangan: x0..x1, z0..z1 (meter). Pintu = celah di dinding yang menyambung ke ruang tamu. */
+export type SideRoom = {
+  key: "kamar" | "mandi" | "dapur";
+  name: string;
+  box: [number, number, number, number];
+  /** pintu: dinding x tetap ("x") atau z tetap ("z"), posisi dinding, dan rentang celah */
+  door: { axis: "x" | "z"; at: number; from: number; to: number };
+};
+export const ROOM_H2 = 3.4; // plafon ruangan tambahan
+export const DOOR_H = 2.5;
+export const SIDE_ROOMS: SideRoom[] = [
+  { key: "kamar", name: "Kamar tidur", box: [-14, -8, 0.8, 6.4], door: { axis: "x", at: -8, from: 3.4, to: 5.0 } },
+  { key: "mandi", name: "Kamar mandi", box: [8, 12, 2.2, 6.4], door: { axis: "x", at: 8, from: 3.6, to: 5.0 } },
+  { key: "dapur", name: "Dapur", box: [2.6, 11, 6.4, 11.4], door: { axis: "z", at: 6.4, from: 5.9, to: 7.3 } },
+];
+
+/** Area yang boleh dilewati kamera saat berjalan (x0, x1, z0, z1), sudah termasuk jarak aman dari dinding. */
+export const WALK_ZONES: [number, number, number, number][] = (() => {
+  const m = 0.45;
+  const z: [number, number, number, number][] = [[-ROOM.x + 0.55, ROOM.x - 0.55, ROOM.zBack + 0.6, ROOM.zFront - 0.3]];
+  for (const r of SIDE_ROOMS) {
+    const [x0, x1, z0, z1] = r.box;
+    z.push([x0 + m, x1 - m, z0 + m, z1 - m]);
+    const d = r.door;
+    if (d.axis === "x") z.push([d.at - 0.9, d.at + 0.9, d.from + 0.32, d.to - 0.32]);
+    else z.push([d.from + 0.32, d.to - 0.32, d.at - 0.9, d.at + 0.9]);
+  }
+  return z;
+})();
+
+/** Perabot di ruangan tambahan yang tidak boleh ditembus (x, z, jari-jari). */
+export const SIDE_BLOCKS: [number, number, number][] = [
+  [-12.6, 3.1, 1.2], // ranjang
+  [-12.6, 4.1, 1.2],
+  [-9.8, 1.2, 0.85], // lemari
+  [-8.65, 6.0, 0.4], // tanaman
+  [10.95, 2.95, 0.95], // pancuran
+  [11.45, 5.6, 0.55], // kloset
+  [9.2, 2.5, 0.6], // wastafel
+  [8.55, 6.0, 0.35],
+  [3.6, 11.1, 0.75], // kitchen set
+  [5.4, 11.1, 0.75],
+  [7.2, 11.1, 0.75],
+  [9.0, 11.1, 0.75],
+  [10.2, 11.1, 0.75],
+  [10.5, 7.4, 0.7], // kulkas
+  [6.8, 8.6, 1.35], // meja makan
+  [3.15, 7.0, 0.4],
+];

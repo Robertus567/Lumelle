@@ -1,11 +1,13 @@
-# Lumelle: studio digital untuk UMKM crochet
+# Lumelle: studio digital untuk UMKM handmade
 
 > Techcomfest 2027 · Web App Development · **Subtema 2: Economy & Digital Empowerment (SDG 8)**
 > "Digitalisasi UMKM dan sektor kreatif melalui aplikasi web untuk memperluas akses pasar,
 > meningkatkan efisiensi operasional, dan mendorong pertumbuhan ekonomi lokal yang inklusif."
 
 Lumelle **bukan marketplace**. Tidak ada pembayaran di dalam aplikasi dan tidak ada potongan.
-Lumelle adalah ruang kerja untuk usaha rajut rumahan. Di sana pemilik dan timnya mencatat pesanan,
+Lumelle adalah ruang kerja untuk **UMKM handmade**: usaha kerajinan tangan rumahan seperti rajut dan
+crochet, sulam, makrame, batik tulis, lilin aroma, sabun, kerajinan kayu, gerabah, hingga aksesori
+manik-manik. Di sana pemilik dan timnya mencatat pesanan,
 menghitung harga yang adil, memantau bahan dan uang, membagi pekerjaan, lalu menerbitkan website
 toko sendiri. Pembeli menghubungi toko langsung lewat WhatsApp atau formulir pesanan.
 
@@ -55,10 +57,31 @@ kamera mendekat, lalu tekan **Buka** untuk membuka panel fiturnya. Mode **Jalan*
 W A S D / panah dan seret mouse di laptop, tombol arah di HP. Tampilan 2D tersedia untuk
 perangkat yang tidak mendukung WebGL atau bagi yang lebih suka tampilan biasa.
 
+Di mode jalan ada **kamar tidur, kamar mandi, dan dapur** yang bisa dimasuki; semua fitur tetap
+berada di ruang tamu, dan mode Lihat semua tetap fokus ke ruang tamu. Pintu **Pergi ke tokomu**
+membawa kamera terbang dari rumah, melewati perumahan, ruko, sekolah, masjid, dan pusat kota,
+sampai ke mall **Plaza Kriya** (lengkap dengan efek suara perjalanan), lalu pulang lagi.
+
+### Suara dan musik
+
+Efek suara disintesis langsung dengan Web Audio (tanpa file audio). Saat masuk ruang kerja,
+diputar **musik lofi orisinal** yang dikarang oleh kode (`lib/client/music.ts`): progresi akor, bas, drum, melodi pentatonik, dan desis piringan hitam
+dibangkitkan dari osilator dan derau, jadi tidak ada lagu, sampel, atau musik AI milik pihak lain.
+Musik dan efek suara masing-masing bisa dimatikan dari tombol di bilah atas.
+
+### Objek 3D di halaman profil
+
+Setiap halaman profil punya objek 3D interaktif yang ringan dan hanya dimuat saat terlihat:
+ruang kerja 3D di Beranda, meja putar karya handmade di Tentang (seret untuk memutar, ketuk
+karyanya), tanda tanya 3D di FAQ, mall dan etalase toko di Jelajah, serta logo rantai simpul 3D
+di halaman Masuk dan Daftar. Semua model dibuat dari bentuk dasar three.js oleh kode sendiri.
+
 ## Identitas visual
 
-Logo Lumelle adalah huruf **L dari rantai tusukan crochet** (tusukan pertama yang dipelajari setiap
-perajut). Ujung benangnya melengkung naik menjadi **kilau cahaya**, karena "lume" berarti cahaya.
+Logo Lumelle adalah huruf **L dari rangkaian simpul tangan**, lambang karya yang dibuat satu per satu
+oleh pengrajin. Ujungnya melengkung naik menjadi **kilau cahaya**, karena "lume" berarti cahaya.
+Toko contoh (Looma, Veloop, Purlie, Knotté, Mochi Yarn, Hookia) memakai karya benang supaya demo
+terasa hidup, tetapi semua fitur berlaku untuk jenis kerajinan apa pun.
 Palet "Mulberry & Marigold" (berry, rose, marigold, teal, iris, sky) dengan huruf Gloock dan Figtree.
 Semua ilustrasi produk, ruang 3D, dan template website dibuat sendiri, tanpa aset pihak ketiga.
 

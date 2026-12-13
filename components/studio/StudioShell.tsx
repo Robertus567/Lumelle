@@ -27,7 +27,7 @@ import {
   Store,
 } from "lucide-react";
 import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
-import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, Badge } from "@/components/ui";
+import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
 import { play } from "@/lib/client/sfx";
@@ -127,6 +127,7 @@ export function StudioShell({
   return (
     <AccessProvider value={access}>
       <ToastProvider>
+        <StudioMusic />
         {view === "3d" ? (
           <Shell3D shop={shop} access={access} station={station} items={items} locked={locked} badges={badges} notes={notes} onView={changeView} onTravel={startTravel} traveling={travel}>
             {children}
@@ -338,7 +339,7 @@ const TOUR_3D = [
 const TOUR_2D = [
   { t: "Selamat datang di Lumelle", d: "Menu di kiri berisi semua fitur yang boleh kamu buka. Mulai dari Ringkasan untuk melihat keadaan toko hari ini." },
   { t: "Petunjuk di setiap halaman", d: "Setiap fitur punya kotak \"Cara pakai\" berisi langkah singkat. Bisa dilipat kalau sudah paham." },
-  { t: "Coba ruang kerja 3D", d: "Tekan 3D di kanan atas untuk masuk ke ruangan rajut. Benda-bendanya mewakili fitur yang sama." },
+  { t: "Coba ruang kerja 3D", d: "Tekan 3D di kanan atas untuk masuk ke ruang kerja. Benda-bendanya mewakili fitur yang sama." },
 ];
 
 function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () => void }) {
@@ -476,6 +477,7 @@ function Shell2D({
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ViewToggle view="2d" onView={onView} size="sm" />
+            <MusicToggle />
             <SoundToggle className="hidden sm:inline-flex" />
             <button className="btn btn-ghost btn-sm btn-icon" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
               <HelpCircle size={18} />
@@ -705,6 +707,7 @@ function Shell3D({
               ]}
             />
             {!mobile && <ViewToggle view="3d" onView={onView} size="sm" />}
+            <MusicToggle className="border-transparent bg-transparent" />
             {!mobile && <SoundToggle className="border-transparent bg-transparent" />}
             <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
               <HelpCircle size={18} />
@@ -842,6 +845,7 @@ function Shell3D({
               <div className="my-4 flex flex-wrap items-center gap-2">
                 <ViewToggle view="3d" onView={onView} size="sm" />
                 <SoundToggle />
+                <MusicToggle />
               </div>
               <ul className="grid grid-cols-2 gap-2">
                 {items.map((n) => (

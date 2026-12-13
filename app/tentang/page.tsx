@@ -2,22 +2,23 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, HeartHandshake, NotebookPen, Calculator, Users, Store, ShieldCheck, Leaf, Accessibility, Smartphone, Sparkles } from "lucide-react";
 import { PublicHeader, PublicFooter } from "@/components/public/PublicHeader";
+import { Showpiece } from "@/components/public/Showpiece";
 
 export const metadata: Metadata = {
   title: "Tentang Lumelle",
-  description: "Lumelle adalah ruang kerja online gratis untuk usaha rajut dan crochet rumahan: pesanan, harga adil, stok, keuangan, tim, dan website toko.",
+  description: "Lumelle adalah ruang kerja online gratis untuk UMKM handmade: pesanan, harga adil, stok, keuangan, tim, dan website toko.",
 };
 
 const PROBLEMS = [
   { icon: NotebookPen, color: "#9B2C5E", title: "Catatan tercecer", body: "Pesanan tersebar di chat, buku, dan ingatan. Ada yang terlupa atau terlambat dikirim." },
-  { icon: Calculator, color: "#D9841C", title: "Harga asal tebak", body: "Banyak pengrajin hanya menghitung harga benang, sehingga waktu merajut berjam-jam tidak dibayar." },
+  { icon: Calculator, color: "#D9841C", title: "Harga asal tebak", body: "Banyak pengrajin hanya menghitung harga bahan, sehingga waktu berjam-jam membuat karya tidak ikut dibayar." },
   { icon: Users, color: "#5B4BB5", title: "Susah kerja bareng", body: "Saat pesanan banyak, sulit membagi kerja dan memantau siapa mengerjakan bagian mana." },
   { icon: Store, color: "#1E7C74", title: "Sulit ditemukan", body: "Tanpa website sendiri, toko hanya dikenal lewat teman dan media sosial." },
 ];
 
 const HOW = [
   ["Pesanan", "Semua pesanan dari chat, website, dan catatan manual ada di satu daftar, diurutkan dari tenggat terdekat. Lumelle memperkirakan tanggal selesai dari jam kerjamu."],
-  ["Produk & Harga Adil", "Katalog dengan foto yang bisa diisi otomatis oleh AI. Harga jual dihitung dari bahan, lama merajut, upah per jam, biaya kecil, dan untung."],
+  ["Produk & Harga Adil", "Katalog dengan foto yang bisa diisi otomatis oleh AI. Harga jual dihitung dari bahan, lama pengerjaan, upah per jam, biaya kecil, dan untung."],
   ["Persediaan & Keuangan", "Stok bahan dan alat dengan tanda hampir habis. Belanja bahan dan pesanan lunas otomatis masuk ke catatan keuangan beserta grafiknya."],
   ["Tim & Tugas", "Pesanan dibagi ke karyawan per jumlah pcs, lengkap dengan tenggat dan kontak pembeli. Setiap orang punya daftar tugasnya sendiri."],
   ["Kelola Pengguna", "Pemilik toko membuat akun karyawan dan mencentang fitur apa saja yang boleh mereka buka."],
@@ -39,14 +40,15 @@ export default function Tentang() {
       <main>
         <section className="relative overflow-hidden">
           <div className="bg-aurora pointer-events-none absolute inset-0" />
-          <div className="relative mx-auto max-w-4xl px-5 pt-16 pb-16 text-center md:px-8 md:pt-24">
+          <div className="relative mx-auto max-w-4xl px-5 pt-16 pb-8 text-center md:px-8 md:pt-24">
             <p className="eyebrow text-berry">Tentang Lumelle</p>
             <h1 className="mt-3 font-display text-[2.5rem] leading-[1.05] sm:text-[3.5rem]">
-              Teman kerja digital untuk <span className="text-grad">pengrajin rajut</span>
+              Teman kerja digital untuk <span className="text-grad">pengrajin handmade</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-[1.13rem] leading-relaxed text-ink-2">
-              Lumelle adalah ruang kerja online gratis untuk usaha crochet dan rajut rumahan. Semua urusan toko, dari pesanan sampai website, dikumpulkan di satu tempat yang mudah dipakai.
+              Lumelle adalah ruang kerja online gratis untuk usaha handmade rumahan, dari rajut dan crochet sampai sulam, makrame, lilin aroma, kerajinan kayu, dan kriya lainnya. Semua urusan toko, dari pesanan sampai website, dikumpulkan di satu tempat yang mudah dipakai.
             </p>
+            <Showpiece variant="meja" hint="Seret untuk memutar · ketuk karyanya" className="mx-auto mt-4 h-[270px] w-full max-w-3xl sm:h-[420px]" />
           </div>
         </section>
 

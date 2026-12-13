@@ -15,7 +15,7 @@ const Room3D = dynamic(() => import("@/components/studio/room/Room3D"), {
     <div className="absolute inset-0 grid place-items-center">
       <div className="flex flex-col items-center gap-3 text-berry">
         <YarnLoader size={36} />
-        <p className="text-[0.95rem] font-medium text-ink-2">Menata ruang rajut…</p>
+        <p className="text-[0.95rem] font-medium text-ink-2">Menata ruang kerja…</p>
       </div>
     </div>
   ),
@@ -26,8 +26,8 @@ const TRY: Record<StationKey, string> = {
   ringkasan: "Lihat pesanan, tugas, stok, dan uang hari ini dalam satu layar.",
   pesanan: "Ada 6 pesanan contoh. Coba geser tahapnya atau tempel chat WhatsApp jadi pesanan.",
   produk: "Rak berisi 6 karya. Coba tambah produk baru, AI bantu menulis deskripsinya.",
-  harga: "Hitung harga Boneka Beruang: bahan, jam merajut, dan untung dihitung otomatis.",
-  persediaan: "Ada benang yang hampir habis. Coba catat pembelian, otomatis masuk Keuangan.",
+  harga: "Hitung harga Boneka Beruang: bahan, jam kerja, dan untung dihitung otomatis.",
+  persediaan: "Ada bahan yang hampir habis. Coba catat pembelian, otomatis masuk Keuangan.",
   keuangan: "Riwayat uang setahun penuh. Coba filter 7 hari, 1 bulan, atau 1 tahun.",
   website: "Ubah website toko dengan seret-lepas, lalu lihat hasilnya di HP dan laptop.",
   tugas: "Bagi pesanan 20 gantungan kunci ke Sari dan Dimas, lalu lihat rekapnya.",

@@ -6,6 +6,7 @@ import { FAQS, FAQ_CATS, localAnswer, tokens, type FaqCat } from "@/lib/kb";
 import { askFaq, type FaqTurn } from "@/lib/actions/faq";
 import { cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
+import { Showpiece } from "./Showpiece";
 
 const CAT_COLOR: Record<FaqCat, string> = {
   "Mengenal Lumelle": "#9B2C5E",
@@ -41,6 +42,7 @@ export function FaqView() {
       <section className="relative overflow-hidden">
         <div className="bg-aurora pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-4xl px-5 pt-14 pb-10 text-center md:px-8 md:pt-20">
+          <Showpiece variant="tanya" className="mx-auto -mt-4 mb-2 h-[190px] w-full max-w-[420px] sm:h-[230px]" />
           <p className="eyebrow text-teal">Pusat bantuan</p>
           <h1 className="mt-3 font-display text-[2.5rem] leading-[1.05] sm:text-[3.3rem]">Ada pertanyaan? Kami bantu jawab.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[1.08rem] text-ink-2">Cari di daftar pertanyaan, atau tanyakan langsung ke asisten di bawah.</p>

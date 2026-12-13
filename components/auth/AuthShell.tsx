@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui";
+import { Showpiece } from "@/components/public/Showpiece";
 
 export function AuthShell({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
@@ -11,14 +12,25 @@ export function AuthShell({ title, desc, children }: { title: string; desc: stri
             <path key={i} d={`M-20 ${i * 28}q55-26 110 0t110 0 110 0 110 0`} stroke="#F7F2EA" strokeWidth="2" fill="none" />
           ))}
         </svg>
+        <Showpiece variant="logo" className="relative z-10 -mx-6 h-[46vh] max-h-[440px] min-h-[260px]" />
         <div className="relative z-10 max-w-md">
-          <p className="font-display text-[2.4rem] leading-[1.1] font-medium">“Dulu saya tidak pernah menghitung jam merajut. Sekarang harga saya akhirnya masuk akal.”</p>
-          <p className="mt-6 text-[1.05rem] text-paper/75">Gambaran pengguna Lumelle (tokoh rekaan untuk demo)</p>
+          <p className="font-display text-[2.2rem] leading-[1.1] font-medium">Satu studio untuk semua urusan karya tanganmu.</p>
+          <ul className="mt-6 grid gap-2.5 text-[1.02rem] text-paper/85">
+            {["Pesanan, stok bahan, dan keuangan rapi di satu tempat", "Harga jual dihitung adil, tenaga ikut dibayar", "Website toko sendiri tanpa perlu coding"].map((t) => (
+              <li key={t} className="flex items-start gap-2.5">
+                <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC65A]" />
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
       <section className="flex items-center justify-center px-5 py-14">
         <div className="w-full max-w-[460px] rise">
-          <Link href="/" className="mb-10 inline-block lg:hidden"><Logo /></Link>
+          <Link href="/" className="mb-2 inline-block lg:hidden"><Logo /></Link>
+          <div className="-mx-5 mb-4 h-[170px] overflow-hidden rounded-[24px] bg-grad-dusk lg:hidden">
+            <Showpiece variant="logo" className="h-full w-full" />
+          </div>
           <h1 className="font-display text-[2.4rem] leading-tight font-semibold">{title}</h1>
           <p className="mt-2 mb-9 text-[1.08rem] text-ink-2">{desc}</p>
           {children}

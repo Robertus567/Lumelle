@@ -550,6 +550,9 @@ function Shell3D({
   const phoneLand = vp.touch && vp.h < 560 && vp.w > vp.h;
   const mobile = vp.w < 768 || phoneLand;
   const tour = useTour("3d");
+  // pergi ke mall dari tombol di luar ruangan: karakter keluar lewat pintu dulu
+  const [exitReq, setExitReq] = useState(0);
+  const goShop = useCallback(() => setExitReq((n) => n + 1), []);
   // pulang dari mall: karakter masuk lagi lewat pintu
   const [homeCount, setHomeCount] = useState(0);
   const wasTraveling = useRef(traveling);
@@ -650,6 +653,7 @@ function Shell3D({
         onPick={goStation}
         paused={open || traveling}
         replayIntro={homeCount}
+        exitRequest={exitReq}
         insets={insets}
         onTravel={onTravel}
         move={move}
@@ -892,7 +896,14 @@ function Shell3D({
                   <X size={18} />
                 </button>
               </div>
-              <ShopCard shop={shop} access={access} onTravel={onTravel} />
+              <ShopCard
+                shop={shop}
+                access={access}
+                onTravel={() => {
+                  setMenu(false);
+                  goShop();
+                }}
+              />
               <div className="my-4 flex flex-wrap items-center gap-2">
                 <ViewToggle view="3d" onView={onView} size="sm" />
                 <SoundToggle />

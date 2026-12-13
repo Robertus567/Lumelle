@@ -51,6 +51,8 @@ type Props = {
   onTravel?: () => void;
   /** Bertambah tiap pulang dari mall: adegan masuk lewat pintu diputar lagi. */
   replayIntro?: number;
+  /** Bertambah tiap tombol "pergi ke toko" di luar ruangan ditekan: karakter keluar pintu dulu. */
+  exitRequest?: number;
 };
 
 const STATION_MESH: Record<StationKey, React.FC<{ notes?: number }>> = {
@@ -279,7 +281,8 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
 
   useEffect(() => {
     // alat uji: posisi kamera bisa dibaca hanya jika mode debug dinyalakan di perangkat ini
-    if (localStorage.getItem("lumelle_debug") === "1") (window as unknown as { __cam?: THREE.Camera }).__cam = camera;
+    if (localStorage.getItem("lumelle_debug") === "1")
+      Object.assign(window, { __cam: camera, __avatar: avatar, __walkYaw: (y: number, p?: number) => ((yaw.current = y), p !== undefined && (pitch.current = p)) });
   }, [camera]);
 
   useEffect(() => {
@@ -293,6 +296,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
 
   useEffect(() => {
     // kamera mulai tepat di belakang karakter (atau di matanya saat POV)
+    avatar.walking = true;
     yaw.current = avatar.shown;
     pitch.current = getCamView() === "pertama" ? -0.08 : -0.3;
     avatar.wave = 0;
@@ -355,6 +359,7 @@ function WalkRig({ move, insets }: { move: React.RefObject<MoveInput>; insets: I
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", blur);
       avatar.speed = 0;
+      avatar.walking = false;
     };
   }, [camera, gl]);
 
@@ -564,6 +569,111 @@ function IntroRig({ onDone, insets }: { onDone: () => void; insets: Insets }) {
   return null;
 }
 
+/* ---------- Adegan keluar: karakter berjalan ke pintu dan keluar sebelum terbang ke mall ---------- */
+const D_IN: [number, number] = [6.35, DOOR.center[2]];
+const D_OUT: [number, number] = [8.9, DOOR.center[2]];
+
+function OutroRig({ onDone, insets }: { onDone: () => void; insets: Insets }) {
+  const { camera, size } = useThree();
+  const t = useRef(0);
+  const done = useRef(false);
+  const want = useMemo(() => new THREE.Vector3(), []);
+  const lookAt = useMemo(() => new THREE.Vector3(), []);
+  const lookCur = useRef<THREE.Vector3 | null>(null);
+  const plan = useRef<{ a: [number, number]; legA: number } | null>(null);
+  const sfx = useRef({ open: false, close: false });
+
+  useEffect(() => {
+    applyOffset(camera as THREE.PerspectiveCamera, size.width, size.height, insets);
+  }, [camera, size.width, size.height, insets]);
+
+  useEffect(() => {
+    // dari ruangan tambahan langsung mulai di ruang tamu supaya tidak menembus dinding
+    const inMain = Math.abs(avatar.x) < ROOM.x - 0.4 && avatar.z > ROOM.zBack && avatar.z < ROOM.zFront;
+    const a: [number, number] = inMain ? [avatar.x, avatar.z] : [P2[0], P2[1]];
+    avatar.x = a[0];
+    avatar.z = a[1];
+    avatar.wave = 0;
+    avatar.hide = false;
+    const dist = Math.hypot(D_IN[0] - a[0], D_IN[1] - a[1]);
+    plan.current = { a, legA: Math.max(0.5, dist / 2.4) };
+    const cam = new THREE.Vector3();
+    camera.getWorldDirection(cam);
+    lookCur.current = camera.position.clone().addScaledVector(cam, 4);
+    return () => {
+      avatar.clip = false;
+      doorAnim.open = 0;
+      avatar.speed = 0;
+    };
+  }, [camera]);
+
+  useFrame((_, dtRaw) => {
+    if (done.current || !plan.current) return;
+    const dt = Math.min(dtRaw, 0.05);
+    const now = (t.current += dt);
+    const { a, legA } = plan.current;
+    const t1 = legA; // sampai di depan pintu
+    const tOpen = t1 + 0.55; // pintu terbuka
+    const t2 = tOpen + 1.1; // sudah di luar
+    const tEnd = t2 + 0.75; // pintu tertutup
+    const px = avatar.x;
+    const pz = avatar.z;
+    if (now < t1) {
+      const e = now / t1;
+      avatar.x = a[0] + (D_IN[0] - a[0]) * e;
+      avatar.z = a[1] + (D_IN[1] - a[1]) * e;
+      avatar.yaw = Math.atan2(-(D_IN[0] - a[0]), -(D_IN[1] - a[1]));
+    } else if (now < tOpen) {
+      avatar.x = D_IN[0];
+      avatar.z = D_IN[1];
+      avatar.yaw = -Math.PI / 2; // menghadap +x (pintu)
+    } else {
+      const e = Math.min(1, (now - tOpen) / (t2 - tOpen));
+      avatar.clip = true;
+      avatar.x = D_IN[0] + (D_OUT[0] - D_IN[0]) * e;
+      avatar.z = D_IN[1];
+      avatar.yaw = -Math.PI / 2;
+    }
+    avatar.speed = Math.hypot(avatar.x - px, avatar.z - pz) / Math.max(dt, 1e-4);
+    doorAnim.open = ease(seg(now, t1 - 0.15, tOpen)) * (1 - ease(seg(now, t2 + 0.05, tEnd)));
+    if (!sfx.current.open && now > t1 - 0.15) {
+      sfx.current.open = true;
+      play("open");
+    }
+    if (!sfx.current.close && now > tEnd - 0.15) {
+      sfx.current.close = true;
+      play("thud");
+    }
+    // kamera: ikut dari belakang, lalu diam memandang karakter keluar pintu
+    const fx = now < t1 ? avatar.x : D_IN[0];
+    const fz = now < t1 ? avatar.z : D_IN[1];
+    const yawC = now < t1 ? avatar.shown : -Math.PI / 2;
+    chaseCam(want, fx, fz, yawC, -0.28, chaseDist(size.width / size.height, 2.9));
+    camera.position.lerp(want, 1 - Math.exp(-dt * 3.2));
+    lookAt.set(now < t1 ? avatar.x : DOOR.center[0], HEAD_Y - 0.1, now < t1 ? avatar.z : DOOR.center[2]);
+    if (!lookCur.current) lookCur.current = lookAt.clone();
+    lookCur.current.lerp(lookAt, 1 - Math.exp(-dt * 5));
+    camera.lookAt(lookCur.current);
+    if (now >= tEnd + 0.2) finish();
+  });
+
+  const finish = () => {
+    if (done.current) return;
+    done.current = true;
+    onDone();
+  };
+
+  useEffect(() => {
+    const skip = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter") finish();
+    };
+    window.addEventListener("keydown", skip);
+    return () => window.removeEventListener("keydown", skip);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return null;
+}
+
 function skipIntro() {
   introPlayed = true;
 }
@@ -594,6 +704,11 @@ function Station({
 }) {
   const ref = useRef<THREE.Group>(null);
   const c = useMemo(() => v3(center(SPOTS[k].box)), [k]);
+  // Area klik tak terlihat seukuran benda: celah di antara kaki meja, di atas meja, dll. tetap terhitung klik
+  const hit = useMemo(() => {
+    const [lo, hi] = SPOTS[k].box;
+    return { size: [hi[0] - lo[0] + 0.1, hi[1] - lo[1] + 0.1, hi[2] - lo[2] + 0.1] as Vec };
+  }, [k]);
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
@@ -617,11 +732,16 @@ function Station({
       }}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
-        if (e.delta > 6) return; // bukan klik, melainkan seret kamera
+        // bukan klik, melainkan seret kamera (jari di layar sentuh lebih goyang dari mouse)
+        if (e.delta > ((e.nativeEvent as PointerEvent).pointerType === "mouse" ? 8 : 16)) return;
         onPick(k);
       }}
     >
       {children}
+      <mesh position={c} renderOrder={-1}>
+        <boxGeometry args={hit.size} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
     </group>
   );
 }
@@ -655,7 +775,7 @@ function Door({ onTravel, label, mode }: { onTravel?: () => void; label: React.R
   const go = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (!onTravel) return;
-    play("whoosh");
+    play("click");
     onTravel();
   };
   return (
@@ -714,7 +834,7 @@ function ShadowOnce({ on }: { on: boolean }) {
   return null;
 }
 
-export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel, replayIntro = 0 }: Props) {
+export default function Room3D({ focus, mode, locked, hiddenStations = [], onPick, paused, insets, move, notes, quality, embed, onTravel, replayIntro = 0, exitRequest = 0 }: Props) {
   const [hovered, setHovered] = useState<StationKey | null>(null);
   const [dpr, setDpr] = useState<number>(quality === "high" ? 1.6 : 1.25);
   const sky = useSky();
@@ -732,7 +852,25 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     setIntro(true);
   }, [replayIntro, embed]);
-  const showLabels = !intro && (mode === "jalan" || !focus || focus === "ringkasan");
+
+  // pergi ke mall: karakter keluar lewat pintu dulu, baru terbang
+  const [outro, setOutro] = useState(false);
+  const exit = () => {
+    if (!onTravel) return;
+    if (paused || embed || outro || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      if (!outro) onTravel();
+      return;
+    }
+    skipIntro();
+    setIntro(false);
+    setOutro(true);
+  };
+  const exitRef = useRef(exit);
+  exitRef.current = exit;
+  useEffect(() => {
+    if (exitRequest) exitRef.current();
+  }, [exitRequest]);
+  const showLabels = !intro && !outro && (mode === "jalan" || !focus || focus === "ringkasan");
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
 
@@ -780,7 +918,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           {mode === "jalan" && <SideRooms />}
           {mode === "jalan" && <FrontWall />}
           <Lounge />
-          <Door onTravel={onTravel} label={doorLabel} mode={mode} />
+          <Door onTravel={onTravel ? exit : undefined} label={doorLabel} mode={mode} />
           <Fox mode={mode} label={foxLabel} enabled={!paused} />
           <Avatar />
           {xmas && <RoomXmas quality={quality} />}
@@ -803,7 +941,16 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
             );
           })}
         </Suspense>
-        {intro ? (
+        {outro ? (
+          <OutroRig
+            insets={insets}
+            onDone={() => {
+              setOutro(false);
+              play("whoosh");
+              onTravel?.();
+            }}
+          />
+        ) : intro ? (
           <IntroRig onDone={() => setIntro(false)} insets={insets} />
         ) : mode === "jalan" ? (
           <WalkRig move={move} insets={insets} />
@@ -813,10 +960,16 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
         <LabelProjector els={labelEls} mode={mode} />
       </Canvas>
 
-      {intro && (
+      {(intro || outro) && (
         <button
           type="button"
           onClick={() => {
+            if (outro) {
+              setOutro(false);
+              play("whoosh");
+              onTravel?.();
+              return;
+            }
             skipIntro();
             setIntro(false);
           }}
@@ -838,8 +991,8 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
               type="button"
               tabIndex={showLabels ? 0 : -1}
               onClick={() => {
-                play("whoosh");
-                onTravel();
+                play("click");
+                exit();
               }}
               className={
                 "mb-1.5 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-marigold py-1.5 pr-3.5 pl-2 text-[0.88rem] font-semibold text-ink shadow-[0_10px_24px_-12px_rgba(36,27,47,.6)] transition-all duration-300 hover:scale-105 " +

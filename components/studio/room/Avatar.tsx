@@ -26,6 +26,8 @@ export const avatar = {
   clip: false,
   /** disembunyikan saat kamera orang pertama (POV) */
   hide: false,
+  /** mode jalan: klik selalu diteruskan ke perabot/fitur (karakter tidak menghalangi) */
+  walking: false,
 };
 /** batas dinding pintu (x); badan di luar ini dipotong selama adegan masuk */
 const DOOR_PLANE_X = 7.93;
@@ -105,7 +107,17 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
     if (!g) return;
     avatar.shown += shortAngle(avatar.yaw - avatar.shown) * Math.min(1, dt * 9);
     g.position.set(avatar.x, 0, avatar.z);
-    g.visible = !avatar.hide;
+    if (g.visible === avatar.hide) {
+      g.visible = !avatar.hide;
+      g.traverse((o) => {
+        const m = o as THREE.Mesh & { raycast: THREE.Mesh["raycast"]; _rc?: THREE.Mesh["raycast"] };
+        if (!m.isMesh) return;
+        if (avatar.hide) {
+          m._rc = m._rc ?? m.raycast;
+          m.raycast = () => {};
+        } else if (m._rc) m.raycast = m._rc;
+      });
+    }
     clip.constant = avatar.clip ? DOOR_PLANE_X : 1000;
     g.rotation.y = avatar.shown;
 
@@ -136,6 +148,9 @@ export function Avatar({ onPoke }: { onPoke?: () => void }) {
   });
 
   const poke = (e: ThreeEvent<MouseEvent>) => {
+    // Saat POV karakter tersembunyi di posisi kamera: jangan "menangkap" klik,
+    // biarkan klik diteruskan ke perabot/fitur di depannya.
+    if (avatar.hide || avatar.clip || avatar.walking) return;
     e.stopPropagation();
     avatar.wave = 1;
     play("pat");

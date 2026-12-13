@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, ArrowRight } from "lucide-react";
+import { Menu, X, ArrowRight, LogOut } from "lucide-react";
+import { logout } from "@/lib/actions/auth";
+import { play } from "@/lib/client/sfx";
 import { Logo, SoundToggle, cx } from "@/components/ui";
 
 const LINKS = [
@@ -40,9 +42,16 @@ export function HeaderNav({ loggedIn }: { loggedIn: boolean }) {
         <div className="flex items-center gap-2">
           <SoundToggle className="hidden sm:grid" />
           {loggedIn ? (
-            <Link href="/studio" className="btn btn-dark btn-sm">
-              Buka studio <ArrowRight size={16} />
-            </Link>
+            <>
+              <Link href="/studio" className="btn btn-dark btn-sm">
+                Buka studio <ArrowRight size={16} />
+              </Link>
+              <form action={logout} onSubmit={() => play("close")} className="hidden sm:block">
+                <button type="submit" className="btn btn-ghost btn-sm" title="Keluar dari akun">
+                  <LogOut size={16} /> Keluar
+                </button>
+              </form>
+            </>
           ) : (
             <>
               <Link href="/masuk" className="btn btn-ghost btn-sm hidden sm:inline-flex">
@@ -65,6 +74,13 @@ export function HeaderNav({ loggedIn }: { loggedIn: boolean }) {
               {l.label}
             </Link>
           ))}
+          {loggedIn && (
+            <form action={logout} onSubmit={() => play("close")}>
+              <button type="submit" className="flex min-h-[48px] w-full items-center gap-2 rounded-[12px] px-3 text-left text-[1.02rem] font-semibold text-[#B23A48]">
+                <LogOut size={18} /> Keluar dari akun
+              </button>
+            </form>
+          )}
           {!loggedIn && (
             <Link href="/masuk" className="flex min-h-[48px] items-center rounded-[12px] px-3 text-[1.02rem] font-semibold text-ink-2">
               Masuk

@@ -334,9 +334,10 @@ function Bedroom() {
         <Block args={[2.3, 0.36, 1.95]} position={[0, 0.2, 0]} color={P.woodLight} radius={0.05} />
         <Block args={[2.2, 0.24, 1.85]} position={[0, 0.5, 0]} color="#FFFFFF" radius={0.08} />
         <Block args={[1.55, 0.1, 1.9]} position={[0.32, 0.66, 0]} color={P.roseSoft} radius={0.05} />
-        {/* selimut rajut bergaris di kaki ranjang */}
-        {[0, 1, 2, 3].map((k) => (
-          <Block key={k} args={[0.14, 0.12, 1.92]} position={[0.62 + k * 0.14, 0.69, 0]} color={[P.berry, P.marigold, P.teal, P.iris][k]} radius={0.04} />
+        {/* selimut rajut polos warna krem di kaki ranjang, dengan dua garis tipis senada */}
+        <Block args={[0.56, 0.12, 1.92]} position={[0.83, 0.69, 0]} color="#EADBC8" radius={0.04} />
+        {[0.66, 1.0].map((x) => (
+          <Block key={x} args={[0.05, 0.125, 1.93]} position={[x, 0.69, 0]} color="#D6BFA5" radius={0.02} />
         ))}
         {[-0.45, 0.45].map((z) => (
           <Block key={z} args={[0.45, 0.18, 0.7]} position={[-0.8, 0.72, z]} color="#FFFFFF" radius={0.08} />

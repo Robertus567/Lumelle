@@ -1,6 +1,9 @@
 import "server-only";
 import { SCHEMA_VERSION, SCHEMA_STATEMENTS } from "./schema";
 
+// Semua tanggal "hari ini" mengikuti WIB (server Vercel & database memakai UTC).
+process.env.TZ = "Asia/Jakarta";
+
 type Row = Record<string, unknown>;
 type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
 
@@ -18,6 +21,7 @@ async function connect(): Promise<Db> {
       idle_timeout: 20,
       connect_timeout: 15,
       ssl: url.includes("localhost") ? false : "require",
+      connection: { TimeZone: "Asia/Jakarta" },
     });
     const query: Query = async (text, params = []) =>
       (await sql.unsafe(text, params as never[])) as unknown as Row[];
@@ -34,6 +38,7 @@ async function connect(): Promise<Db> {
   mkdirSync(dir, { recursive: true });
   const db = new PGlite(dir);
   await db.waitReady;
+  await db.query("set time zone 'Asia/Jakarta'");
   const query: Query = async (text, params = []) => (await db.query(text, params)).rows as Row[];
   return { query, kind: "pglite" };
 }
@@ -57,6 +62,8 @@ async function migrate(db: Db) {
       }
     }
   }
+  // kolom tambahan tanpa menaikkan versi (data demo tidak dibuat ulang)
+  await db.query("alter table orders add column if not exists stock_log jsonb").catch(() => undefined);
   if (rows[0]?.value === String(SCHEMA_VERSION)) return;
   for (const stmt of SCHEMA_STATEMENTS) await db.query(stmt);
   // Hanya satu proses yang "menang" menaikkan versi; dia yang menyiapkan data demo.

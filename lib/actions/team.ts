@@ -107,6 +107,7 @@ export async function saveTask(input: TaskInput): Promise<Res<{ id: string }>> {
     [input.orderId, a.shop.id]
   );
   if (!order) return { ok: false, error: "Pesanan tidak ditemukan." };
+  if (order.status === "selesai" && !input.id) return { ok: false, error: "Pesanan ini sudah selesai, tidak perlu dibagi lagi." };
   if (!(await validAssignee(a, input.assigneeId))) return { ok: false, error: "Pilih anggota tim yang masih aktif." };
   const qty = Math.round(Number(input.quantity));
   if (!Number.isFinite(qty) || qty < 1) return { ok: false, error: "Jumlah yang dikerjakan minimal 1." };

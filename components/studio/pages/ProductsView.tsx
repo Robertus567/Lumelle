@@ -195,7 +195,7 @@ export function ProductsView({
                       </p>
                       {canCost && p.hpp > 0 && (
                         <p className="mt-1 text-[0.86rem] text-ink-3">
-                          Modal {rupiah(p.hpp)} · untung {rupiah(Math.max(0, p.price - p.hpp))}
+                          Modal {rupiah(p.hpp)} · {p.price >= p.hpp ? `untung ${rupiah(p.price - p.hpp)}` : `rugi ${rupiah(p.hpp - p.price)}`}
                         </p>
                       )}
                       <div className="mt-auto flex flex-wrap gap-2 pt-4">
@@ -440,7 +440,7 @@ function ProductForm({
         <Field label="Kategori" hint="Belum ada? Pilih “Tambah kategori baru” di bagian bawah daftar.">
           <OptionSelect value={d.category} onChange={(v) => set("category", v)} options={opts.options} onAdd={opts.onAdd} onDelete={opts.onDelete} format={titleCase} addLabel="Tambah kategori baru" />
         </Field>
-        <Field label="Harga jual (Rp)" required hint={canCost && Number(d.hpp) > 0 ? `Untung per buah: ${rupiah(Math.max(0, Number(d.price || 0) - Number(d.hpp)))}` : "Harga yang dilihat pembeli."}>
+        <Field label="Harga jual (Rp)" required hint={canCost && Number(d.hpp) > 0 ? (Number(d.price || 0) >= Number(d.hpp) ? `Untung per buah: ${rupiah(Number(d.price || 0) - Number(d.hpp))}` : `Rugi ${rupiah(Number(d.hpp) - Number(d.price || 0))} per buah: harga jual di bawah modal`) : "Harga yang dilihat pembeli."}>
           <input className="input tabular" inputMode="numeric" value={d.price} onChange={(e) => set("price", e.target.value.replace(/[^0-9]/g, ""))} placeholder="145000" />
         </Field>
         {canCost ? (

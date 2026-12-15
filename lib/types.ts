@@ -58,6 +58,8 @@ export type Order = {
   product_id: string | null;
   /** bahan sudah dipotong dari persediaan (pesanan selesai) */
   stock_used: boolean;
+  /** yang benar-benar dipotong saat selesai: stok produk & bahan */
+  stock_log?: { p?: { id: string; n: number }; m: Record<string, number> } | null;
   created_at: string;
 };
 

@@ -37,27 +37,56 @@ export const STAGES: { key: OrderStatus; label: string; short: string; color: st
 ];
 
 type Cap = { hoursPerDay: number; daysPerWeek: number; weekly: number };
-type Prod = { id: string; name: string; price: number; hours: number };
+type Prod = { id: string; name: string; price: number; hours: number; stock?: number; mto?: boolean };
 export type StockMat = { id: string; name: string; color: string; unit: string; qty: number };
 type Need = { mat: StockMat; need: number; short: number };
 
 const findProduct = (o: { product_id?: string | null; title?: string }, products: Prod[]) =>
   products.find((p) => p.id === o.product_id) ?? products.find((p) => p.name.toLowerCase() === (o.title ?? "").trim().toLowerCase());
 
-/** Kebutuhan bahan satu pesanan (resep × jumlah) dibandingkan stok sekarang. */
+/** Berapa buah diambil dari stok produk jadi (produk ready stock), sisanya harus dibuat. */
+function fromReady(o: Order, p: Prod | undefined) {
+  if (!p || p.mto !== false) return 0;
+  return Math.max(0, Math.min(Number(p.stock) || 0, o.quantity));
+}
+
+/** Kebutuhan bahan satu pesanan (resep × jumlah yang harus dibuat) dibandingkan stok sekarang. */
 function orderNeeds(o: Order, products: Prod[], recipes: RecipeRow[], mats: StockMat[]): Need[] {
   const p = findProduct(o, products);
   if (!p) return [];
+  const toMake = o.quantity - fromReady(o, p);
+  if (toMake <= 0) return [];
   return recipes
     .filter((r) => r.product_id === p.id)
     .flatMap((r) => {
       const mat = mats.find((m) => m.id === r.material_id);
       if (!mat) return [];
-      const need = Math.round(r.qty * o.quantity * 100) / 100;
-      return [{ mat, need, short: Math.max(0, Math.round((need - mat.qty) * 100) / 100) }];
+      const need = Math.round(r.qty * toMake * 1000) / 1000;
+      return [{ mat, need, short: Math.max(0, Math.round((need - mat.qty) * 1000) / 1000) }];
     });
 }
 type Tab = "aktif" | OrderStatus | "semua";
+
+/** Cocokkan barang dari chat ke produk: nama persis dulu, lalu yang paling banyak kata sama (minimal 2 kata sama, atau nama produk 1 kata). */
+function matchProduct(text: string, products: Prod[]) {
+  const t = text.toLowerCase();
+  const exact = products.find((p) => t.includes(p.name.toLowerCase()));
+  if (exact) return exact;
+  const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const tw = new Set(words(t));
+  let best: Prod | undefined;
+  let score = 0;
+  for (const p of products) {
+    const pw = words(p.name);
+    const hit = pw.filter((w) => tw.has(w)).length;
+    const s = hit / Math.max(1, pw.length);
+    if ((hit >= 2 || (hit === 1 && pw.length === 1)) && s > score) {
+      best = p;
+      score = s;
+    }
+  }
+  return best;
+}
 
 export function OrdersView({
   orders,
@@ -129,14 +158,15 @@ export function OrdersView({
     });
   };
 
-  const pay = (o: Order, paid: boolean) =>
+  const pay = (o: Order, paid: boolean) => {
+    setItems((x) => x.map((y) => (y.id === o.id ? { ...y, paid } : y)));
     start(async () => {
-      setItems((x) => x.map((y) => (y.id === o.id ? { ...y, paid } : y)));
       const r = await setOrderPaid(o.id, paid);
       if (!r.ok) toast(r.error, "bad");
       else toast(paid ? "Tercatat lunas dan masuk ke Keuangan" : "Tanda lunas dibatalkan");
       router.refresh();
     });
+  };
 
   return (
     <div className="rise">
@@ -237,6 +267,8 @@ export function OrdersView({
               canEdit={canEdit}
               canMoney={canMoney}
               needs={orderNeeds(o, products, recipes, materials)}
+              ready={fromReady(o, findProduct(o, products))}
+              materials={materials}
               onMove={(s) => move(o, s)}
               onEdit={() => setForm(o)}
               onPaid={(p) => pay(o, p)}
@@ -265,10 +297,11 @@ export function OrdersView({
         onClose={() => setChatOpen(false)}
         onParsed={(p) => {
           setChatOpen(false);
-          const prod = products.find((x) => p.title.toLowerCase().includes(x.name.toLowerCase().split(" ")[0]));
+          const prod = matchProduct(p.title, products);
           setForm({
             customer_name: p.customer_name,
-            title: p.title,
+            title: prod ? prod.name : p.title,
+            product_id: prod?.id ?? null,
             quantity: p.quantity,
             due_date: p.due_date,
             details: [p.colors && `Warna: ${p.colors}.`, p.details].filter(Boolean).join(" "),
@@ -292,6 +325,8 @@ function OrderRow({
   canEdit,
   canMoney,
   needs,
+  ready,
+  materials,
   onMove,
   onEdit,
   onPaid,
@@ -301,6 +336,8 @@ function OrderRow({
   canEdit: boolean;
   canMoney: boolean;
   needs: Need[];
+  ready: number;
+  materials: StockMat[];
   onMove: (s: OrderStatus) => void;
   onEdit: () => void;
   onPaid: (v: boolean) => void;
@@ -310,7 +347,7 @@ function OrderRow({
   const next = STAGES[si + 1];
   const prev = STAGES[si - 1];
   const phone = /^[0-9+\s-]{8,}/.test(o.customer_contact) ? o.customer_contact : "";
-  const overdue = o.due_date && o.status !== "selesai" && o.status !== "siap" && o.due_date < isoDate(new Date());
+  const overdue = o.due_date && o.status !== "selesai" && o.due_date < isoDate(new Date());
   return (
     <li className="card card-hover relative overflow-hidden">
       <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: stage.color }} />
@@ -397,46 +434,46 @@ function OrderRow({
           )}
         </div>
       </div>
-      {/* bahan yang dibutuhkan pesanan ini vs persediaan */}
-      {needs.length > 0 && (
-        <div className="border-t border-line/70 px-4 py-2.5 pl-5 sm:px-5 sm:pl-6">
-          {o.stock_used ? (
-            <p className="flex items-center gap-1.5 text-[0.84rem] text-ink-3">
-              <Check size={14} className="text-ok" /> Bahan sudah dipotong dari Persediaan:{" "}
-              {needs.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} ${n.need} ${n.mat.unit}`).join(", ")}
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[0.8rem] font-semibold text-ink-2">Bahan:</span>
-                {needs.map((n) => (
-                  <span
-                    key={n.mat.id}
-                    className={cx(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8rem] tabular",
-                      n.short > 0 ? "bg-bad-soft font-semibold text-bad" : "bg-teal-soft/70 text-ink-2"
-                    )}
-                    title={`Butuh ${n.need} ${n.mat.unit}, stok ${n.mat.qty} ${n.mat.unit}`}
-                  >
-                    {n.short > 0 && <AlertTriangle size={12} />}
-                    {n.mat.name}
-                    {n.mat.color ? ` ${n.mat.color}` : ""} · butuh {n.need} / stok {n.mat.qty} {n.mat.unit}
-                  </span>
-                ))}
-              </div>
-              {needs.some((n) => n.short > 0) && (
-                <p role="alert" className="mt-1.5 text-[0.84rem] font-semibold text-bad">
-                  Persediaan tidak cukup untuk menyelesaikan pesanan ini:{" "}
-                  {needs
-                    .filter((n) => n.short > 0)
-                    .map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`)
-                    .join(", ")}
-                  . Kulakan dulu di <Link href="/studio/persediaan" className="underline">Persediaan</Link>.
-                </p>
+      {/* stok yang dipakai pesanan ini: produk jadi dulu, lalu bahan */}
+      {o.stock_used ? (
+        <StockUsed o={o} materials={materials} />
+      ) : (
+        (needs.length > 0 || ready > 0) && (
+          <div className="border-t border-line/70 px-4 py-2.5 pl-5 sm:px-5 sm:pl-6">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ready > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-1 text-[0.8rem] font-semibold text-ok tabular">
+                  <Check size={12} /> {ready} dari {o.quantity} pcs ambil dari stok jadi
+                </span>
               )}
-            </>
-          )}
-        </div>
+              {needs.length > 0 && <span className="mr-1 text-[0.8rem] font-semibold text-ink-2">Bahan untuk {o.quantity - ready} pcs:</span>}
+              {needs.map((n) => (
+                <span
+                  key={n.mat.id}
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8rem] tabular",
+                    n.short > 0 ? "bg-bad-soft font-semibold text-bad" : "bg-teal-soft/70 text-ink-2"
+                  )}
+                  title={`Butuh ${n.need} ${n.mat.unit}, stok ${n.mat.qty} ${n.mat.unit}`}
+                >
+                  {n.short > 0 && <AlertTriangle size={12} />}
+                  {n.mat.name}
+                  {n.mat.color ? ` ${n.mat.color}` : ""} · butuh {n.need} / stok {n.mat.qty} {n.mat.unit}
+                </span>
+              ))}
+            </div>
+            {needs.some((n) => n.short > 0) && (
+              <p role="alert" className="mt-1.5 text-[0.84rem] font-semibold text-bad">
+                Persediaan tidak cukup untuk menyelesaikan pesanan ini:{" "}
+                {needs
+                  .filter((n) => n.short > 0)
+                  .map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`)
+                  .join(", ")}
+                . Kulakan dulu di <Link href="/studio/persediaan" className="underline">Persediaan</Link>.
+              </p>
+            )}
+          </div>
+        )
       )}
       {/* langkah tahap */}
       <div className="flex border-t border-line/70 bg-paper/50">
@@ -448,6 +485,27 @@ function OrderRow({
         ))}
       </div>
     </li>
+  );
+}
+
+/** Ringkasan stok yang sudah dipotong saat pesanan ditandai selesai. */
+function StockUsed({ o, materials }: { o: Order; materials: StockMat[] }) {
+  const log = o.stock_log;
+  if (!log) return null;
+  const parts = [
+    ...(log.p?.n ? [`${log.p.n} pcs dari stok jadi`] : []),
+    ...Object.entries(log.m ?? {}).flatMap(([id, n]) => {
+      const m = materials.find((x) => x.id === id);
+      return m ? [`${m.name}${m.color ? " " + m.color : ""} ${Math.round(Number(n) * 1000) / 1000} ${m.unit}`] : [];
+    }),
+  ];
+  if (!parts.length) return null;
+  return (
+    <div className="border-t border-line/70 px-4 py-2.5 pl-5 sm:px-5 sm:pl-6">
+      <p className="flex items-start gap-1.5 text-[0.84rem] text-ink-3">
+        <Check size={14} className="mt-0.5 shrink-0 text-ok" /> <span>Sudah dipotong dari stok: {parts.join(", ")}. Kembalikan tahapnya untuk membatalkan.</span>
+      </p>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { DEFAULT_CATEGORIES, DEFAULT_UNITS, mergeOptions, type OptionKind } from
 import { normalizePerms, type Perm } from "./perms";
 
 const ORDER_COLS = `id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours,
-  due_date::text as due_date, status, source, paid, allocation_id, product_id, stock_used, created_at::text as created_at,
+  due_date::text as due_date, status, source, paid, allocation_id, product_id, stock_used, stock_log, created_at::text as created_at,
   (select coalesce(sum(t.quantity),0) from tasks t where t.order_id = orders.id)::int as assigned`;
 
 export const getProducts = (shopId: string) =>

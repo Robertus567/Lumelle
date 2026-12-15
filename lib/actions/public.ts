@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { one, q, newId } from "../db";
 import { toDate } from "../format";
+import { todayWIB } from "../range";
 
 const hits = new Map<string, number[]>();
 
@@ -18,9 +19,17 @@ const Schema = z.object({
   website: z.string().max(0, "spam").optional(), // honeypot: harus kosong
 });
 
-export type PublicOrderState = { ok?: boolean; error?: string } | undefined;
+export type PublicOrderState = { ok?: boolean; error?: string; values?: Record<string, string>; n?: number } | undefined;
 
-export async function submitPublicOrder(_: PublicOrderState, fd: FormData): Promise<PublicOrderState> {
+export async function submitPublicOrder(prev: PublicOrderState, fd: FormData): Promise<PublicOrderState> {
+  const r = await submit(fd);
+  if (r.ok) return r;
+  const values: Record<string, string> = {};
+  for (const k of ["name", "contact", "product", "quantity", "due", "notes"]) values[k] = String(fd.get(k) ?? "").slice(0, 600);
+  return { ...r, values, n: (prev?.n ?? 0) + 1 };
+}
+
+async function submit(fd: FormData): Promise<{ ok?: boolean; error?: string }> {
   const p = Schema.safeParse(Object.fromEntries(fd));
   if (!p.success) {
     const issue = p.error.issues[0];
@@ -44,7 +53,8 @@ export async function submitPublicOrder(_: PublicOrderState, fd: FormData): Prom
       : null;
   const title = product?.name ?? d.product;
   if (title.length < 2) return { error: "Pilih produk atau tulis barang yang ingin dipesan." };
-  const due = d.due && toDate(d.due) ? d.due : null;
+  const due = d.due && toDate(d.due) ? d.due.slice(0, 10) : null;
+  if (due && due < todayWIB()) return { error: "Tanggal butuh tidak boleh sebelum hari ini." };
   await q(
     `insert into orders (id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours, due_date, source, product_id)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'web',$11)`,

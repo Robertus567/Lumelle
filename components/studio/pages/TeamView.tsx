@@ -286,7 +286,7 @@ function Manage({
 
   const byOrder = (id: string) => tasks.filter((t) => t.order_id === id);
   const visibleOrders = orders.filter((o) => {
-    const left = o.quantity - o.assigned;
+    const left = Math.max(0, o.quantity - o.assigned);
     if (orderFilter === "perlu" && left <= 0) return false;
     if (orderFilter === "penuh" && left > 0) return false;
     if (who !== "semua" && !byOrder(o.id).some((t) => t.assignee_id === who)) return false;
@@ -356,7 +356,7 @@ function Manage({
           ) : (
             <div className="grid gap-4">
               {visibleOrders.map((o) => {
-                const left = o.quantity - o.assigned;
+                const left = Math.max(0, o.quantity - o.assigned);
                 const ts = byOrder(o.id);
                 const doneQty = ts.filter((t) => t.status === "selesai").reduce((s, t) => s + t.quantity, 0);
                 const due = dueInfo(o.due_date);

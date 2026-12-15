@@ -34,7 +34,8 @@ export function computePricing(i: PricingInput): PricingResult {
   const hpp = materialPerUnit + laborPerUnit + overheadPerUnit;
   const step = hpp > 100_000 ? 5000 : hpp > 20_000 ? 1000 : 500;
   const retail = roundTo(hpp * (1 + i.marginPct / 100), step);
-  const wholesale = roundTo(hpp * (1 + Math.max(5, i.marginPct / 2) / 100), step);
+  // harga grosir: setengah untung eceran, tidak pernah lebih mahal dari eceran
+  const wholesale = Math.min(retail, roundTo(hpp * (1 + Math.max(0, i.marginPct) / 2 / 100), step));
   let status: PricingResult["status"] = "belum";
   let currentGap: number | null = null;
   if (i.currentPrice && i.currentPrice > 0) {

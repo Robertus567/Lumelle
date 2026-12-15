@@ -153,4 +153,5 @@ export const SCHEMA_STATEMENTS = [
   `alter table orders add column if not exists product_id text`,
   // true bila bahan pesanan ini sudah dipotong dari persediaan (pesanan selesai)
   `alter table orders add column if not exists stock_used boolean not null default false`,
+  `alter table orders add column if not exists stock_log jsonb`,
 ];

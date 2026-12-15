@@ -86,7 +86,17 @@ export async function askGemini<T>(opts: {
   const key = opts.feature + ":" + hash.digest("hex");
 
   const cached = await one<{ value: T }>("select value from ai_cache where key = $1", [key]);
-  if (cached) return { ok: true, data: cached.value, source: "cache" };
+  if (cached) {
+    let v: unknown = cached.value;
+    for (let i = 0; i < 3 && typeof v === "string"; i++) {
+      try {
+        v = JSON.parse(v);
+      } catch {
+        break;
+      }
+    }
+    return { ok: true, data: v as T, source: "cache" };
+  }
 
   const usage = await aiUsageToday(opts.shopId);
   const limit = opts.dailyLimit ?? usage.limit;
@@ -138,7 +148,7 @@ export async function askGemini<T>(opts: {
       const text = r.json.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
       try {
         const data = JSON.parse(text) as T;
-        await q("insert into ai_cache (key, value) values ($1, $2::jsonb) on conflict (key) do nothing", [
+        await q("insert into ai_cache (key, value) values ($1, $2::text::jsonb) on conflict (key) do nothing", [
           key,
           JSON.stringify(data),
         ]);

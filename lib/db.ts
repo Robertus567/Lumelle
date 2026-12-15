@@ -43,6 +43,20 @@ async function migrate(db: Db) {
     "create table if not exists lumelle_meta (key text primary key, value text not null)"
   );
   const rows = await db.query("select value from lumelle_meta where key = 'schema'");
+  // Perbaikan data lama: jsonb yang tersimpan sebagai teks JSON (mis. "[\"produk.lihat\"]") dibuka jadi array/objek.
+  if (rows.length) {
+    for (const [table, col] of [
+      ["members", "perms"],
+      ["shops", "site"],
+      ["ai_cache", "value"],
+    ]) {
+      for (let i = 0; i < 2; i++) {
+        await db
+          .query(`update ${table} set ${col} = (${col} #>> '{}')::jsonb where jsonb_typeof(${col}) = 'string' and left(${col} #>> '{}', 1) in ('[', '{', '"')`)
+          .catch(() => undefined);
+      }
+    }
+  }
   if (rows[0]?.value === String(SCHEMA_VERSION)) return;
   for (const stmt of SCHEMA_STATEMENTS) await db.query(stmt);
   // Hanya satu proses yang "menang" menaikkan versi; dia yang menyiapkan data demo.

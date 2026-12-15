@@ -325,7 +325,7 @@ export function Modal({
             aria-modal="true"
             aria-label={title}
             className={cx(
-              "relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card shadow-[var(--shadow-3)] sm:rounded-[26px]",
+              "relative flex max-h-[94dvh] w-full flex-col overflow-clip rounded-t-[26px] bg-card shadow-[var(--shadow-3)] sm:rounded-[26px]",
               wide === "xl" ? "sm:max-w-5xl" : wide ? "sm:max-w-3xl" : "sm:max-w-xl"
             )}
             initial={{ y: 40, opacity: 0, scale: 0.985 }}
@@ -867,7 +867,7 @@ export function OptionSelect({
 /* ---------- Kotak centang yang nyaman diklik ---------- */
 export function Check2({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; hint?: React.ReactNode; disabled?: boolean }) {
   return (
-    <label className={cx("flex cursor-pointer items-start gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-paper-2", disabled && "cursor-not-allowed opacity-50")}>
+    <label className={cx("relative flex cursor-pointer items-start gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-paper-2", disabled && "cursor-not-allowed opacity-50")}>
       <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span
         aria-hidden

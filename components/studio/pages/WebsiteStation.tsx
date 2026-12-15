@@ -14,6 +14,7 @@ export function WebsiteStation({
   canPublish,
   blocks,
   outline,
+  pages = 1,
   products,
   checks,
 }: {
@@ -22,6 +23,7 @@ export function WebsiteStation({
   canPublish: boolean;
   blocks: Block[];
   outline: string[];
+  pages?: number;
   products: SiteProduct[];
   checks: { products: number; whatsapp: boolean; city: boolean };
 }) {
@@ -175,8 +177,9 @@ export function WebsiteStation({
 
           <section className="card p-5 sm:p-6">
             <h2 className="flex items-center gap-2 text-[1.15rem] font-semibold">
-              <LayoutTemplate size={18} className="text-sky" /> Susunan halaman
+              <LayoutTemplate size={18} className="text-sky" /> Susunan beranda
             </h2>
+            <p className="mt-1 text-[0.86rem] text-ink-2">Website punya {pages} halaman. Atur semuanya di Editor website.</p>
             <ol className="mt-3 flex flex-wrap gap-1.5">
               {outline.map((o, i) => (
                 <li key={i} className="chip !min-h-[30px] !text-[0.82rem]">

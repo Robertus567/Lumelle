@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { one, q, newId } from "../db";
 import { guard, DENIED, getActor } from "../auth";
-import { sanitizeSite, THEMES, type Block } from "../blocks";
+import { sanitizeDoc, THEMES, type Block, type SiteDoc } from "../blocks";
 import { slugify, isoDate, toDate } from "../format";
 import { cleanOption, type OptionKind } from "../options";
 import type { Order, OrderStatus } from "../types";
@@ -459,13 +459,14 @@ export async function deleteTransaction(id: string): Promise<Res> {
 
 /* ---------- Website toko ---------- */
 
-export async function saveSite(blocks: Block[], theme: string): Promise<Res> {
+/** Simpan isi website (semua halaman + Menu Atas). Menerima juga format lama (daftar widget). */
+export async function saveSite(doc: SiteDoc | Block[], theme: string): Promise<Res> {
   const a = await guard("website.ubah");
   if (!a) return DENIED;
-  const clean = sanitizeSite(blocks);
+  const clean = sanitizeDoc(doc);
   const th = theme in THEMES ? theme : "hangat";
-  await q("update shops set site=$2::jsonb, theme=$3 where id=$1", [a.shop.id, JSON.stringify(clean), th]);
-  revalidatePath(`/s/${a.shop.slug}`);
+  await q("update shops set site=$2::text::jsonb, theme=$3 where id=$1", [a.shop.id, JSON.stringify(clean), th]);
+  revalidatePath(`/s/${a.shop.slug}`, "layout");
   done();
   return { ok: true };
 }

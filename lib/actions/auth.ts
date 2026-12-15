@@ -37,7 +37,7 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
     name,
     await bcrypt.hash(password, 10),
   ]);
-  await q("insert into shops (id, user_id, name, slug, site) values ($1,$2,$3,$4,$5::jsonb)", [
+  await q("insert into shops (id, user_id, name, slug, site) values ($1,$2,$3,$4,$5::text::jsonb)", [
     newId(),
     uid,
     shop,

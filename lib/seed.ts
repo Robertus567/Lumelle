@@ -19,7 +19,7 @@ async function mkShop(query: Query, hash: string, email: string, name: string, s
   await query("insert into users (id, email, name, password_hash) values ($1,$2,$3,$4)", [uid, email, name, hash]);
   await query(
     `insert into shops (id, user_id, name, slug, tagline, city, whatsapp, instagram, hours_per_day, days_per_week, hourly_wage, published, theme, site)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)`,
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::text::jsonb)`,
     [
       sid,
       uid,
@@ -298,8 +298,8 @@ export async function seedKaitKasih(
   const dimas = id();
   await query(
     `insert into members (id, shop_id, name, username, password_hash, title, phone, perms) values
-     ($1,$3,'Sari Wulandari','sari.' || $7::text,$4,'Perajut','081200000011',$5::jsonb),
-     ($2,$3,'Dimas Pratama','dimas.' || $7::text,$4,'Admin pesanan','081200000012',$6::jsonb)`,
+     ($1,$3,'Sari Wulandari','sari.' || $7::text,$4,'Perajut','081200000011',$5::text::jsonb),
+     ($2,$3,'Dimas Pratama','dimas.' || $7::text,$4,'Admin pesanan','081200000012',$6::text::jsonb)`,
     [
       sari,
       dimas,

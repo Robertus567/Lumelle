@@ -54,14 +54,19 @@ import {
   X,
   MousePointer2,
   CloudOff,
+  Files,
+  FileText,
+  Home as HomeIcon,
+  ChevronRight,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
-import { BLOCK_DEFS, BLOCK_GROUPS, BLOCK_ORDER, THEMES, makeBlock, type Block, type BlockType, type ThemeId } from "@/lib/blocks";
+import { BLOCK_DEFS, BLOCK_GROUPS, BLOCK_ORDER, THEMES, MAX_PAGES, RESERVED_PATHS, makeBlock, newPage, newId, readJson, siteMap, toPath, type Block, type BlockType, type NavItem, type SiteDoc, type SitePage, type ThemeId } from "@/lib/blocks";
 import { saveSite, publishSite } from "@/lib/actions/studio";
 import { aiWriteProfile } from "@/lib/actions/ai";
 import { SiteRenderer, type SiteShop, type SiteProduct } from "@/components/site/SiteRenderer";
 import { EditScope } from "@/components/site/Editable";
-import { NavEditor, LinksEditor, CardsEditor, LinkPicker } from "./ListEditors";
+import { NavEditor, LinksEditor, CardsEditor, LinkPicker, ReviewsEditor, FaqEditor, ProductPicks, cardFromProduct } from "./ListEditors";
 import { Logo, Modal, Field, AiSource, YarnLoader, Badge, SoundToggle, ToastProvider, useToast, useConfirm, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
 
@@ -97,7 +102,17 @@ const snippet = (b: Block) => {
   return v.length > 34 ? v.slice(0, 34) + "…" : v;
 };
 
-export function SiteEditor(props: { shop: SiteShop; published: boolean; canPublish: boolean; initialBlocks: Block[]; products: SiteProduct[] }) {
+/** Gulir kanvas editor saja (bukan bingkai pratinjau) supaya widget paling atas tidak terpotong. */
+function scrollCanvas(el: Element | null, block: ScrollLogicalPosition = "center") {
+  const sc = el?.closest<HTMLElement>("[data-canvas-scroller]");
+  if (!el || !sc) return;
+  const r = el.getBoundingClientRect();
+  const s = sc.getBoundingClientRect();
+  const off = block === "start" ? r.top - s.top - 16 : r.top - s.top - s.height / 2 + Math.min(r.height, s.height) / 2;
+  sc.scrollTo({ top: Math.max(0, sc.scrollTop + off), behavior: "smooth" });
+}
+
+export function SiteEditor(props: { shop: SiteShop; published: boolean; canPublish: boolean; initialDoc: SiteDoc; products: SiteProduct[] }) {
   return (
     <ToastProvider>
       <EditorInner {...props} />
@@ -105,8 +120,14 @@ export function SiteEditor(props: { shop: SiteShop; published: boolean; canPubli
   );
 }
 
-function EditorInner({ shop, published: initialPublished, canPublish, initialBlocks, products }: { shop: SiteShop; published: boolean; canPublish: boolean; initialBlocks: Block[]; products: SiteProduct[] }) {
-  const [blocks, setBlocks] = useState<Block[]>(initialBlocks);
+function EditorInner({ shop, published: initialPublished, canPublish, initialDoc, products }: { shop: SiteShop; published: boolean; canPublish: boolean; initialDoc: SiteDoc; products: SiteProduct[] }) {
+  const [doc, setDoc] = useState<SiteDoc>(initialDoc);
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  /** null = daftar halaman */
+  const [pageId, setPageId] = useState<string | null>(null);
+  const [blocks, setBlocks] = useState<Block[]>(() => [initialDoc.nav, ...initialDoc.pages[0].blocks]);
+  const page = pageId ? (doc.pages.find((p) => p.id === pageId) ?? null) : null;
   const [theme, setTheme] = useState<ThemeId>((shop.theme in THEMES ? shop.theme : "hangat") as ThemeId);
   const [selected, setSelected] = useState<string | null>(null);
   const [focusField, setFocusField] = useState<string | null>(null);
@@ -168,9 +189,9 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
   /* ---------- Simpan otomatis ---------- */
   const first = useRef(true);
   const saveNow = useCallback(
-    async (b: Block[], t: ThemeId) => {
+    async (d: SiteDoc, t: ThemeId) => {
       setSave("saving");
-      const r = await saveSite(b, t);
+      const r = await saveSite(d, t);
       setSave(r.ok ? "saved" : "error");
       if (!r.ok) toast(r.error, "bad");
       return r.ok;
@@ -183,9 +204,79 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
       return;
     }
     setSave("dirty");
-    const t = setTimeout(() => void saveNow(blocks, theme), 1200);
+    const t = setTimeout(() => void saveNow(doc, theme), 1200);
     return () => clearTimeout(t);
-  }, [blocks, theme, saveNow]);
+  }, [doc, theme, saveNow]);
+
+  /* ---------- Halaman yang sedang diedit -> dokumen ---------- */
+  useEffect(() => {
+    if (!pageId) return;
+    const nav = blocks.find((b) => b.type === "navbar");
+    const body = blocks.filter((b) => b.type !== "navbar");
+    setDoc((d) => {
+      const pg = d.pages.find((p) => p.id === pageId);
+      if (!pg) return d;
+      const same = pg.blocks.length === body.length && pg.blocks.every((b, i) => b === body[i]) && (!nav || nav === d.nav);
+      if (same) return d;
+      return { nav: nav ?? d.nav, pages: d.pages.map((p) => (p.id === pageId ? { ...p, blocks: body } : p)) };
+    });
+  }, [blocks, pageId]);
+
+  const openPage = (id: string) => {
+    const d = docRef.current;
+    const pg = d.pages.find((p) => p.id === id);
+    if (!pg) return;
+    past.current = [];
+    future.current = [];
+    lastTextKey.current = null;
+    setBlocks([d.nav, ...pg.blocks]);
+    setPageId(id);
+    setSelected(null);
+    setTab("tambah");
+    requestAnimationFrame(() => scroller.current?.scrollTo({ top: 0 }));
+    play("toggle");
+  };
+  const closePage = () => {
+    setPageId(null);
+    setSelected(null);
+    setSheet(false);
+  };
+
+  /* ---------- Kelola halaman ---------- */
+  const [pageModal, setPageModal] = useState<{ open: boolean; page: SitePage | null }>({ open: false, page: null });
+  const savePageInfo = (info: { name: string; path: string; desc: string }, addToNav: boolean) => {
+    const editing = pageModal.page;
+    if (editing) {
+      setDoc((d) => ({ ...d, pages: d.pages.map((p) => (p.id === editing.id ? { ...p, ...info, path: d.pages[0].id === p.id ? "" : info.path } : p)) }));
+      toast("Info halaman disimpan");
+    } else {
+      const pg = newPage(info.name, info.path, info.desc);
+      setDoc((d) => {
+        const items = readJson<NavItem>(d.nav.props.items);
+        const nav = addToNav && items.length < 8 ? { ...d.nav, props: { ...d.nav.props, items: JSON.stringify([...items, { id: newId(), l: info.name.slice(0, 30), t: `p:${pg.id}` }]) } } : d.nav;
+        return { nav, pages: [...d.pages, pg] };
+      });
+      toast("Halaman dibuat");
+      play("success");
+    }
+    setPageModal({ open: false, page: null });
+  };
+  const deletePage = async (pg: SitePage) => {
+    if (!(await ask(`Hapus halaman "${pg.name}" beserta ${pg.blocks.length} widget di dalamnya? Menu dan tombol yang menuju halaman ini ikut dilepas.`, "Hapus halaman"))) return;
+    setDoc((d) => {
+      const gone = new Set([`p:${pg.id}`, ...pg.blocks.map((b) => `b:${b.id}`)]);
+      const items = readJson<NavItem>(d.nav.props.items).filter((x) => !gone.has(x.t));
+      return { nav: { ...d.nav, props: { ...d.nav.props, items: JSON.stringify(items) } }, pages: d.pages.filter((p) => p.id !== pg.id) };
+    });
+    toast("Halaman dihapus");
+  };
+  const movePage = (id: string, dir: number) =>
+    setDoc((d) => {
+      const i = d.pages.findIndex((p) => p.id === id);
+      const j = i + dir;
+      if (i < 1 || j < 1 || j >= d.pages.length) return d;
+      return { ...d, pages: arrayMove(d.pages, i, j) };
+    });
   useEffect(() => {
     const f = (e: BeforeUnloadEvent) => {
       if (save === "dirty" || save === "saving") e.preventDefault();
@@ -201,7 +292,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
       const typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        void saveNow(blocks, theme).then((ok) => ok && toast("Tersimpan"));
+        void saveNow(docRef.current, theme).then((ok) => ok && toast("Tersimpan"));
       } else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -213,11 +304,10 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
     };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
-  }, [blocks, theme, saveNow, undo, redo, toast]);
+  }, [theme, saveNow, undo, redo, toast]);
 
   /* ---------- Operasi blok ---------- */
-  const scrollToBlock = (id: string) =>
-    requestAnimationFrame(() => document.querySelector(`[data-block-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  const scrollToBlock = (id: string) => requestAnimationFrame(() => scrollCanvas(document.querySelector(`[data-block-id="${id}"]`), "start"));
 
   const insert = (type: BlockType, at?: number) => {
     const b = makeBlock(type);
@@ -255,7 +345,21 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
     if (selected === id) setSelected(null);
   };
   const setProp = useCallback(
-    (blockId: string, key: string, value: string) => commit((x) => x.map((b) => (b.id === blockId ? { ...b, props: { ...b.props, [key]: value } } : b)), `${blockId}:${key}`),
+    (blockId: string, key: string, value: string) =>
+      commit(
+        (x) =>
+          x.map((b) => {
+            if (b.id !== blockId) return b;
+            // teks di dalam daftar (ulasan, tanya jawab) yang diketik langsung di kanvas: "items#<id>#q"
+            const [list, itemId, field] = key.split("#");
+            if (itemId && field) {
+              const arr = readJson<Record<string, string>>(b.props[list]).map((it) => (it.id === itemId ? { ...it, [field]: value } : it));
+              return { ...b, props: { ...b.props, [list]: JSON.stringify(arr) } };
+            }
+            return { ...b, props: { ...b.props, [key]: value } };
+          }),
+        `${blockId}:${key}`
+      ),
     [commit]
   );
   const select = (id: string, openEdit = false) => {
@@ -364,6 +468,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
 
   const sel = blocks.find((b) => b.id === selected) ?? null;
   const previewShop = useMemo(() => ({ ...shop, theme }), [shop, theme]);
+  const map = useMemo(() => siteMap(doc), [doc]);
 
   const onFocusField = useCallback((blockId: string, key: string) => {
     setSelected(blockId);
@@ -423,6 +528,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
       onAi={() => setAiOpen(true)}
       shop={shop}
       products={products}
+      pages={doc.pages}
     />
   );
 
@@ -440,7 +546,29 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
             <p className="text-[0.76rem] leading-tight text-ink-3">Editor website</p>
           </div>
         </div>
-        <div className="mx-auto flex items-center rounded-[12px] border border-line bg-paper-2 p-1" role="radiogroup" aria-label="Ukuran layar">
+        <div className="flex min-w-0 items-center gap-1">
+          <button className={cx("btn btn-sm !px-2.5", page ? "btn-ghost" : "btn-soft")} onClick={closePage} title="Daftar halaman">
+            <Files size={16} /> <span className="hidden sm:inline">Halaman</span>
+          </button>
+          {page && (
+            <>
+              <ChevronRight size={15} className="shrink-0 text-ink-3" />
+              <select
+                className="input !min-h-[36px] w-[130px] min-w-0 !py-1 text-[0.88rem] font-semibold sm:w-[170px]"
+                value={page.id}
+                aria-label="Pindah halaman"
+                onChange={(e) => openPage(e.target.value)}
+              >
+                {doc.pages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+        <div className={cx("mx-auto items-center rounded-[12px] border border-line bg-paper-2 p-1", page ? "flex" : "invisible flex")} role="radiogroup" aria-label="Ukuran layar">
           {(Object.keys(DEVICES) as Device[]).map((d) => {
             const D = DEVICES[d];
             return (
@@ -457,7 +585,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
             );
           })}
         </div>
-        <div className="flex items-center gap-1">
+        <div className={cx("items-center gap-1", page ? "flex" : "hidden")}>
           <button className="btn btn-ghost btn-sm btn-icon" onClick={undo} disabled={!past.current.length} title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
             <Undo2 size={17} />
           </button>
@@ -495,6 +623,28 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
         )}
       </header>
 
+      {!page && (
+        <PagesView
+          pages={doc.pages}
+          slug={slug}
+          published={published}
+          onOpen={openPage}
+          onNew={() => setPageModal({ open: true, page: null })}
+          onEdit={(p) => setPageModal({ open: true, page: p })}
+          onDelete={deletePage}
+          onMove={movePage}
+        />
+      )}
+      <PageModal
+        open={pageModal.open}
+        page={pageModal.page}
+        home={!!pageModal.page && pageModal.page.id === doc.pages[0].id}
+        slug={slug}
+        taken={doc.pages.filter((p) => p.id !== pageModal.page?.id).map((p) => p.path)}
+        onClose={() => setPageModal({ open: false, page: null })}
+        onSave={savePageInfo}
+      />
+      <div className={page ? "contents" : "hidden"}>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={stopDrag} autoScroll={false}>
         <div className="flex min-h-0 flex-1">
           {/* Sidebar (laptop) */}
@@ -503,6 +653,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
           {/* Kanvas */}
           <main
             ref={scroller}
+            data-canvas-scroller
             className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
             style={{ backgroundColor: "#EEE9F1", backgroundImage: "radial-gradient(#d9d0e0 1px, transparent 1px)", backgroundSize: "18px 18px" }}
             onClick={(e) => {
@@ -511,7 +662,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
           >
             <div className="mx-auto py-6 pb-28 lg:pb-10" style={{ width: devW * scale }}>
               <div
-                className="overflow-hidden rounded-[14px] bg-white shadow-[0_20px_50px_-20px_rgba(36,27,47,.35),0_0_0_1px_rgba(36,27,47,.08)]"
+                className="overflow-clip rounded-[14px] bg-white shadow-[0_20px_50px_-20px_rgba(36,27,47,.35),0_0_0_1px_rgba(36,27,47,.08)]"
                 style={{ height: innerH * scale }}
               >
                 <div
@@ -536,7 +687,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
                       </div>
                     </div>
                   ) : (
-                    <SiteRenderer shop={previewShop} blocks={blocks} products={products} preview renderBlock={renderBlock} />
+                    <SiteRenderer shop={previewShop} blocks={blocks} products={products} preview renderBlock={renderBlock} map={map} pagePath={page?.path ?? ""} />
                   )}
                 </div>
               </div>
@@ -596,6 +747,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
           </div>
         )}
       </DndContext>
+      </div>
 
       <PublishModal
         open={publishOpen}
@@ -603,7 +755,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialBlo
         slug={slug}
         published={published}
         onDone={async (pub, s) => {
-          await saveNow(blocks, theme);
+          await saveNow(docRef.current, theme);
           const r = await publishSite(pub, s);
           if (!r.ok) return r.error;
           setSlug(r.slug);
@@ -773,9 +925,11 @@ function Sidebar({
   onAi,
   shop,
   products,
+  pages,
 }: {
   shop: SiteShop;
   products: SiteProduct[];
+  pages: SitePage[];
   tab: Tab;
   setTab: (t: Tab) => void;
   blocks: Block[];
@@ -829,7 +983,7 @@ function Sidebar({
           </>
         )}
         {tab === "susunan" && <Layers2 blocks={blocks} selectedId={selected?.id ?? null} onSelect={onSelect} onReorder={onReorder} onCopy={onCopy} onDelete={onDelete} />}
-        {tab === "ubah" && <Inspector block={selected} blocks={blocks} shop={shop} products={products} focusField={focusField} onProp={onProp} onAi={onAi} onGoAdd={() => setTab("tambah")} />}
+        {tab === "ubah" && <Inspector block={selected} pages={pages} shop={shop} products={products} focusField={focusField} onProp={onProp} onAi={onAi} onGoAdd={() => setTab("tambah")} />}
         {tab === "tema" && (
           <div className="grid gap-3">
             <p className="text-[0.88rem] text-ink-2">Tema mengubah warna dan jenis huruf seluruh website.</p>
@@ -969,7 +1123,7 @@ function LayerRow({ block, n, selected, onSelect, onCopy, onDelete }: { block: B
 
 function Inspector({
   block,
-  blocks,
+  pages,
   shop,
   products,
   focusField,
@@ -978,7 +1132,7 @@ function Inspector({
   onGoAdd,
 }: {
   block: Block | null;
-  blocks: Block[];
+  pages: SitePage[];
   shop: SiteShop;
   products: SiteProduct[];
   focusField: string | null;
@@ -1005,7 +1159,7 @@ function Inspector({
   const reveal = (k: string) => {
     const el = document.querySelector<HTMLElement>(`[data-edit-field="${block.id}:${k}"]`);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollCanvas(el);
     el.animate([{ backgroundColor: "rgba(91,75,181,.22)" }, { backgroundColor: "transparent" }], { duration: 900 });
   };
   return (
@@ -1029,24 +1183,51 @@ function Inspector({
         const id = `${block.id}:${f.key}`;
         const active = focusField === id;
         const v = block.props[f.key] ?? "";
-        if (f.kind === "json")
+        const set = (x: string) => onProp(block.id, f.key, x);
+        if (f.kind === "json") {
+          if (block.type === "catalog" && block.props.mode !== "manual")
+            return (
+              <div key={f.key} className="rounded-[14px] border border-line bg-paper-2/60 p-3 text-[0.86rem] text-ink-2">
+                <p>
+                  Kartu diambil otomatis dari <b>{products.length} produk</b> yang ditampilkan di menu Produk: nama, harga, foto, dan deskripsinya selalu sama.
+                </p>
+                <p className="mt-1.5">
+                  Pilih <b>Atur sendiri</b> di atas untuk mengubah, menambah, atau mengurutkan kartu sendiri.
+                </p>
+              </div>
+            );
           return (
-            <div key={f.key} className="block">
+            <div key={f.key} className="block min-w-0">
               <span className="field-label">{f.label}</span>
               {block.type === "navbar" ? (
-                <NavEditor value={v} blocks={blocks} onChange={(x) => onProp(block.id, f.key, x)} />
+                <NavEditor value={v} pages={pages} onChange={set} />
               ) : block.type === "contact" ? (
-                <LinksEditor value={v} shop={shop} onChange={(x) => onProp(block.id, f.key, x)} />
+                <LinksEditor value={v} shop={shop} onChange={set} />
+              ) : block.type === "testimonials" ? (
+                <ReviewsEditor value={v} onChange={set} />
+              ) : block.type === "faq" ? (
+                <FaqEditor value={v} onChange={set} />
               ) : (
-                <CardsEditor value={v} products={products} onChange={(x) => onProp(block.id, f.key, x)} />
+                <CardsEditor value={v} products={products} onChange={set} />
               )}
             </div>
           );
+        }
+        if (f.kind === "picks") {
+          if (block.props.media === "none") return null;
+          return (
+            <div key={f.key} className="block min-w-0">
+              <span className="field-label">{f.label}</span>
+              <ProductPicks value={v} products={products} onChange={set} />
+              {f.hint && <span className="field-hint block">{f.hint}</span>}
+            </div>
+          );
+        }
         if (f.kind === "link")
           return (
             <div key={f.key} className="block">
               <span className="field-label">{f.label}</span>
-              <LinkPicker value={v} blocks={blocks} self={block.id} label={f.label} onChange={(x) => onProp(block.id, f.key, x)} />
+              <LinkPicker value={v} pages={pages} self={block.id} label={f.label} onChange={set} />
               {f.hint && <span className="field-hint block">{f.hint}</span>}
             </div>
           );
@@ -1054,7 +1235,16 @@ function Inspector({
           <label key={f.key} className="block">
             <span className={cx("field-label", active && "!text-iris")}>{f.label}</span>
             {f.kind === "select" ? (
-              <select className="input" value={v} onChange={(e) => onProp(block.id, f.key, e.target.value)}>
+              <select
+                className="input w-full min-w-0"
+                value={v}
+                onChange={(e) => {
+                  const nv = e.target.value;
+                  // katalog pindah ke "Atur sendiri": mulai dari isi menu Produk supaya tinggal diubah
+                  if (block.type === "catalog" && f.key === "mode" && nv === "manual" && !block.props.items) onProp(block.id, "items", JSON.stringify(products.map(cardFromProduct)));
+                  onProp(block.id, f.key, nv);
+                }}
+              >
                 {f.options?.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -1193,6 +1383,235 @@ function ProfileAi({ open, onClose, onApply }: { open: boolean; onClose: () => v
           </button>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/* ================= Daftar halaman ================= */
+
+type PageInfo = { name: string; path: string; desc: string };
+
+function PagesView({
+  pages,
+  slug,
+  published,
+  onOpen,
+  onNew,
+  onEdit,
+  onDelete,
+  onMove,
+}: {
+  pages: SitePage[];
+  slug: string;
+  published: boolean;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+  onEdit: (p: SitePage) => void;
+  onDelete: (p: SitePage) => void;
+  onMove: (id: string, d: number) => void;
+}) {
+  const url = (path: string) => `/s/${slug}${path ? `/${path}` : ""}`;
+  return (
+    <main className="scroll-soft min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[0.78rem] font-bold tracking-[0.14em] text-iris uppercase">Langkah 1</p>
+            <h1 className="mt-1 text-[1.7rem] leading-tight font-semibold sm:text-[2rem]">Halaman website</h1>
+            <p className="mt-1.5 max-w-xl text-ink-2">Pilih halaman yang mau diubah, lalu susun widget di dalamnya. Menu Atas dan tema berlaku untuk semua halaman.</p>
+          </div>
+          <button className="btn btn-primary shrink-0 self-start sm:self-auto" onClick={onNew} disabled={pages.length >= MAX_PAGES}>
+            <Plus size={17} /> Halaman baru
+          </button>
+        </div>
+
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {pages.map((p, i) => {
+            const home = i === 0;
+            return (
+              <li key={p.id} className="card flex min-w-0 flex-col p-4 sm:p-5">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-[12px]", home ? "bg-iris text-white" : "bg-iris-soft text-iris-deep")}>{home ? <HomeIcon size={19} /> : <FileText size={19} />}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-[1.08rem] font-semibold">{p.name}</span>
+                      {home && <Badge tone="iris">Beranda</Badge>}
+                    </p>
+                    <p className="truncate font-mono text-[0.8rem] text-ink-3">{url(p.path)}</p>
+                  </div>
+                  {!home && (
+                    <div className="flex shrink-0 items-center">
+                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i <= 1} onClick={() => onMove(p.id, -1)} aria-label={`Naikkan ${p.name}`} title="Naikkan">
+                        <ArrowUp size={15} />
+                      </button>
+                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i === pages.length - 1} onClick={() => onMove(p.id, 1)} aria-label={`Turunkan ${p.name}`} title="Turunkan">
+                        <ArrowDown size={15} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className={cx("mt-3 line-clamp-2 text-[0.9rem]", p.desc ? "text-ink-2" : "text-ink-3 italic")}>{p.desc || "Belum ada deskripsi halaman."}</p>
+                <p className="mt-2 text-[0.8rem] text-ink-3">{p.blocks.length} widget</p>
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                  <button className="btn btn-primary btn-sm" onClick={() => onOpen(p.id)}>
+                    <PenLine size={15} /> Edit isi
+                  </button>
+                  <button className="btn btn-soft btn-sm" onClick={() => onEdit(p)}>
+                    <Pencil size={14} /> Nama & alamat
+                  </button>
+                  {published && (
+                    <a className="btn btn-ghost btn-sm" href={url(p.path)} target="_blank" rel="noreferrer" aria-label={`Lihat ${p.name}`}>
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
+                  {!home && (
+                    <button className="btn btn-ghost btn-sm ml-auto text-bad hover:!bg-bad-soft" onClick={() => onDelete(p)} aria-label={`Hapus ${p.name}`}>
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+          <li className="flex min-w-0 flex-col rounded-[20px] border-2 border-dashed border-line-2 p-4 sm:p-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-paper-2 text-ink-2">
+                <ShoppingBag size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-[1.08rem] font-semibold">Semua produk</span>
+                  <Badge>Otomatis</Badge>
+                </p>
+                <p className="truncate font-mono text-[0.8rem] text-ink-3">{url("produk")}</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[0.9rem] text-ink-2">Berisi semua kartu dari widget Katalog. Tidak perlu diatur: isinya mengikuti Katalog.</p>
+            {published && (
+              <div className="mt-4 border-t border-line pt-3">
+                <a className="btn btn-ghost btn-sm" href={url("produk")} target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} /> Lihat
+                </a>
+              </div>
+            )}
+          </li>
+        </ul>
+        <p className="mt-4 text-[0.84rem] text-ink-3">
+          {pages.length} dari maksimal {MAX_PAGES} halaman.
+        </p>
+      </div>
+    </main>
+  );
+}
+
+function PageModal({
+  open,
+  page,
+  home,
+  slug,
+  taken,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  page: SitePage | null;
+  home: boolean;
+  slug: string;
+  taken: string[];
+  onClose: () => void;
+  onSave: (info: PageInfo, addToNav: boolean) => void;
+}) {
+  const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [desc, setDesc] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [nav, setNav] = useState(true);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setName(page?.name ?? "");
+    setPath(page?.path ?? "");
+    setDesc(page?.desc ?? "");
+    setTouched(!!page);
+    setNav(true);
+    setErr("");
+  }, [open, page]);
+  const submit = () => {
+    const n = name.trim();
+    const pth = home ? "" : toPath(path);
+    if (n.length < 2) return setErr("Nama halaman minimal 2 huruf.");
+    if (!home && !pth) return setErr("Alamat halaman wajib diisi (huruf kecil, angka, tanda minus).");
+    if (!home && RESERVED_PATHS.has(pth)) return setErr(`Alamat “${pth}” dipakai sistem. Pilih alamat lain.`);
+    if (!home && taken.includes(pth)) return setErr("Alamat itu sudah dipakai halaman lain.");
+    onSave({ name: n.slice(0, 40), path: pth, desc: desc.trim().slice(0, 200) }, !page && nav);
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={page ? `Ubah halaman “${page.name}”` : "Halaman baru"}
+      desc={page ? "Nama tampil di daftar dan menu, alamat dipakai di link, deskripsi tampil di hasil pencarian Google." : "Halaman baru dimulai dengan satu widget teks. Kamu bisa menambah widget apa pun setelahnya."}
+    >
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Field label="Nama halaman" required>
+          <input
+            className="input"
+            value={name}
+            maxLength={40}
+            autoFocus
+            placeholder="Contoh: Cara Pesan"
+            onChange={(e) => {
+              setName(e.target.value);
+              if (!touched && !home) setPath(toPath(e.target.value));
+            }}
+          />
+        </Field>
+        {!home && (
+          <Field label="Alamat halaman" hint="Huruf kecil, angka, dan tanda minus." required>
+            <div className="flex min-w-0 items-center overflow-hidden rounded-[14px] border-[1.5px] border-line bg-white focus-within:border-iris">
+              <span className="shrink-0 truncate pl-3 text-[0.86rem] text-ink-3 sm:max-w-none">/s/{slug}/</span>
+              <input
+                className="min-h-[46px] w-full min-w-0 bg-transparent pr-3 font-semibold outline-none"
+                value={path}
+                maxLength={40}
+                aria-label="Alamat halaman"
+                onChange={(e) => {
+                  setTouched(true);
+                  setPath(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                }}
+              />
+            </div>
+          </Field>
+        )}
+        <Field label="Deskripsi halaman" hint="1–2 kalimat tentang isi halaman ini.">
+          <textarea className="input min-h-[84px]" value={desc} maxLength={200} placeholder="Contoh: Langkah memesan, ongkos kirim, dan waktu pengerjaan." onChange={(e) => setDesc(e.target.value)} />
+        </Field>
+        {!page && (
+          <label className="flex items-center gap-2.5 text-[0.95rem] font-medium">
+            <input type="checkbox" className="h-5 w-5 accent-[var(--color-iris)]" checked={nav} onChange={(e) => setNav(e.target.checked)} />
+            Tambahkan ke Menu Atas
+          </label>
+        )}
+        {err && (
+          <p className="rounded-[12px] bg-bad-soft px-3 py-2 text-[0.9rem] font-semibold text-bad" role="alert">
+            {err}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Batal
+          </button>
+          <button className="btn btn-primary">
+            <Check size={16} /> {page ? "Simpan" : "Buat halaman"}
+          </button>
+        </div>
+      </form>
     </Modal>
   );
 }

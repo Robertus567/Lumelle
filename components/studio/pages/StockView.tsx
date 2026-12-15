@@ -114,12 +114,12 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
           {list.length === 0 ? (
             <p className="card p-8 text-center text-ink-2">Tidak ada barang yang cocok.</p>
           ) : (
-            <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
               {list.map((m) => {
                 const isLow = Number(m.qty) <= Number(m.min_qty);
                 const pct = Math.min(100, (Number(m.qty) / Math.max(Number(m.min_qty) * 3, 1)) * 100);
                 return (
-                  <article key={m.id} className={cx("card flex flex-col p-5", isLow && "border-warn/40")}>
+                  <article key={m.id} className={cx("card flex min-w-0 flex-col p-5 [overflow-wrap:anywhere] max-[360px]:p-4", isLow && "border-warn/40")}>
                     <div className="flex items-start gap-3.5">
                       {m.kind === "alat" ? (
                         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-iris-soft text-iris"><Wrench size={22} /></span>

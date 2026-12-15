@@ -119,7 +119,16 @@ export const DEFAULT_STAFF_PERMS: Perm[] = [
 ];
 
 /** Bersihkan & lengkapi ketergantungan (mis. "kelola" otomatis butuh "lihat"). */
-export function normalizePerms(input: unknown): Perm[] {
+export function normalizePerms(raw: unknown): Perm[] {
+  // data lama bisa tersimpan sebagai teks JSON
+  let input = raw;
+  for (let i = 0; i < 3 && typeof input === "string"; i++) {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      break;
+    }
+  }
   const set = new Set<Perm>();
   if (Array.isArray(input)) for (const p of input) if (ALL_PERMS.includes(p as Perm)) set.add(p as Perm);
   const defs = FEATURE_PERMS.flatMap((f) => f.perms);

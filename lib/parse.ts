@@ -80,7 +80,7 @@ const UNITS =
 const QTY_RE = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${UNITS})\\b`, "i");
 const MONEY_RE = /(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b/gi;
 const PER_RE = new RegExp(`\\b(?:per|/)\\s*(${UNITS})(?:nya)?\\b|masing[- ]?masing|@|\\bsatuannya\\b|\\btiap\\b|\\bsetiap\\b`, "i");
-const VERB_RE = /\b(?:beli|membeli|pakai|pake|memakai|menggunakan|pakainya|ditambah|tambah|plus|sama beli|isinya)\b/i;
+const VERB_RE = /\b(?:beli|belinya|membeli|pakai|pake|memakai|menggunakan|pakainya|ditambah|tambah|plus|sama beli|isinya)\b/i;
 const STOP_RE = /^(yang|harga\w*|seharga|sekitar|kira|kurang|lebih|per|masing|@|rp\.?|totalnya|total|cuma|hanya|buat|untuk|dan|sama|terus|lalu|aku|saya|beli|pakai)$/i;
 const FILLER_RE = /^(aku|saya|terus|lalu|buat|untuk|juga|sama|dan|trus|abis|itu|ini|nya|yg|yang|biasa)$/i;
 
@@ -96,89 +96,151 @@ export function parseMoney(raw: string, suffix?: string) {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Ambil nama bahan dari satu kalimat. */
-function materialName(clause: string, qtyTok: string | null) {
-  let c = clause;
-  if (qtyTok) c = c.replace(qtyTok, " ");
-  const v = c.match(VERB_RE);
-  const after = v ? c.slice((v.index ?? 0) + v[0].length) : c;
-  const words = after.replace(/[()"“”]/g, " ").split(/\s+/).filter(Boolean);
+/* ---------- Pembaca biaya bahan ---------- */
+const SLANG: [RegExp, string][] = [
+  [/rebu/g, "ribu"],
+  [/\bceban\b/g, "10000"],
+  [/\bnoban\b/g, "20000"],
+  [/\bgoceng\b/g, "5000"],
+  [/\bseceng\b/g, "1000"],
+  [/\bgopek\b/g, "500"],
+  [/\bcepek\b/g, "100"],
+  [/\blbr\b/g, "lembar"],
+  [/\bbtl\b/g, "botol"],
+  [/\bbh\b/g, "buah"],
+  [/\bmtr\b/g, "meter"],
+  [/\bgl\b/g, "gulung"],
+  [/\b(?:a|isi)\s+(?=(?:rp\.?\s*)?\d)/g, "@ "],
+  [/[×*]/g, " x "],
+  [/(\d)\s*x(?=\s*(?:rp\.?\s*)?\d)/g, "$1 x "],
+];
+const NUM = String.raw`(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)`;
+const SUF = String.raw`(rb|ribu|k|jt|juta)?\b`;
+const MUL_RE = new RegExp(String.raw`(\d+(?:[.,]\d+)?)\s*(${UNITS})?\s+x\s+(?:rp\.?\s*)?${NUM}\s*${SUF}`, "i");
+const TOTAL_RE = new RegExp(String.raw`(?:=|\btotal(?:nya)?\b|\bsemua(?:nya)?\b|\bjadi(?:nya)?\b)\s*:?\s*(?:rp\.?\s*)?${NUM}\s*${SUF}`, "i");
+const PER_ANY = new RegExp(String.raw`\b(?:per|/)\s*(${UNITS})(?:nya)?\b|\bper\s*\w+|masing[- ]?masing|@|\bsatuannya\b|\bsatunya\b|\bsebijinya\b|\btiap\b|\bsetiap\b`, "i");
+const CONT = new Set(["total", "totalnya", "jadi", "jadinya", "semua", "semuanya", "satunya", "satuannya", "masing", "harga", "harganya", "rp", "seharga", "an", "x", "per", "sekitar", "kira", "an"]);
+const NO_UNIT_AFTER = `jam|menit|rb|ribu|k|jt|juta|${UNITS}`;
+
+const mask = (s: string, re: RegExp) => s.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), (m) => " ".repeat(m.length));
+const moneyIn = (s: string) =>
+  [...s.matchAll(MONEY_RE)]
+    .map((m) => ({ v: parseMoney(m[1], m[2]), raw: m[0], start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, suf: !!m[2] }))
+    .filter((m) => m.v > 0 && (m.v >= 100 || m.suf));
+
+/** Potong satu potongan teks yang memuat beberapa harga tanpa pemisah: "dakron 6000 kain flanel 3 lembar 6000". */
+function splitAtMoney(piece: string): string[] {
+  const masked = mask(mask(piece, QTY_RE), /\d+(?:[.,]\d+)?\s+x\s/i);
+  const ms = moneyIn(masked);
+  const out: string[] = [];
+  let from = 0;
+  for (let i = 0; i < ms.length - 1; i++) {
+    const gap = piece.slice(ms[i].end, ms[i + 1].start).replace(/\bper\s*[a-z]+|\/\s*[a-z]+/g, " ");
+    const words = (gap.match(/[a-z]{2,}/g) ?? []).filter((w) => !CONT.has(w));
+    if (words.length) {
+      out.push(piece.slice(from, ms[i].end));
+      from = ms[i].end;
+    }
+  }
+  out.push(piece.slice(from));
+  return out;
+}
+
+/** Nama bahan: kata setelah kata kerja terakhir (beli/pakai…), tanpa angka, satuan, dan kata pengisi. */
+function nameOf(s: string) {
+  let c = s.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, " ");
+  c = mask(mask(mask(mask(c, MUL_RE), TOTAL_RE), QTY_RE), PER_ANY);
+  let lastVerb = -1;
+  for (const m of c.matchAll(new RegExp(VERB_RE.source, "gi"))) lastVerb = (m.index ?? 0) + m[0].length;
+  const after = lastVerb >= 0 ? c.slice(lastVerb) : c;
+  const words = after.replace(/[()"“”:=+|;\-–]/g, " ").split(/\s+/).filter(Boolean);
   const name: string[] = [];
-  for (const w of words) {
-    if (/\d/.test(w) || STOP_RE.test(w)) {
+  for (const w0 of words) {
+    const w = w0.replace(/[.,!?]+$/, "");
+    if (!w) continue;
+    if (/\d/.test(w) || STOP_RE.test(w) || CONT.has(w)) {
       if (name.length) break;
       continue;
     }
     if (!name.length && FILLER_RE.test(w)) continue;
-    name.push(w.replace(/[.,:]+$/, ""));
+    name.push(w);
     if (name.length >= 4) break;
   }
   while (name.length && FILLER_RE.test(name[name.length - 1])) name.pop();
   return name.length ? cap(name.join(" ")) : "";
 }
 
+function itemOf(piece: string, carry: string): CostItem | null {
+  const mul = piece.match(MUL_RE);
+  const rest0 = mul ? piece.replace(mul[0], " ") : piece;
+  const tot = rest0.match(TOTAL_RE);
+  const rest = tot ? rest0.replace(tot[0], " ") : rest0;
+  const qm = rest.match(QTY_RE) ?? (mul ? null : carry.match(QTY_RE));
+  const monies = moneyIn(qm && rest.includes(qm[0]) ? rest.replace(qm[0], " ") : rest);
+  if (!mul && !tot && !monies.length) return null;
+  const per = rest.match(PER_ANY) ?? (monies.length ? null : null);
+  let qty = mul ? Number(mul[1].replace(",", ".")) : qm ? Number(qm[1].replace(",", ".")) : 1;
+  if (!Number.isFinite(qty) || qty <= 0) qty = 1;
+  let unit = (mul?.[2] || qm?.[2] || per?.[1] || "pcs").toLowerCase();
+  if (unit === "warna" && per?.[1] && per[1].toLowerCase() !== "warna") unit = per[1].toLowerCase();
+  if (unit === "kilo") unit = "kg";
+  let total: number;
+  if (tot) total = parseMoney(tot[1], tot[2]);
+  else if (mul) total = qty * parseMoney(mul[3], mul[4]);
+  else if (per) total = qty * monies[monies.length - 1].v;
+  else total = monies[monies.length - 1].v;
+  const name = nameOf(piece) || nameOf(carry) || "Bahan";
+  return { name, qty: Math.round(qty * 1000) / 1000, unit, price: Math.round(total) };
+}
+
 /**
- * Baca cerita bahan & waktu kerja tanpa AI. Mengerti kalimat bebas, mis.
- * "beli kain yelvo 4 warna yang harga per lembarnya tujuh ribuan", "dakron segenggam enam ribuan",
- * maupun daftar singkat "benang 3 gulung @15rb, dakron 20rb, 4 jam, jadi 2".
+ * Baca cerita bahan & waktu kerja tanpa AI. Mengerti kalimat bebas maupun daftar singkat, mis.
+ * "beli kain yelvo 4 lembar satunya tujuh rebu terus dakron enam rebu …",
+ * "- kain yelvo 4x 7k = 28k / - flanel 3pcs @2k / waktu: 7j | hasil: 1 pcs",
+ * "Modal 1 boneka (kerja 7 jam): kain (4 x 7.000) + dakron 6.000".
  */
 export function parseCostText(text: string): { items: CostItem[]; units: number; hoursPerUnit: number } {
-  const items: CostItem[] = [];
+  let t = text.toLowerCase();
+  for (const [re, to] of SLANG) t = t.replace(re, to);
+  t = normalizeNumbers(t);
+
+  // jumlah hasil
   let units = 1;
-  let totalHours = 0;
-  const norm = normalizeNumbers(text);
-
-  // jumlah hasil & lama kerja dibaca dari seluruh teks
-  const hasil = norm.match(/\b(?:jadi(?:nya)?|hasil(?:nya)?|menghasilkan|dapat|dapet)\s+(?:[a-z]+\s+){0,3}?(\d+)\s*(?!jam|menit|rb|ribu|k\b)/i) || norm.match(/\bbikin\s+(\d+)\b/i);
-  if (hasil) units = Math.max(1, Number(hasil[1]));
-
-  // potong menjadi klausa: kalimat, lalu koma; klausa tanpa harga digabung ke klausa berikutnya
-  const sentences = norm.split(/[.!?;\n]+(?=\s|$)|\s+(?:ditambah|terus|lalu|plus)\s+(?=\S)/i);
-  const clauses: string[] = [];
-  for (const sent of sentences) {
-    let carry = "";
-    for (const piece of sent.split(/,|\s+dan\s+/)) {
-      const p = (carry ? carry + " " : "") + piece.trim();
-      const money = [...p.replace(QTY_RE, " ").matchAll(MONEY_RE)].some((m) => parseMoney(m[1], m[2]) >= 100 || !!m[2]);
-      if (money) {
-        clauses.push(p);
-        carry = "";
-      } else carry = p;
+  const UNIT_RES = [
+    new RegExp(String.raw`\bhasil(?:nya)?\s*[:=]?\s*(?:cuma\s+|hanya\s+|jadi\s+|ada\s+)?(\d+)(?![\d.,])(?!\s*(?:jam|menit|rb|ribu|k|jt|juta)\b)`),
+    new RegExp(String.raw`\b(?:jadi(?:nya)?|menghasilkan|dapat|dapet)\s*:?\s*(?:cuma\s+|hanya\s+)?(\d+)(?![\d.,])(?!\s*(?:${NO_UNIT_AFTER})\b)`),
+    new RegExp(String.raw`\b(?:bikin|buat|membuat|modal|untuk)\s+(\d+)(?![\d.,])\s+(?!(?:${NO_UNIT_AFTER})\b)[a-z]+`),
+  ];
+  for (const re of UNIT_RES) {
+    const m = t.match(re);
+    if (m) {
+      units = Math.max(1, Number(m[1]));
+      t = t.replace(m[0], " ; ");
+      break;
     }
-    if (carry) clauses.push(carry);
   }
-  // kata kerja "ditambah/terus" ikut terpotong: kembalikan supaya nama bahan tetap terbaca
-  for (const raw of clauses) {
-    const c = raw.trim();
-    if (!c) continue;
-    const jam = c.match(/(\d+(?:[.,]\d+)?)\s*jam/i);
-    const menit = c.match(/(\d+)\s*menit/i);
-    const noTime = c.replace(/(\d+(?:[.,]\d+)?)\s*(jam|menit)/gi, " ").replace(/\b(?:jadi(?:nya)?|hasil(?:nya)?|bikin|dapat|dapet)\b.*$/i, " ");
-    const qm = noTime.match(QTY_RE);
-    const monies = [...noTime.replace(qm?.[0] ?? "\u0000", " ").matchAll(MONEY_RE)]
-      .map((m) => ({ v: parseMoney(m[1], m[2]), raw: m[0] }))
-      .filter((m) => m.v >= 100);
-    if (!monies.length) {
-      if (jam) totalHours += Number(jam[1].replace(",", "."));
-      if (menit) totalHours += Number(menit[1]) / 60;
-      continue;
+  // lama kerja
+  let hours = 0;
+  t = t.replace(/(\d+(?:[.,]\d+)?)\s*(?:jam|j)\b/g, (_, n: string) => ((hours += Number(n.replace(",", "."))), " ; "));
+  t = t.replace(/(\d+)\s*(?:menit|mnt)\b/g, (_, n: string) => ((hours += Number(n) / 60), " ; "));
+
+  // potong: pemisah keras (baris, +, |, :, akhir kalimat), lalu lunak (koma, dan, terus…), lalu batas harga
+  const pieces: string[] = [];
+  for (const hard of t.split(/\n|;|\+|\||:(?!\d)|(?<!rp)\.(?=\s|$)|[!?]/)) {
+    for (const soft of hard.split(/,(?!\d)|\s(?:dan|sama|terus|trus|lalu|ditambah|tambah|plus|abis itu|habis itu|kemudian)\s/)) {
+      for (const p of splitAtMoney(soft)) if (p.trim()) pieces.push(p);
     }
-    if (jam && !/beli|pakai|harga|rp/i.test(c)) {
-      totalHours += Number(jam[1].replace(",", "."));
-      continue;
-    }
-    const per = noTime.match(PER_RE);
-    let qty = qm ? Number(qm[1].replace(",", ".")) : 1;
-    let unit = qm ? qm[2].toLowerCase() : per?.[1]?.toLowerCase() || "pcs";
-    if (unit === "warna" && per?.[1] && per[1].toLowerCase() !== "warna") unit = per[1].toLowerCase(); // "4 warna, per lembar" -> 4 lembar
-    if (unit === "kilo") unit = "kg";
-    const price = monies[monies.length - 1].v;
-    const total = per && qty > 0 ? price * qty : price;
-    if (!Number.isFinite(qty) || qty <= 0) qty = 1;
-    const name = materialName(noTime.replace(monies[monies.length - 1].raw, " "), qm?.[0] ?? null) || "Bahan";
-    items.push({ name, qty, unit, price: Math.round(total) });
   }
-  return { items, units, hoursPerUnit: totalHours ? Math.round((totalHours / units) * 100) / 100 : 0 };
+  const items: CostItem[] = [];
+  let carry = "";
+  for (const p of pieces) {
+    const it = itemOf(p, carry);
+    if (it) {
+      items.push(it);
+      carry = "";
+    } else carry = `${carry} ${p}`.slice(-200);
+  }
+  return { items, units, hoursPerUnit: hours ? Math.round((hours / units) * 100) / 100 : 0 };
 }
 
 const PRODUCT_WORDS = [

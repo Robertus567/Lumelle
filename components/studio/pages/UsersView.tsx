@@ -74,11 +74,11 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
           }
         />
       ) : (
-        <div className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
           {members.map((m) => {
             const st = stats[m.id] ?? { open: 0, done: 0 };
             return (
-              <article key={m.id} className={cx("card flex flex-col p-5", !m.active && "opacity-70")}>
+              <article key={m.id} className={cx("card flex min-w-0 flex-col p-5 [overflow-wrap:anywhere] max-[360px]:p-4", !m.active && "opacity-70")}>
                 <div className="flex items-start gap-3">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-grad text-[1.15rem] font-bold text-white">{m.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">

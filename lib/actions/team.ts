@@ -41,7 +41,7 @@ export async function saveMember(input: MemberInput): Promise<Res<{ id: string }
   const perms = JSON.stringify(normalizePerms(input.perms));
   if (input.id) {
     const r = await q<{ id: string }>(
-      "update members set name=$3, username=$4, title=$5, phone=$6, perms=$7::jsonb, active=$8 where id=$1 and shop_id=$2 returning id",
+      "update members set name=$3, username=$4, title=$5, phone=$6, perms=$7::text::jsonb, active=$8 where id=$1 and shop_id=$2 returning id",
       [input.id, a.shop.id, name, username, str(input.title, 40), str(input.phone, 20), perms, input.active ?? true]
     );
     if (!r.length) return { ok: false, error: "Pengguna tidak ditemukan." };
@@ -53,7 +53,7 @@ export async function saveMember(input: MemberInput): Promise<Res<{ id: string }
   if ((n?.n ?? 0) >= 30) return { ok: false, error: "Maksimal 30 pengguna per toko." };
   const id = newId();
   await q(
-    "insert into members (id, shop_id, name, username, password_hash, title, phone, perms) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",
+    "insert into members (id, shop_id, name, username, password_hash, title, phone, perms) values ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb)",
     [id, a.shop.id, name, username, await bcrypt.hash(pw, 10), str(input.title, 40), str(input.phone, 20), perms]
   );
   done();

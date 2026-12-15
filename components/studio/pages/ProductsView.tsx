@@ -140,12 +140,12 @@ export function ProductsView({
         />
       ) : (
         <>
-          <div className="mb-6 grid gap-3 @3xl:grid-cols-[minmax(0,320px)_1fr] @3xl:items-center">
-            <label className="relative block">
+          <div className="mb-6 grid min-w-0 gap-3">
+            <label className="relative block w-full @3xl:max-w-[380px]">
               <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
               <input className="input pl-10" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Cari nama, warna, kata kunci…" aria-label="Cari produk" />
             </label>
-            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5" role="tablist" aria-label="Saring kategori">
+            <div className="flex min-w-0 flex-wrap gap-2" role="tablist" aria-label="Saring kategori">
               {["semua", ...used].map((c) => {
                 const n = c === "semua" ? products.length : products.filter((p) => p.category === c).length;
                 return (
@@ -155,12 +155,12 @@ export function ProductsView({
                     aria-selected={filter === c}
                     onClick={() => setFilter(c)}
                     className={cx(
-                      "flex min-h-[40px] shrink-0 items-center gap-2 rounded-full border px-4 text-[0.92rem] font-semibold transition-all duration-200",
+                      "flex min-h-[38px] max-w-full min-w-0 items-center gap-2 rounded-full border px-3.5 text-[0.88rem] font-semibold transition-all duration-200 @md:min-h-[40px] @md:px-4 @md:text-[0.92rem]",
                       filter === c ? "border-transparent bg-grad-cool text-white shadow-[var(--shadow-1)]" : "border-line bg-card text-ink-2 hover:border-sky/40"
                     )}
                   >
-                    {titleCase(c)}
-                    <span className={cx("rounded-full px-1.5 text-[0.78rem] tabular", filter === c ? "bg-white/25" : "bg-paper-2")}>{n}</span>
+                    <span className="min-w-0 truncate">{titleCase(c)}</span>
+                    <span className={cx("shrink-0 rounded-full px-1.5 text-[0.78rem] tabular", filter === c ? "bg-white/25" : "bg-paper-2")}>{n}</span>
                   </button>
                 );
               })}

@@ -14,6 +14,7 @@ import { useOptions, type Opt } from "@/components/studio/hooks/useOptions";
 
 type P = { id: string; name: string; price: number; hours: number; category: string };
 type M = { id: string; name: string; unit: string; price: number };
+type R = { product_id: string; name: string; unit: string; qty: number; unitPrice: number };
 
 const EXAMPLES = [
   { label: "Boneka", text: "boneka beruang: benang milk cotton 2 gulung @15rb, dakron 200 gram 8rb, mata boneka 2rb, ngerjain 8 jam, jadi 1" },
@@ -28,23 +29,30 @@ export function PricingView({
   materials,
   categories,
   wage,
+  recipes = [],
   initialProduct,
 }: {
   products: P[];
   materials: M[];
   categories: Opt[];
   wage: number;
+  recipes?: R[];
   initialProduct: string;
 }) {
   const access = useAccess();
   const canApply = access.can("harga.terapkan");
   const opts = useOptions("kategori", categories);
   const start0 = products.find((p) => p.id === initialProduct);
+  const recipeOf = (id: string): CostItem[] =>
+    recipes.filter((r) => r.product_id === id).map((r) => ({ name: r.name, qty: r.qty, unit: r.unit, unitPrice: r.unitPrice, price: Math.round(r.qty * r.unitPrice) }));
+  // Mulai dari produk yang dijual (bahan & jam terisi otomatis), atau hitung produk baru dari nol
+  const [mode, setMode] = useState<"produk" | "baru">(products.length ? "produk" : "baru");
   const [text, setText] = useState("");
-  const [items, setItems] = useState<CostItem[]>([]);
+  const [typeOpen, setTypeOpen] = useState(!products.length);
+  const [items, setItems] = useState<CostItem[]>(start0 ? recipeOf(start0.id) : []);
   const [units, setUnits] = useState(1);
   const [hoursPerUnit, setHours] = useState(start0?.hours ?? 0);
-  const [hourlyWage, setWage] = useState(wage || 15000);
+  const [hourlyWage, setWage] = useState(Math.min(50000, Math.max(5000, wage || 15000)));
   const [overhead, setOverhead] = useState(5);
   const [margin, setMargin] = useState(20);
   const [target, setTarget] = useState<"lama" | "baru">(products.length ? "lama" : "baru");
@@ -87,7 +95,30 @@ export function PricingView({
     apply(parseCostText(text));
     setSrc({ source: "hemat" });
   };
-  const setItem = (i: number, patch: Partial<CostItem>) => setItems((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  // jumlah diubah: total harga ikut dihitung ulang bila harga satuannya diketahui
+  const setItem = (i: number, patch: Partial<CostItem>) =>
+    setItems((x) =>
+      x.map((y, j) => {
+        if (j !== i) return y;
+        const n = { ...y, ...patch };
+        if (patch.qty !== undefined && y.unitPrice) n.price = Math.round((patch.qty || 0) * y.unitPrice);
+        if (patch.price !== undefined) n.unitPrice = undefined;
+        return n;
+      })
+    );
+  const pickProduct = (id: string) => {
+    setProductId(id);
+    const p = products.find((x) => x.id === id);
+    if (!p) return;
+    setItems(recipeOf(p.id));
+    setUnits(1);
+    setHours(p.hours);
+    setCurrent(p.price);
+    setTarget("lama");
+    setSrc(null);
+    setTypeOpen(false);
+  };
+  const chosen = products.find((p) => p.id === productId);
 
   const save = async () => {
     setSaving(true);
@@ -133,10 +164,60 @@ export function PricingView({
           <>Simpan harga ke <b>produk yang sudah ada</b> atau jadikan <b>produk baru</b>.</>,
         ]}
       />
+      <section className="card mb-6 p-5 sm:p-6">
+        <div className="grid gap-4 @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:items-end">
+          <div>
+            <p className="field-label">Mau menghitung apa?</p>
+            <Segmented
+              label="Mulai dari"
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                if (m === "baru") {
+                  setProductId("");
+                  setItems([]);
+                  setHours(0);
+                  setCurrent(0);
+                  setTarget("baru");
+                  setTypeOpen(true);
+                } else setTypeOpen(false);
+              }}
+              options={[
+                ...(products.length ? [{ value: "produk" as const, label: <><Package size={15} /> Produk yang kujual</> }] : []),
+                { value: "baru" as const, label: <><PackagePlus size={15} /> Produk baru / ide</> },
+              ]}
+            />
+          </div>
+          {mode === "produk" && (
+            <Field label="Pilih produk" hint="Bahan, jumlah, harga bahan, dan lama pengerjaan diambil dari data produk. Tinggal periksa dan atur untungnya.">
+              <select className="input" aria-label="Pilih produk untuk dihitung" value={productId} onChange={(e) => pickProduct(e.target.value)}>
+                <option value="">Pilih produk…</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · sekarang {rupiah(p.price)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {mode === "baru" && <p className="text-[0.93rem] text-ink-2">Untuk produk yang belum ada di Produk. Ceritakan bahannya di Langkah 1, lalu simpan sebagai produk baru.</p>}
+        </div>
+        {mode === "produk" && chosen && items.length === 0 && (
+          <p className="mt-3 rounded-[12px] bg-warn-soft px-3 py-2.5 text-[0.9rem]">
+            <b>{chosen.name}</b> belum punya daftar bahan. Lengkapi di menu Produk, atau isi bahannya di Langkah 1 di bawah.
+          </p>
+        )}
+      </section>
       <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]">
         <div className="grid content-start gap-5">
           {/* 1. Bahan */}
           <StepCard n={1} done={step1} icon={<ShoppingBasket size={19} />} color="#9B2C5E" title="Bahan yang dipakai" desc="Semua bahan untuk membuat produk ini, beserta harganya.">
+            {mode === "produk" && !typeOpen ? (
+              <button className="btn btn-ghost btn-sm" onClick={() => setTypeOpen(true)}>
+                <Sparkles size={16} /> Tulis ulang bahan dengan cara cepat (opsional)
+              </button>
+            ) : (
+            <>
             <Field label="Cara cepat: ceritakan seperti chat" hint="Tulis nama bahan, jumlah, dan harga. Boleh pakai “rb” untuk ribu.">
               <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={800} placeholder="benang 2 gulung @15rb, dakron 8rb, mata 2rb, ngerjain 8 jam, jadi 1 boneka" />
             </Field>
@@ -157,6 +238,8 @@ export function PricingView({
               </button>
             </div>
             {src && <div className="mt-3"><AiSource source={src.source} note={src.note} /></div>}
+            </>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <p className="font-semibold">Rincian bahan {items.length > 0 && <span className="text-ink-3">({items.length})</span>}</p>
@@ -167,7 +250,7 @@ export function PricingView({
                     value=""
                     onChange={(e) => {
                       const m = materials.find((x) => x.id === e.target.value);
-                      if (m) setItems((x) => [...x, { name: m.name, qty: 1, unit: m.unit, price: m.price }]);
+                      if (m) setItems((x) => [...x, { name: m.name, qty: 1, unit: m.unit, price: m.price, unitPrice: m.price }]);
                     }}
                     aria-label="Ambil dari persediaan"
                   >
@@ -223,6 +306,11 @@ export function PricingView({
                       </span>
                       <NumInput aria-label="Total harga" placeholder="0" value={it.price || null} onChange={(n) => setItem(i, { price: n ?? 0 })} className="!min-h-[44px]" />
                     </div>
+                    {it.unitPrice ? (
+                      <p className="col-span-2 -mt-1 px-1 text-[0.8rem] text-ink-3 @xl:col-span-4">
+                        {it.qty} {it.unit} × {rupiah(it.unitPrice)}/{it.unit} = {rupiah(it.price)}
+                      </p>
+                    ) : null}
                   </div>
                 ))}
                 <p className="text-right text-[0.92rem] text-ink-2">
@@ -307,9 +395,21 @@ export function PricingView({
                 <span className="text-[1.35rem] font-bold tabular">{rupiah(r.hpp)}</span>
               </div>
               <div className="mt-1.5 flex items-end justify-between gap-3 text-ink-2">
-                <span>Untung per buah ({margin}%)</span>
-                <span className="font-semibold text-teal tabular">+{rupiah(Math.max(0, r.retail - r.hpp))}</span>
+                <span>Untung {margin}%</span>
+                <span className="font-semibold text-teal tabular">+{rupiah(r.marginValue)}</span>
               </div>
+              {r.hpp > 0 && r.retail - r.hpp - r.marginValue > 0 && (
+                <div className="mt-1.5 flex items-end justify-between gap-3 text-ink-2">
+                  <span>Pembulatan ke {rupiah(r.roundStep)} terdekat</span>
+                  <span className="tabular">+{rupiah(r.retail - r.hpp - r.marginValue)}</span>
+                </div>
+              )}
+              {r.hpp > 0 && (
+                <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
+                  <span className="font-semibold">Harga jual</span>
+                  <span className="text-[1.2rem] font-bold text-berry tabular">{rupiah(r.retail)}</span>
+                </div>
+              )}
               {r.hpp === 0 && <p className="mt-4 rounded-[12px] bg-paper-2 px-3 py-2.5 text-[0.9rem] text-ink-2">Isi langkah 1 dan 2 dulu, angkanya akan muncul di sini.</p>}
             </div>
           </section>
@@ -320,6 +420,7 @@ export function PricingView({
               <p className="mt-2 text-[0.93rem] text-ink-2">Kamu bisa menghitung, tapi menyimpan harga ke produk perlu izin dari pemilik toko.</p>
             ) : (
               <div className="mt-4 grid gap-4">
+                {mode === "baru" && (
                 <Segmented
                   label="Simpan ke"
                   className="w-full [&>button]:flex-1"
@@ -330,8 +431,10 @@ export function PricingView({
                     { value: "baru", label: <><PackagePlus size={15} /> Produk baru</> },
                   ]}
                 />
+                )}
                 {target === "lama" ? (
                   <>
+                    {mode === "baru" && (
                     <Field label="Pilih produk">
                       <select
                         className="input"
@@ -353,8 +456,11 @@ export function PricingView({
                         ))}
                       </select>
                     </Field>
+                    )}
+                    {mode === "produk" && !productId && <p className="text-[0.93rem] text-ink-2">Pilih produk di bagian atas halaman dulu.</p>}
                     {productId && (
                       <div className={cx("rounded-[16px] p-4", r.status === "rugi" ? "bg-bad-soft" : r.status === "tipis" ? "bg-warn-soft" : r.status === "sehat" ? "bg-ok-soft" : "bg-paper-2")}>
+                        {chosen && <p className="mb-1 font-semibold">{chosen.name}</p>}
                         <p className="text-[0.92rem] text-ink-2">
                           Harga sekarang: <b className="text-ink tabular">{rupiah(current)}</b>
                         </p>

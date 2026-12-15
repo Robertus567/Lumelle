@@ -529,6 +529,19 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
       shop={shop}
       products={products}
       pages={doc.pages}
+      pageId={pageId}
+      onCopyFrom={(src) => {
+        const b = makeBlock(src.type, src.props);
+        commit((x) => {
+          const si = selected ? x.findIndex((y) => y.id === selected) : -1;
+          const i = si >= 0 ? si + 1 : x.length;
+          return [...x.slice(0, i), b, ...x.slice(i)];
+        });
+        setSelected(b.id);
+        setSheet(false);
+        play("success");
+        scrollToBlock(b.id);
+      }}
     />
   );
 
@@ -926,10 +939,14 @@ function Sidebar({
   shop,
   products,
   pages,
+  pageId,
+  onCopyFrom,
 }: {
   shop: SiteShop;
   products: SiteProduct[];
   pages: SitePage[];
+  pageId: string | null;
+  onCopyFrom: (b: Block) => void;
   tab: Tab;
   setTab: (t: Tab) => void;
   blocks: Block[];
@@ -980,6 +997,7 @@ function Sidebar({
                 </div>
               </div>
             ))}
+            <CopyFromPage pages={pages.filter((p) => p.id !== pageId)} onCopy={onCopyFrom} />
           </>
         )}
         {tab === "susunan" && <Layers2 blocks={blocks} selectedId={selected?.id ?? null} onSelect={onSelect} onReorder={onReorder} onCopy={onCopy} onDelete={onDelete} />}
@@ -1011,6 +1029,45 @@ function Sidebar({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Salin widget (beserta isinya) dari halaman lain ke halaman yang sedang diubah. */
+function CopyFromPage({ pages, onCopy }: { pages: SitePage[]; onCopy: (b: Block) => void }) {
+  const [pick, setPick] = useState("");
+  const all = pages.flatMap((p) => p.blocks.map((b) => ({ b, p })));
+  if (!all.length) return null;
+  const chosen = all.find((x) => x.b.id === pick);
+  return (
+    <div className="mt-2 rounded-[14px] border border-line bg-paper-2/60 p-3">
+      <p className="text-[0.9rem] font-semibold">Salin bagian dari halaman lain</p>
+      <p className="mt-0.5 text-[0.82rem] text-ink-2">Pakai widget yang sudah kamu isi di halaman lain, lengkap dengan isinya.</p>
+      <select className="input mt-2 !min-h-[40px] w-full text-[0.9rem]" aria-label="Bagian yang disalin" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <option value="">Pilih bagian…</option>
+        {pages.map((p) =>
+          p.blocks.length ? (
+            <optgroup key={p.id} label={p.name}>
+              {p.blocks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {BLOCK_DEFS[b.type].label}
+                  {b.props.title ? ` · ${b.props.title.slice(0, 26)}` : ""}
+                </option>
+              ))}
+            </optgroup>
+          ) : null
+        )}
+      </select>
+      <button
+        className="btn btn-soft btn-sm mt-2 w-full"
+        disabled={!chosen}
+        onClick={() => {
+          if (chosen) onCopy(chosen.b);
+          setPick("");
+        }}
+      >
+        <Copy size={15} /> Salin ke halaman ini
+      </button>
     </div>
   );
 }

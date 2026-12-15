@@ -155,3 +155,28 @@ export const SCHEMA_STATEMENTS = [
   `alter table orders add column if not exists stock_used boolean not null default false`,
   `alter table orders add column if not exists stock_log jsonb`,
 ];
+
+/** Tambahan skema yang selalu dijalankan saat start (aman diulang), tanpa menaikkan versi. */
+export const EXTRA_STATEMENTS = [
+  `alter table orders add column if not exists stock_log jsonb`,
+  // beberapa barang dari satu formulir web dikelompokkan
+  `alter table orders add column if not exists group_id text`,
+  // jam tenggat tugas (HH:MM) dan foto bukti selesai
+  `alter table tasks add column if not exists due_time text`,
+  `alter table tasks add column if not exists proof_image_id text`,
+  `alter table tasks add column if not exists assigned_by text`,
+  `create table if not exists notifications (
+    id text primary key,
+    shop_id text not null references shops(id) on delete cascade,
+    recipient text not null,
+    kind text not null default 'info',
+    title text not null,
+    body text not null default '',
+    link text not null default '',
+    read boolean not null default false,
+    created_at timestamptz not null default now()
+  )`,
+  `alter table notifications add column if not exists title_en text not null default ''`,
+  `alter table notifications add column if not exists body_en text not null default ''`,
+  `create index if not exists notifications_rcpt on notifications(shop_id, recipient, created_at desc)`,
+];

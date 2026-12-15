@@ -8,13 +8,17 @@ export const shortRupiah = (n: number) => {
   return `Rp${v}`;
 };
 
-export const hours = (h: number) => {
+export const hours = (h: number, lang: "id" | "en" = "id") => {
   const v = Math.round((h || 0) * 10) / 10;
-  return `${v.toLocaleString("id-ID")} jam`;
+  return lang === "en" ? `${v.toLocaleString("en-US")} h` : `${v.toLocaleString("id-ID")} jam`;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const monthNames = (lang: "id" | "en" = "id") => (lang === "en" ? MONTHS_EN : MONTHS);
+export const dayNames = (lang: "id" | "en" = "id") => (lang === "en" ? DAYS_EN : DAYS);
 
 export function toDate(d: string | Date | null | undefined): Date | null {
   if (!d) return null;
@@ -25,15 +29,17 @@ export function toDate(d: string | Date | null | undefined): Date | null {
   return new Date(y, m - 1, day);
 }
 
-export const tanggal = (d: string | Date | null | undefined) => {
+export const tanggal = (d: string | Date | null | undefined, lang: "id" | "en" = "id") => {
   const x = toDate(d);
   if (!x) return "—";
+  if (lang === "en") return `${DAYS_EN[x.getDay()]}, ${MONTHS_EN[x.getMonth()]} ${x.getDate()}`;
   return `${DAYS[x.getDay()]}, ${x.getDate()} ${MONTHS[x.getMonth()]}`;
 };
 
-export const tanggalPanjang = (d: string | Date | null | undefined) => {
+export const tanggalPanjang = (d: string | Date | null | undefined, lang: "id" | "en" = "id") => {
   const x = toDate(d);
   if (!x) return "—";
+  if (lang === "en") return `${MONTHS_EN[x.getMonth()]} ${x.getDate()}, ${x.getFullYear()}`;
   return `${x.getDate()} ${MONTHS[x.getMonth()]} ${x.getFullYear()}`;
 };
 

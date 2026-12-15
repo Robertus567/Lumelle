@@ -5,7 +5,7 @@ import { DEFAULT_CATEGORIES, DEFAULT_UNITS, mergeOptions, type OptionKind } from
 import { normalizePerms, type Perm } from "./perms";
 
 const ORDER_COLS = `id, shop_id, customer_name, customer_contact, title, details, quantity, price_total, est_hours,
-  due_date::text as due_date, status, source, paid, allocation_id, product_id, stock_used, stock_log, created_at::text as created_at,
+  due_date::text as due_date, status, source, paid, allocation_id, product_id, stock_used, stock_log, group_id, created_at::text as created_at,
   (select coalesce(sum(t.quantity),0) from tasks t where t.order_id = orders.id)::int as assigned`;
 
 export const getProducts = (shopId: string) =>
@@ -93,6 +93,8 @@ export type TaskRow = {
   assignee_id: string;
   quantity: number;
   due_date: string | null;
+  due_time: string | null;
+  proof_image_id: string | null;
   note: string;
   status: "todo" | "proses" | "selesai";
   started_at: string | null;
@@ -110,14 +112,14 @@ export type TaskRow = {
 
 export const getTasks = (shopId: string, assigneeId?: string) =>
   q<TaskRow>(
-    `select t.id, t.order_id, t.assignee_id, t.quantity, t.due_date::text as due_date, t.note, t.status,
+    `select t.id, t.order_id, t.assignee_id, t.quantity, t.due_date::text as due_date, t.due_time, t.proof_image_id, t.note, t.status,
             to_char(t.started_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') as started_at,
             to_char(t.done_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') as done_at, t.created_at::text as created_at,
             o.title as order_title, o.details as order_details, o.quantity as order_qty, o.price_total as order_price,
             o.status as order_status, o.due_date::text as order_due, o.customer_name, o.customer_contact
      from tasks t join orders o on o.id=t.order_id
      where t.shop_id=$1 and ($2::text is null or t.assignee_id=$2)
-     order by (t.status='selesai'), coalesce(t.due_date, date '2999-01-01'), t.created_at`,
+     order by (t.status='selesai'), coalesce(t.due_date, date '2999-01-01'), coalesce(t.due_time, '23:59'), t.created_at`,
     [shopId, assigneeId ?? null]
   );
 

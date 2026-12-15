@@ -7,6 +7,7 @@ import { sanitizeDoc, THEMES, type Block, type SiteDoc } from "../blocks";
 import { slugify, isoDate, toDate } from "../format";
 import { cleanOption, type OptionKind } from "../options";
 import type { OrderStatus } from "../types";
+import { onNewOrders, syncOwnerTask, notify } from "../workflow";
 
 type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -80,7 +81,8 @@ export async function deleteOption(kind: OptionKind, name: string): Promise<Res>
 /* ---------- Gambar (dikompres di browser sebelum dikirim) ---------- */
 
 export async function uploadImage(dataUrl: string): Promise<Res<{ id: string }>> {
-  const a = (await guard("produk.kelola")) ?? (await guard("website.ubah"));
+  // foto produk/website, atau foto bukti tugas selesai
+  const a = (await guard("produk.kelola")) ?? (await guard("website.ubah")) ?? (await guard("tugas.daftar")) ?? (await guard("tugas.atur"));
   if (!a) return DENIED;
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m) return { ok: false, error: "Format gambar tidak didukung." };
@@ -359,7 +361,8 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
       [d.id, a.shop.id]
     );
     if (!prev) return { ok: false, error: "Pesanan tidak ditemukan." };
-    const shared = await one<{ n: number }>("select coalesce(sum(quantity),0)::int as n from tasks where order_id=$1", [d.id]);
+    // bagian pemilik yang belum dimulai menyesuaikan otomatis; yang dibagi ke tim tidak boleh melebihi jumlah baru
+    const shared = await one<{ n: number }>("select coalesce(sum(quantity),0)::int as n from tasks where order_id=$1 and not (assignee_id='owner' and status='todo')", [d.id]);
     if ((shared?.n ?? 0) > d.quantity)
       return { ok: false, error: `Pesanan ini sudah dibagi ${shared!.n} pcs ke tim. Kurangi pembagian tugasnya di Tim & Tugas dulu sebelum menurunkan jumlah.` };
     const changed = prev.quantity !== d.quantity || prev.product_id !== productId;
@@ -372,6 +375,7 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
     );
     if (prev.stock_used) await takeOrderStock(a.shop.id, d.id);
     await syncOrderIncome(a.shop.id, d.id);
+    await syncOwnerTask(a.shop.id, d.id);
     done();
     return { ok: true, id: d.id };
   }
@@ -381,6 +385,7 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [id, a.shop.id, d.customer_name, d.customer_contact, d.title, d.details, d.quantity, canMoney ? d.price_total ?? 0 : await autoPrice(a.shop.id, productId, d.quantity), d.est_hours, due, d.source, productId]
   );
+  await onNewOrders(a.shop.id, [{ id, title: d.title, quantity: d.quantity }], { customer: d.customer_name, source: d.source, by: a.role === "owner" ? "owner" : a.name });
   done();
   return { ok: true, id };
 }

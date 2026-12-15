@@ -1,4 +1,6 @@
 "use client";
+import { NotificationBell } from "./Notifications";
+import { LangToggle } from "@/components/common/Lang";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -502,6 +504,8 @@ function Shell2D({
             <p className="truncate font-semibold text-ink">{current.label}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <NotificationBell />
+            <LangToggle compact />
             <ViewToggle view="2d" onView={onView} size="sm" />
             <XmasToggle className="hidden sm:inline-flex" />
             <MusicToggle />
@@ -751,6 +755,8 @@ function Shell3D({
             {!mobile && <XmasToggle className="border-transparent bg-transparent" />}
             <MusicToggle className="border-transparent bg-transparent" />
             {!mobile && <SoundToggle className="border-transparent bg-transparent" />}
+            <NotificationBell className="border-transparent bg-transparent" />
+            <LangToggle compact className="border-transparent bg-transparent" />
             <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
               <HelpCircle size={18} />
             </button>

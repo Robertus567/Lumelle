@@ -1,5 +1,5 @@
 import "server-only";
-import { SCHEMA_VERSION, SCHEMA_STATEMENTS } from "./schema";
+import { SCHEMA_VERSION, SCHEMA_STATEMENTS, EXTRA_STATEMENTS } from "./schema";
 
 // Semua tanggal "hari ini" mengikuti WIB (server Vercel & database memakai UTC).
 process.env.TZ = "Asia/Jakarta";
@@ -63,9 +63,13 @@ async function migrate(db: Db) {
     }
   }
   // kolom tambahan tanpa menaikkan versi (data demo tidak dibuat ulang)
-  await db.query("alter table orders add column if not exists stock_log jsonb").catch(() => undefined);
+  const extra = async () => {
+    for (const stmt of EXTRA_STATEMENTS) await db.query(stmt).catch(() => undefined);
+  };
+  await extra();
   if (rows[0]?.value === String(SCHEMA_VERSION)) return;
   for (const stmt of SCHEMA_STATEMENTS) await db.query(stmt);
+  await extra();
   // Hanya satu proses yang "menang" menaikkan versi; dia yang menyiapkan data demo.
   const won = await db.query(
     `insert into lumelle_meta (key, value) values ('schema', $1)

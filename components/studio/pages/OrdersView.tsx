@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/common/Lang";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -272,6 +273,7 @@ export function OrdersView({
               onMove={(s) => move(o, s)}
               onEdit={() => setForm(o)}
               onPaid={(p) => pay(o, p)}
+              group={o.group_id ? items.filter((x) => x.group_id === o.group_id).length : 0}
             />
           ))}
         </ul>
@@ -330,7 +332,9 @@ function OrderRow({
   onMove,
   onEdit,
   onPaid,
+  group = 0,
 }: {
+  group?: number;
   o: Order;
   plan?: { finish: string; late: boolean };
   canEdit: boolean;
@@ -342,6 +346,7 @@ function OrderRow({
   onEdit: () => void;
   onPaid: (v: boolean) => void;
 }) {
+  const t = useT();
   const si = STAGES.findIndex((s) => s.key === o.status);
   const stage = STAGES[si];
   const next = STAGES[si + 1];
@@ -360,6 +365,7 @@ function OrderRow({
               {stage.label}
             </Badge>
             {o.source === "web" && <Badge tone="sky"><Globe size={12} /> Website</Badge>}
+            {group > 1 && <Badge tone="marigold" className="!px-2">{t(`1 dari ${group} barang pemesan ini`, `1 of ${group} items from this buyer`)}</Badge>}
             {o.source === "chat" && <Badge tone="teal"><MessageSquareText size={12} /> Chat</Badge>}
             {o.source === "manual" && <Badge tone="plain"><PenLine size={12} /> Manual</Badge>}
           </div>

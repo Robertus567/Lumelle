@@ -34,11 +34,11 @@ export function lineOk(l: Line) {
 export function lineUnit(l: Line, mats: Mat[]) {
   return l.material_id === NEW ? l.nw?.unit || "" : mats.find((m) => m.id === l.material_id)?.unit ?? "";
 }
+/** Harga beli 1 satuan bahan (bukan harga produk). */
+export const linePrice = (l: Line, mats: Mat[]) =>
+  (l.material_id === NEW ? l.nw?.price ?? 0 : mats.find((m) => m.id === l.material_id)?.price_per_unit ?? 0) || 0;
 export function recipeCost(lines: Line[], mats: Mat[]) {
-  return lines.reduce((s, l) => {
-    const price = l.material_id === NEW ? l.nw?.price ?? 0 : mats.find((m) => m.id === l.material_id)?.price_per_unit ?? 0;
-    return s + (l.qty ?? 0) * price;
-  }, 0);
+  return lines.reduce((s, l) => s + (l.qty ?? 0) * linePrice(l, mats), 0);
 }
 
 export function RecipeEditor({
@@ -92,7 +92,7 @@ export function RecipeEditor({
                 </select>
               </label>
               <label className="grid gap-1">
-                <span className="text-[0.8rem] font-semibold text-ink-2">Per buah</span>
+                <span className="text-[0.8rem] font-semibold text-ink-2" title="Banyaknya bahan ini yang habis untuk membuat 1 produk">Dipakai / 1 produk</span>
                 <span className="flex min-h-[46px] items-center rounded-[14px] border border-line-2 bg-card focus-within:border-iris focus-within:ring-2 focus-within:ring-iris/20">
                   <NumInput
                     decimal
@@ -115,8 +115,16 @@ export function RecipeEditor({
                 <Trash2 size={17} />
               </button>
             </div>
-            {stockMat && l.qty ? (
-              <p className="mt-1.5 text-[0.8rem] text-ink-3">Stok sekarang cukup untuk ±{Math.floor(stockMat.qty / l.qty)} buah.</p>
+            {l.qty ? (
+              <p className="mt-1.5 text-[0.8rem] text-ink-3">
+                1 produk memakai {l.qty} {unit || "satuan"}
+                {showCost && linePrice(l, mats) > 0 && (
+                  <>
+                    {" "}× {rupiah(linePrice(l, mats))}/{unit || "satuan"} = <b className="text-ink-2">{rupiah(Math.round(l.qty * linePrice(l, mats)))}</b>
+                  </>
+                )}
+                {stockMat ? ` · stok cukup untuk ±${Math.floor(stockMat.qty / l.qty)} produk` : ""}
+              </p>
             ) : null}
 
             {isNew && l.nw && (
@@ -155,10 +163,10 @@ export function RecipeEditor({
                     <Field label="Satuan" required>
                       <OptionSelect value={l.nw.unit} onChange={(v) => updNew(l, { unit: v })} options={units.options} onAdd={units.onAdd} onDelete={units.onDelete} addLabel="Tambah satuan baru" />
                     </Field>
-                    <Field label={`Harga per ${l.nw.unit || "satuan"} (Rp)`} hint="Boleh dikosongkan dulu.">
+                    <Field label={`Harga beli 1 ${l.nw.unit || "satuan"} bahan (Rp)`} hint="Harga saat kamu membeli bahan ini di toko, bukan harga jual produk. Boleh dikosongkan dulu.">
                       <NumInput value={l.nw.price} onChange={(n) => updNew(l, { price: n })} placeholder="7000" />
                     </Field>
-                    <Field label="Jumlah sekarang" required hint="Stok yang kamu punya saat ini.">
+                    <Field label="Stok bahan sekarang" required hint="Berapa banyak bahan ini yang kamu punya saat ini.">
                       <NumInput decimal value={l.nw.stock} onChange={(n) => updNew(l, { stock: n })} placeholder="0" />
                     </Field>
                     <Field label="Batas aman" hint={l.qty ? `Saran: ${Math.round(l.qty * 3 * 100) / 100} (cukup untuk 3 buah).` : "Diberi tanda kalau stok di bawah angka ini."}>

@@ -84,11 +84,11 @@ function matchProduct(text: string, products: Prod[]) {
   let score = 0;
   for (const p of products) {
     const pw = words(p.name);
+    // semua kata nama produk harus disebut; "Gantungan kunci inisial" tidak boleh jadi "Gantungan Kunci Gurita"
     const hit = pw.filter((w) => tw.has(w)).length;
-    const s = hit / Math.max(1, pw.length);
-    if ((hit >= 2 || (hit === 1 && pw.length === 1)) && s > score) {
+    if (pw.length > 0 && hit === pw.length && hit > score) {
       best = p;
-      score = s;
+      score = hit;
     }
   }
   return best;
@@ -309,7 +309,8 @@ export function OrdersView({
         onClose={() => setChatOpen(false)}
         onParsed={(p) => {
           setChatOpen(false);
-          const prod = matchProduct(p.title, products);
+          // beberapa produk sekaligus: jangan dikunci ke satu produk katalog
+          const prod = p.title.includes(" + ") ? undefined : matchProduct(p.title, products) ?? matchProduct(p.details, products);
           setForm({
             customer_name: p.customer_name,
             title: prod ? prod.name : p.title,
@@ -317,7 +318,7 @@ export function OrdersView({
             quantity: p.quantity,
             due_date: p.due_date,
             details: [p.colors && t(`Warna: ${p.colors}.`, `Colour: ${p.colors}.`), p.details].filter(Boolean).join(" "),
-            est_hours: prod ? prod.hours * p.quantity : undefined,
+            est_hours: prod ? Math.round(prod.hours * p.quantity * 10) / 10 : undefined,
             price_total: prod ? prod.price * p.quantity : undefined,
             source: "chat",
           });

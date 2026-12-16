@@ -27,7 +27,7 @@ export function NotificationBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
-  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 64, right: 12 });
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxH: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async () => {
@@ -42,16 +42,37 @@ export function NotificationBell({ className }: { className?: string }) {
     const id = window.setInterval(() => document.visibilityState === "visible" && load(), 30_000);
     return () => window.clearInterval(id);
   }, [load]);
+  /** Letak panel dihitung dari posisi lonceng dan dijepit ke dalam layar, jadi aman di
+   *  semua ukuran: di layar sempit panel melebar penuh (sisa 8px kiri-kanan), di layar
+   *  lebar panel rata kanan dengan lonceng tanpa pernah keluar dari tepi kiri. */
+  const place = useCallback(() => {
+    const r = btn.current?.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const vw = vv?.width ?? document.documentElement.clientWidth;
+    const vh = vv?.height ?? window.innerHeight;
+    const gap = 8;
+    const width = vw < 520 ? vw - gap * 2 : Math.min(380, vw - gap * 2);
+    const anchorRight = r ? r.right : vw - gap;
+    const left = Math.min(Math.max(gap, anchorRight - width), vw - width - gap);
+    const top = Math.min(r ? r.bottom + gap : 64, vh - 160);
+    const maxH = Math.max(160, Math.min(520, vh - top - gap - 8));
+    setPos({ top, left, width, maxH });
+  }, []);
   useEffect(() => {
     if (!open) return;
     const on = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [open]);
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("keydown", on);
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
+  }, [open, place]);
 
   const toggle = () => {
-    const r = btn.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
+    place();
     if (!open) load();
     setOpen(!open);
   };
@@ -91,19 +112,20 @@ export function NotificationBell({ className }: { className?: string }) {
         )}
       </button>
       {open &&
+        pos &&
         createPortal(
           <>
             <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
             <div
               role="dialog"
               aria-label={t("Notifikasi", "Notifications")}
-              className="fixed z-[91] flex max-h-[min(70dvh,520px)] w-[min(380px,calc(100vw-16px))] flex-col overflow-hidden rounded-[20px] border border-line bg-white shadow-[var(--shadow-3)]"
-              style={{ top: pos.top, right: pos.right }}
+              className="fixed z-[91] flex flex-col overflow-hidden rounded-[20px] border border-line bg-white shadow-[var(--shadow-3)]"
+              style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxH }}
               data-notif-panel
             >
               <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                <p className="font-semibold">{t("Notifikasi", "Notifications")}</p>
-                <span className="flex gap-1">
+                <p className="min-w-0 truncate font-semibold">{t("Notifikasi", "Notifications")}</p>
+                <span className="flex shrink-0 gap-1">
                   {unread > 0 && (
                     <button className="btn btn-xs btn-ghost" onClick={readAll}>
                       <CheckCheck size={14} /> {t("Tandai dibaca", "Mark all read")}
@@ -117,7 +139,7 @@ export function NotificationBell({ className }: { className?: string }) {
               {items.length === 0 ? (
                 <p className="px-5 py-10 text-center text-[0.93rem] text-ink-2">{t("Belum ada notifikasi. Pesanan baru dan tugas untukmu akan muncul di sini.", "No notifications yet. New orders and tasks for you will show up here.")}</p>
               ) : (
-                <ul className="overflow-y-auto">
+                <ul className="min-h-0 overflow-y-auto overscroll-contain">
                   {items.map((n) => {
                     const Icon = ICON[n.kind] ?? Bell;
                     return (

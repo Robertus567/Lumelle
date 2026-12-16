@@ -1,5 +1,8 @@
 /** Blok-blok Website Toko. Disimpan sebagai array JSON di kolom shops.site. */
 
+import type { Lang } from "./i18n";
+import { DEFAULTS_EN, NAV_EN } from "./blocks-en";
+
 export type BlockType =
   | "navbar"
   | "hero"
@@ -380,25 +383,28 @@ export const BLOCK_DEFS: Record<
 export const BLOCK_ORDER: BlockType[] = ["hero", "announce", "about", "text", "features", "stats", "process", "catalog", "gallery", "testimonials", "cta", "order", "faq", "contact"];
 export const BLOCK_GROUPS: BlockGroup[] = ["Pembuka", "Cerita", "Jualan", "Info"];
 
-export function makeBlock(type: BlockType, props?: Record<string, string>): Block {
-  return { id: Math.random().toString(36).slice(2, 10), type, props: { ...BLOCK_DEFS[type].defaults, ...(props ?? {}) } };
+export function makeBlock(type: BlockType, props?: Record<string, string>, lang: Lang = "id"): Block {
+  const base = lang === "en" ? { ...BLOCK_DEFS[type].defaults, ...(DEFAULTS_EN[type] ?? {}) } : BLOCK_DEFS[type].defaults;
+  return { id: Math.random().toString(36).slice(2, 10), type, props: { ...base, ...(props ?? {}) } };
 }
 
 /** Menu bawaan: bagian-bagian penting di beranda + halaman Produk. */
 const NAV_DEFAULT: Partial<Record<BlockType, string>> = { about: "Tentang", catalog: "Katalog", order: "Pesan", contact: "Kontak" };
-export function defaultNav(blocks: Block[]): string {
+export function defaultNav(blocks: Block[], lang: Lang = "id"): string {
   const items: NavItem[] = [];
+  const tr = (x: string) => (lang === "en" ? NAV_EN[x] ?? x : x);
   for (const b of blocks) {
-    const l = NAV_DEFAULT[b.type];
+    const l0 = NAV_DEFAULT[b.type];
+    const l = l0 && tr(l0);
     if (l && !items.some((x) => x.l === l)) items.push({ id: rid(), l, t: `b:${b.id}` });
   }
-  if (blocks.some((b) => b.type === "catalog")) items.splice(Math.min(2, items.length), 0, { id: rid(), l: "Produk", t: "produk" });
+  if (blocks.some((b) => b.type === "catalog")) items.splice(Math.min(2, items.length), 0, { id: rid(), l: tr("Produk"), t: "produk" });
   return JSON.stringify(items);
 }
 
-export function defaultSite(): Block[] {
-  const body = (["hero", "about", "catalog", "process", "order", "contact"] as BlockType[]).map((t) => makeBlock(t));
-  return [makeBlock("navbar", { items: defaultNav(body) }), ...body];
+export function defaultSite(lang: Lang = "id"): Block[] {
+  const body = (["hero", "about", "catalog", "process", "order", "contact"] as BlockType[]).map((t) => makeBlock(t, undefined, lang));
+  return [makeBlock("navbar", { items: defaultNav(body, lang) }, lang), ...body];
 }
 
 /** Validasi ketat: hanya tipe & field yang dikenal, teks dipotong, tidak ada HTML. */
@@ -472,8 +478,8 @@ export const toPath = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
 
-export function newPage(name: string, path: string, desc: string): SitePage {
-  return { id: rid(), name, path, desc, blocks: [makeBlock("text", { title: name, body: desc || "Tulis isi halaman ini di sini." })] };
+export function newPage(name: string, path: string, desc: string, lang: Lang = "id"): SitePage {
+  return { id: rid(), name, path, desc, blocks: [makeBlock("text", { title: name, body: desc || (lang === "en" ? "Write this page's content here." : "Tulis isi halaman ini di sini.") }, lang)] };
 }
 
 /** Baca isi website: format lama (daftar widget) atau format halaman. Selalu ada beranda (alamat kosong) di urutan pertama. */

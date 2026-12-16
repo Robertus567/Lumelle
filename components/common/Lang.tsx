@@ -1,6 +1,5 @@
 "use client";
-import { createContext, useContext, useMemo, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useContext, useMemo, useState } from "react";
 import { Languages } from "lucide-react";
 import { LANG_COOKIE, makeT, pick, type Lang, type Pair } from "@/lib/i18n";
 
@@ -15,7 +14,7 @@ export function useT() {
   const lang = useContext(Ctx);
   return useMemo(() => {
     const t = makeT(lang);
-    return Object.assign(t, { lang, p: (x: Pair) => pick(lang, x) });
+    return t;
   }, [lang]);
 }
 
@@ -27,8 +26,7 @@ export function setLangCookie(l: Lang) {
 /** Tombol ganti bahasa ID ⇄ EN. */
 export function LangToggle({ className = "", tone = "btn-ghost", compact }: { className?: string; tone?: string; compact?: boolean }) {
   const lang = useLang();
-  const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, setPending] = useState(false);
   const next: Lang = lang === "id" ? "en" : "id";
   return (
     <button
@@ -37,7 +35,9 @@ export function LangToggle({ className = "", tone = "btn-ghost", compact }: { cl
       disabled={pending}
       onClick={() => {
         setLangCookie(next);
-        start(() => router.refresh());
+        setPending(true);
+        // muat ulang penuh supaya semua bagian (termasuk tulisan di ruang 3D) ikut berganti bahasa
+        window.location.reload();
       }}
       title={lang === "id" ? "Switch to English" : "Ganti ke Bahasa Indonesia"}
       aria-label={lang === "id" ? "Switch to English" : "Ganti ke Bahasa Indonesia"}

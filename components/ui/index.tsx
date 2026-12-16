@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/components/common/Lang";
+import { optLabel } from "@/lib/options";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, isValidElement } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
@@ -103,7 +105,9 @@ export function PageHeader({
 }
 
 /* ---------- Petunjuk "cara pakai" yang bisa dilipat ---------- */
-export function HowTo({ id, steps, title = "Cara pakai fitur ini" }: { id: string; steps: React.ReactNode[]; title?: string }) {
+export function HowTo({ id, steps, title: title0 }: { id: string; steps: React.ReactNode[]; title?: string }) {
+  const tt = useT();
+  const title = title0 ?? tt("Cara pakai fitur ini", "How to use this");
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (localStorage.getItem(`howto:${id}`) === "closed") setOpen(false);
@@ -113,6 +117,9 @@ export function HowTo({ id, steps, title = "Cara pakai fitur ini" }: { id: strin
     setOpen(next);
     localStorage.setItem(`howto:${id}`, next ? "open" : "closed");
   };
+  // langkah yang tidak relevan untuk akses pengguna dikirim sebagai false dan disaring di sini
+  const list = steps.filter((s) => s !== false && s !== null && s !== undefined);
+  if (!list.length) return null;
   return (
     <section className="mb-6 overflow-hidden rounded-[18px] border border-iris/15 bg-grad-cool-soft">
       <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2.5 px-4 py-3 text-left font-semibold text-iris-deep">
@@ -129,7 +136,7 @@ export function HowTo({ id, steps, title = "Cara pakai fitur ini" }: { id: strin
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="grid gap-2 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-3"
           >
-            {steps.map((s, i) => (
+            {list.map((s, i) => (
               <li key={i} className="flex gap-3 rounded-[14px] bg-white/75 p-3 text-[0.95rem] leading-snug text-ink-2">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-iris text-[0.8rem] font-bold text-white">{i + 1}</span>
                 <span>{s}</span>
@@ -203,10 +210,11 @@ export function Badge({ tone = "plain", children, className }: { tone?: Tone; ch
 
 /* ---------- Penanda sumber jawaban AI ---------- */
 export function AiSource({ source, note }: { source: "ai" | "cache" | "hemat"; note?: string }) {
+  const t = useT();
   const map = {
-    ai: { icon: <Sparkles size={14} />, text: "Ditulis AI", tone: "iris" as const },
-    cache: { icon: <Archive size={14} />, text: "Ditulis AI (tersimpan)", tone: "plain" as const },
-    hemat: { icon: <Leaf size={14} />, text: "Dibantu asisten otomatis", tone: "marigold" as const },
+    ai: { icon: <Sparkles size={14} />, text: t("Ditulis AI", "Written by AI"), tone: "iris" as const },
+    cache: { icon: <Archive size={14} />, text: t("Ditulis AI (tersimpan)", "Written by AI (saved)"), tone: "plain" as const },
+    hemat: { icon: <Leaf size={14} />, text: t("Dibantu asisten otomatis", "Helped by the built-in assistant"), tone: "marigold" as const },
   }[source];
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -292,6 +300,7 @@ export function Modal({
   wide?: boolean | "xl";
   footer?: React.ReactNode;
 }) {
+  const t = useT();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -338,7 +347,7 @@ export function Modal({
                 <h2 className="font-display text-[1.6rem] leading-tight">{title}</h2>
                 {desc && <p className="mt-1 text-[0.95rem] text-ink-2">{desc}</p>}
               </div>
-              <button onClick={onClose} className="btn btn-soft btn-icon btn-sm shrink-0" aria-label="Tutup" data-sfx="close">
+              <button onClick={onClose} className="btn btn-soft btn-icon btn-sm shrink-0" aria-label={t("Tutup", "Close")} data-sfx="close">
                 <X size={19} />
               </button>
             </div>
@@ -354,6 +363,7 @@ export function Modal({
 
 /* ---------- Konfirmasi hapus ---------- */
 export function useConfirm() {
+  const t = useT();
   const [state, setState] = useState<{ text: string; ok?: string; resolve: (v: boolean) => void } | null>(null);
   /** ok: teks tombol setuju (bawaan "Ya, hapus"). */
   const ask = useCallback((text: string, ok?: string) => new Promise<boolean>((resolve) => setState({ text, ok, resolve })), []);
@@ -365,17 +375,17 @@ export function useConfirm() {
     <Modal
       open={!!state}
       onClose={() => close(false)}
-      title="Yakin?"
+      title={t("Yakin?", "Are you sure?")}
       footer={
         <>
-          <button className="btn btn-ghost btn-sm" onClick={() => close(false)}>Batal</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => close(false)}>{t("Batal", "Cancel")}</button>
           {state?.ok ? (
             <button className="btn btn-dark btn-sm" onClick={() => close(true)} data-autofocus>
               <Check size={16} /> {state.ok}
             </button>
           ) : (
             <button className="btn btn-sm bg-bad text-white hover:brightness-110" onClick={() => close(true)} data-autofocus>
-              <Trash2 size={16} /> Ya, hapus
+              <Trash2 size={16} />{t(" Ya, hapus", " Yes, delete")}
             </button>
           )}
         </>
@@ -471,6 +481,7 @@ export function Segmented<T extends string>({
 
 /* ---------- Tombol suara ---------- */
 export function SoundToggle({ className }: { className?: string }) {
+  const t = useT();
   const [on, setOn] = useState(true);
   useEffect(() => {
     setOn(sfxEnabled());
@@ -487,7 +498,7 @@ export function SoundToggle({ className }: { className?: string }) {
       }}
       data-sfx="none"
       aria-pressed={on}
-      title={on ? "Matikan efek suara" : "Nyalakan efek suara"}
+      title={on ? t("Matikan efek suara", "Turn off sound effects") : t("Nyalakan efek suara", "Turn on sound effects")}
       className={cx("btn btn-ghost btn-sm btn-icon", className)}
     >
       {on ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -539,6 +550,7 @@ export function StudioMusic() {
 }
 
 export function MusicToggle({ className }: { className?: string }) {
+  const t = useT();
   const [on, setOn] = useState(true);
   useEffect(() => {
     setOn(musicEnabled());
@@ -552,8 +564,8 @@ export function MusicToggle({ className }: { className?: string }) {
       onClick={() => setMusicEnabled(!on)}
       data-sfx="toggle"
       aria-pressed={on}
-      aria-label={on ? "Matikan musik" : "Nyalakan musik"}
-      title={on ? "Matikan musik lofi" : "Nyalakan musik lofi"}
+      aria-label={on ? t("Matikan musik", "Turn off music") : t("Nyalakan musik", "Turn on music")}
+      title={on ? t("Matikan musik lofi", "Turn off lofi music") : t("Nyalakan musik lofi", "Turn on lofi music")}
       className={cx("btn btn-ghost btn-sm btn-icon relative", className)}
     >
       <Music2 size={17} />
@@ -624,8 +636,13 @@ function RealClockIcon({ size }: { size: number }) {
   return <ClockFace size={size} hour={h} sky={sky} />;
 }
 
-const TIME_LABEL = { siang: "Siang", malam: "Malam", nyata: "Waktu nyata" } as const;
-const TIME_NEXT_HINT = { siang: "ketuk untuk malam", malam: "ketuk untuk waktu nyata", nyata: "ketuk untuk siang" } as const;
+const TIME_LABELS = { id: { siang: "Siang", malam: "Malam", nyata: "Waktu nyata" }, en: { siang: "Day", malam: "Night", nyata: "Real time" } } as const;
+const TIME_NEXT_HINTS = {
+  id: { siang: "ketuk untuk malam", malam: "ketuk untuk waktu nyata", nyata: "ketuk untuk siang" },
+  en: { siang: "tap for night", malam: "tap for real time", nyata: "tap for day" },
+} as const;
+const SKY_EN: Record<string, string> = { Malam: "Night", Fajar: "Dawn", Pagi: "Morning", Siang: "Day", Sore: "Afternoon", Senja: "Dusk" };
+const skyLabel = (l: string, lang: "id" | "en") => (lang === "en" ? SKY_EN[l] ?? l : l);
 
 /**
  * Tombol mode waktu: siang -> malam -> waktu nyata (langit mengikuti jam perangkat).
@@ -636,6 +653,10 @@ export function TimeToggle({ className, withLabel, showTime }: { className?: str
   const sky = useSky();
   const real = mode === "nyata";
   const wide = withLabel || (real && showTime);
+  const t = useT();
+  const TIME_LABEL = TIME_LABELS[t.lang];
+  const TIME_NEXT_HINT = TIME_NEXT_HINTS[t.lang];
+  const skyL = skyLabel(sky.label, t.lang);
   return (
     <button
       type="button"
@@ -644,8 +665,12 @@ export function TimeToggle({ className, withLabel, showTime }: { className?: str
         play("toggle");
       }}
       data-sfx="none"
-      aria-label={`Mode waktu: ${TIME_LABEL[mode]}${real ? ` (${sky.label})` : ""}. Ganti mode`}
-      title={real ? `Waktu nyata: langit mengikuti jam perangkatmu, sekarang ${sky.label.toLowerCase()} (${TIME_NEXT_HINT[mode]})` : `Mode ${TIME_LABEL[mode].toLowerCase()} (${TIME_NEXT_HINT[mode]})`}
+      aria-label={t(`Mode waktu: ${TIME_LABEL[mode]}${real ? ` (${skyL})` : ""}. Ganti mode`, `Time mode: ${TIME_LABEL[mode]}${real ? ` (${skyL})` : ""}. Change mode`)}
+      title={
+        real
+          ? t(`Waktu nyata: langit mengikuti jam perangkatmu, sekarang ${skyL.toLowerCase()} (${TIME_NEXT_HINT[mode]})`, `Real time: the sky follows your device clock, now ${skyL.toLowerCase()} (${TIME_NEXT_HINT[mode]})`)
+          : t(`Mode ${TIME_LABEL[mode].toLowerCase()} (${TIME_NEXT_HINT[mode]})`, `${TIME_LABEL[mode]} mode (${TIME_NEXT_HINT[mode]})`)
+      }
       className={cx("btn btn-ghost btn-sm", wide ? "gap-1.5" : "btn-icon", className)}
     >
       {real ? <RealClockIcon size={wide ? 19 : 20} /> : mode === "malam" ? <Moon size={17} /> : <Sun size={17} />}
@@ -675,6 +700,7 @@ export function SkyClock({ className }: { className?: string }) {
   const mode = useTimeMode();
   const sky = useSky();
   const h = useClockNow();
+  const t = useT();
   if (mode !== "nyata") return null;
   return (
     <div
@@ -683,12 +709,12 @@ export function SkyClock({ className }: { className?: string }) {
         className
       )}
       role="status"
-      aria-label={`Waktu nyata ${fmtClock(h)}, ${sky.label}`}
+      aria-label={t(`Waktu nyata ${fmtClock(h)}, ${sky.label}`, `Real time ${fmtClock(h)}, ${skyLabel(sky.label, "en")}`)}
     >
       <ClockFace size={30} hour={h} sky={sky} />
       <span className="leading-tight">
         <span className="block text-[0.85rem] font-bold tabular-nums text-ink">{fmtClock(h)}</span>
-        <span className="block text-[0.68rem] font-semibold text-ink-2">{sky.label}</span>
+        <span className="block text-[0.68rem] font-semibold text-ink-2">{skyLabel(sky.label, t.lang)}</span>
       </span>
     </div>
   );
@@ -696,6 +722,7 @@ export function SkyClock({ className }: { className?: string }) {
 
 /* ---------- Mode Natal ---------- */
 export function XmasToggle({ className, withLabel }: { className?: string; withLabel?: boolean }) {
+  const t = useT();
   const on = useXmas();
   return (
     <button
@@ -706,12 +733,12 @@ export function XmasToggle({ className, withLabel }: { className?: string; withL
       }}
       data-sfx="none"
       aria-pressed={on}
-      aria-label={on ? "Matikan mode Natal" : "Nyalakan mode Natal"}
-      title={on ? "Mode Natal menyala (ketuk untuk mematikan)" : "Nyalakan mode Natal: dekorasi, salju, dan musik jazz Natal"}
+      aria-label={on ? t("Matikan mode Natal", "Turn off Christmas mode") : t("Nyalakan mode Natal", "Turn on Christmas mode")}
+      title={on ? t("Mode Natal menyala (ketuk untuk mematikan)", "Christmas mode is on (tap to turn off)") : t("Nyalakan mode Natal: dekorasi, salju, dan musik jazz Natal", "Turn on Christmas mode: decorations, snow, and Christmas jazz")}
       className={cx("btn btn-ghost btn-sm", withLabel ? "gap-1.5" : "btn-icon", on && "!text-[#C8323F]", className)}
     >
       <TreePine size={17} />
-      {withLabel && <span>{on ? "Natal: nyala" : "Mode Natal"}</span>}
+      {withLabel && <span>{on ? t("Natal: nyala", "Christmas: on") : t("Mode Natal", "Christmas mode")}</span>}
     </button>
   );
 }
@@ -723,10 +750,10 @@ export function OptionSelect({
   options,
   onAdd,
   onDelete,
-  placeholder = "Pilih…",
-  addLabel = "Tambah pilihan baru",
+  placeholder: placeholder0,
+  addLabel: addLabel0,
   name,
-  format = (s: string) => s,
+  format: format0 = (s: string) => s,
   canAdd = true,
 }: {
   value: string;
@@ -740,6 +767,10 @@ export function OptionSelect({
   format?: (s: string) => string;
   canAdd?: boolean;
 }) {
+  const t = useT();
+  const placeholder = placeholder0 ?? t("Pilih…", "Choose…");
+  const addLabel = addLabel0 ?? t("Tambah pilihan baru", "Add a new option");
+  const format = (s: string) => format0(optLabel(s, t.lang));
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
@@ -810,12 +841,12 @@ export function OptionSelect({
                   >
                     <span className="w-4">{o.name === value && <Check size={15} />}</span>
                     <span className="flex-1 truncate">{format(o.name)}</span>
-                    {o.custom && <span className="text-[0.75rem] font-semibold text-ink-3">buatanmu</span>}
+                    {o.custom && <span className="text-[0.75rem] font-semibold text-ink-3">{t("buatanmu", "yours")}</span>}
                   </button>
                   {o.saved && onDelete && o.name !== value && (
                     <button
                       type="button"
-                      title={`Hapus "${format(o.name)}" dari daftar`}
+                      title={t(`Hapus "${format(o.name)}" dari daftar`, `Remove "${format(o.name)}" from the list`)}
                       onClick={async () => {
                         await onDelete(o.name);
                       }}
@@ -843,11 +874,11 @@ export function OptionSelect({
                         if (e.key === "Escape") setAdding(false);
                       }}
                       maxLength={30}
-                      placeholder="Ketik nama baru"
+                      placeholder={t("Ketik nama baru", "Type a new name")}
                       className="input min-h-[40px] py-1.5"
                     />
                     <button type="button" onClick={submit} disabled={busy || text.trim().length < 2} className="btn btn-dark btn-sm shrink-0">
-                      {busy ? <YarnLoader size={16} /> : "Simpan"}
+                      {busy ? <YarnLoader size={16} /> : t("Simpan", "Save")}
                     </button>
                   </div>
                 ) : (

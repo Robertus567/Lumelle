@@ -1,10 +1,12 @@
+import { getLang } from "@/lib/i18n-server";
+import { titled } from "@/lib/i18n-server";
 import { requirePage, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { one } from "@/lib/db";
 import { getTasks, getMembers, getOrders } from "@/lib/data";
 import { TeamView } from "@/components/studio/pages/TeamView";
 
-export const metadata = { title: "Tim & Tugas" };
+export const generateMetadata = titled("Tim & Tugas", "Team & Tasks");
 
 export default async function Tugas() {
   const actor = await requirePage("tugas.daftar", "tugas.atur");
@@ -26,7 +28,7 @@ export default async function Tugas() {
       manage={manage}
       mineOk={mineOk}
       money={money}
-      ownerName={owner?.name ?? "Pemilik"}
+      ownerName={owner?.name ?? ((await getLang()) === "en" ? "Owner" : "Pemilik")}
       tasks={money ? tasks : tasks.map((t) => ({ ...t, order_price: 0 }))}
       members={members.map((m) => ({ id: m.id, name: m.name, title: m.title, active: m.active, phone: m.phone }))}
       orders={orders

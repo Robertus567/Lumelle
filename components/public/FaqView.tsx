@@ -1,8 +1,11 @@
 "use client";
+import { useT } from "@/components/common/Lang";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Search, ChevronDown, Sparkles, Send, RotateCcw, MessageCircleQuestion } from "lucide-react";
-import { FAQS, FAQ_CATS, localAnswer, tokens, type FaqCat } from "@/lib/kb";
+import { faqsFor, FAQ_CATS, localAnswer, tokens, type FaqCat } from "@/lib/kb";
+import { FAQ_CAT_EN, tokensEn } from "@/lib/kb-en";
+import type { Pair } from "@/lib/i18n";
 import { askFaq, type FaqTurn } from "@/lib/actions/faq";
 import { cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
@@ -20,15 +23,23 @@ const CAT_COLOR: Record<FaqCat, string> = {
   "Akun & keamanan": "#5B5870",
 };
 
-const SUGGEST = ["Lumelle itu apa?", "Cara bikin website toko?", "Gimana hitung harga jual?", "Bisa buat akun karyawan?"];
+const SUGGEST: Pair[] = [
+  ["Lumelle itu apa?", "What is Lumelle?"],
+  ["Cara bikin website toko?", "How do I make a shop website?"],
+  ["Gimana hitung harga jual?", "How do I calculate a selling price?"],
+  ["Bisa buat akun karyawan?", "Can I create employee accounts?"],
+];
 
 export function FaqView() {
   const [cat, setCat] = useState<FaqCat | "Semua">("Semua");
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState<string | null>("apa");
 
-  const t = tokens(term);
-  const list = FAQS.filter((f) => (cat === "Semua" || f.cat === cat) && (!t.length || t.every((w) => `${f.q} ${f.a} ${f.keys.join(" ")}`.toLowerCase().includes(w))));
+  const t = useT();
+  const FAQS = faqsFor(t.lang);
+  const words = (t.lang === "en" ? tokensEn : tokens)(term);
+  const list = FAQS.filter((f) => (cat === "Semua" || f.cat === cat) && (!words.length || words.every((w) => `${f.q} ${f.a} ${f.keys.join(" ")}`.toLowerCase().includes(w))));
+  const catName = (c: FaqCat | "Semua") => (c === "Semua" ? t("Semua", "All") : t.lang === "en" ? FAQ_CAT_EN[c] : c);
 
   const reveal = (id: string) => {
     setCat("Semua");
@@ -43,21 +54,21 @@ export function FaqView() {
         <div className="bg-aurora pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-4xl px-5 pt-14 pb-10 text-center md:px-8 md:pt-20">
           <Showpiece variant="tanya" className="mx-auto -mt-4 mb-2 h-[190px] w-full max-w-[420px] sm:h-[230px]" />
-          <p className="eyebrow text-teal">Pusat bantuan</p>
-          <h1 className="mt-3 font-display text-[2.5rem] leading-[1.05] sm:text-[3.3rem]">Ada pertanyaan? Kami bantu jawab.</h1>
-          <p className="mx-auto mt-4 max-w-xl text-[1.08rem] text-ink-2">Cari di daftar pertanyaan, atau tanyakan langsung ke asisten di bawah.</p>
+          <p className="eyebrow text-teal">{t("Pusat bantuan", "Help centre")}</p>
+          <h1 className="mt-3 font-display text-[2.5rem] leading-[1.05] sm:text-[3.3rem]">{t("Ada pertanyaan? Kami bantu jawab.", "Got a question? We'll help answer it.")}</h1>
+          <p className="mx-auto mt-4 max-w-xl text-[1.08rem] text-ink-2">{t("Cari di daftar pertanyaan, atau tanyakan langsung ke asisten di bawah.", "Search the question list, or ask the assistant below directly.")}</p>
           <label className="relative mx-auto mt-8 block max-w-xl">
             <Search size={19} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-3" />
-            <input className="input !min-h-[56px] rounded-full pl-12 text-[1.05rem] shadow-[var(--shadow-2)]" placeholder="Cari, mis. “website”, “harga”, “karyawan”" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Cari pertanyaan" />
+            <input className="input !min-h-[56px] rounded-full pl-12 text-[1.05rem] shadow-[var(--shadow-2)]" placeholder={t("Cari, mis. “website”, “harga”, “karyawan”", "Search, e.g. “website”, “price”, “employee”")} value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t("Cari pertanyaan", "Search questions")} />
           </label>
           <a href="#asisten" className="btn btn-soft btn-sm mx-auto mt-4 inline-flex lg:hidden">
-            <Sparkles size={15} /> Tanya asisten AI
+            <Sparkles size={15} />{t(" Tanya asisten AI", " Ask the AI assistant")}
           </a>
         </div>
       </section>
 
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-5 pb-20 md:px-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section aria-label="Daftar pertanyaan" className="min-w-0">
+        <section aria-label={t("Daftar pertanyaan", "Question list")} className="min-w-0">
           <div className="no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:flex-wrap md:px-0">
             {(["Semua", ...FAQ_CATS] as const).map((c) => (
               <button
@@ -66,15 +77,15 @@ export function FaqView() {
                 className={cx("min-h-[40px] shrink-0 rounded-full border px-4 text-[0.9rem] font-semibold transition-colors", cat === c ? "border-transparent text-white" : "border-line bg-white text-ink-2 hover:border-ink-3")}
                 style={cat === c ? { background: c === "Semua" ? "var(--color-ink)" : CAT_COLOR[c] } : undefined}
               >
-                {c}
+                {catName(c)}
               </button>
             ))}
           </div>
           {list.length === 0 ? (
             <div className="card p-8 text-center text-ink-2">
-              Tidak ada pertanyaan yang cocok. Coba tanyakan ke asisten, ya.
+              {t("Tidak ada pertanyaan yang cocok. Coba tanyakan ke asisten, ya.", "No matching questions. Try asking the assistant.")}
               <a href="#asisten" className="btn btn-soft btn-sm mx-auto mt-4 flex w-fit">
-                <Sparkles size={15} /> Tanya asisten
+                <Sparkles size={15} />{t(" Tanya asisten", " Ask the assistant")}
               </a>
             </div>
           ) : (
@@ -106,7 +117,7 @@ export function FaqView() {
                           <div className="px-5 pb-5 pl-[38px]">
                             <p className="leading-relaxed text-ink-2">{f.a}</p>
                             <p className="mt-3 text-[0.8rem] font-semibold" style={{ color: CAT_COLOR[f.cat] }}>
-                              {f.cat}
+                              {catName(f.cat)}
                             </p>
                           </div>
                         </motion.div>
@@ -130,11 +141,13 @@ export function FaqView() {
 type Msg = { role: "user" | "bot"; text: string; related?: string[] };
 
 function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
+  const t = useT();
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "bot", text: "Halo! Aku asisten Lumelle. Tanyakan apa saja soal cara memakai aplikasi ini, aku jawab dengan bahasa yang sederhana." },
+    { role: "bot", text: t("Halo! Aku asisten Lumelle. Tanyakan apa saja soal cara memakai aplikasi ini, aku jawab dengan bahasa yang sederhana.", "Hi! I'm the Lumelle assistant. Ask me anything about using this app, and I'll answer in simple language.") },
   ]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const FAQS = faqsFor(t.lang);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
@@ -152,7 +165,7 @@ function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
       const r = await askFaq(question, history);
       reply = { role: "bot", text: r.answer, related: r.related };
     } catch {
-      const l = localAnswer(question);
+      const l = localAnswer(question, t.lang);
       reply = { role: "bot", text: l.answer, related: l.related };
     }
     setBusy(false);
@@ -167,11 +180,11 @@ function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
           <MessageCircleQuestion size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Asisten Lumelle</p>
-          <p className="text-[0.82rem] text-white/80">Siap menjawab seputar aplikasi</p>
+          <p className="font-semibold">{t("Asisten Lumelle", "Lumelle Assistant")}</p>
+          <p className="text-[0.82rem] text-white/80">{t("Siap menjawab seputar aplikasi", "Ready to answer questions about the app")}</p>
         </div>
         {msgs.length > 1 && (
-          <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15" onClick={() => setMsgs((m) => m.slice(0, 1))} aria-label="Mulai ulang percakapan" title="Mulai ulang">
+          <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15" onClick={() => setMsgs((m) => m.slice(0, 1))} aria-label={t("Mulai ulang percakapan", "Restart the conversation")} title={t("Mulai ulang", "Restart")}>
             <RotateCcw size={17} />
           </button>
         )}
@@ -206,7 +219,7 @@ function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
           )
         )}
         {busy && (
-          <div className="flex items-center gap-2 pl-9" aria-label="Asisten sedang mengetik">
+          <div className="flex items-center gap-2 pl-9" aria-label={t("Asisten sedang mengetik", "The assistant is typing")}>
             {[0, 1, 2].map((d) => (
               <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-iris/60" style={{ animationDelay: `${d * 0.15}s` }} />
             ))}
@@ -214,7 +227,7 @@ function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
         )}
         {msgs.length === 1 && (
           <div className="flex flex-wrap gap-2 pt-1">
-            {SUGGEST.map((s) => (
+            {SUGGEST.map(([id, en]) => t(id, en)).map((s) => (
               <button key={s} onClick={() => send(s)} className="rounded-full border border-line bg-white px-3 py-1.5 text-[0.86rem] font-medium hover:border-iris/40">
                 {s}
               </button>
@@ -229,8 +242,8 @@ function Assistant({ onRelated }: { onRelated: (id: string) => void }) {
           void send(text);
         }}
       >
-        <input className="input !min-h-[46px]" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tulis pertanyaanmu…" maxLength={400} aria-label="Pertanyaan" />
-        <button className="btn btn-cool btn-icon shrink-0" disabled={busy || text.trim().length < 2} aria-label="Kirim">
+        <input className="input !min-h-[46px]" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Tulis pertanyaanmu…", "Type your question…")} maxLength={400} aria-label={t("Pertanyaan", "Question")} />
+        <button className="btn btn-cool btn-icon shrink-0" disabled={busy || text.trim().length < 2} aria-label={t("Kirim", "Send")}>
           <Send size={18} />
         </button>
       </form>

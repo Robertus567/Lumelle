@@ -1,4 +1,5 @@
 "use client";
+import { texLang } from "@/lib/i18n";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { avatar } from "./Avatar";
@@ -339,8 +340,9 @@ function Bedroom() {
         g.fillStyle = "#2A2235";
         g.font = "600 34px Gloock, Georgia, serif";
         g.textAlign = "center";
-        g.fillText("satu tusuk,", 128, 250);
-        g.fillText("satu cerita", 128, 290);
+        const en = texLang() === "en";
+        g.fillText(en ? "one stitch," : "satu tusuk,", 128, 250);
+        g.fillText(en ? "one story" : "satu cerita", 128, 290);
       }),
     []
   );

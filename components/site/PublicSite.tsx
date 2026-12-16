@@ -1,3 +1,4 @@
+import { getLang } from "@/lib/i18n-server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getPublicProducts, getPublicShop } from "@/lib/data";
@@ -14,13 +15,14 @@ async function load(slug: string) {
 
 export async function siteMetadata(slug: string, path: string | null): Promise<Metadata> {
   const d = await load(slug);
-  if (!d) return { title: "Toko tidak ditemukan" };
+  const en = (await getLang()) === "en";
+  if (!d) return { title: en ? "Shop not found" : "Toko tidak ditemukan" };
   const { shop, doc } = d;
   const base = `${shop.name}${shop.city ? ` — ${shop.city}` : ""}`;
-  if (path === null) return { title: { absolute: `Semua produk — ${shop.name}` }, description: `Katalog lengkap karya handmade ${shop.name}.` };
+  if (path === null) return { title: { absolute: en ? `All products — ${shop.name}` : `Semua produk — ${shop.name}` }, description: en ? `The full catalogue of handmade works by ${shop.name}.` : `Katalog lengkap karya handmade ${shop.name}.` };
   const page = doc.pages.find((p) => p.path === path);
-  if (!page) return { title: "Halaman tidak ditemukan" };
-  const desc = page.desc || shop.tagline || `Karya handmade buatan tangan dari ${shop.name}${shop.city ? `, ${shop.city}` : ""}.`;
+  if (!page) return { title: en ? "Page not found" : "Halaman tidak ditemukan" };
+  const desc = page.desc || shop.tagline || (en ? `Handmade works by ${shop.name}${shop.city ? `, ${shop.city}` : ""}.` : `Karya handmade buatan tangan dari ${shop.name}${shop.city ? `, ${shop.city}` : ""}.`);
   return {
     title: { absolute: path ? `${page.name} — ${shop.name}` : base },
     description: desc,
@@ -48,6 +50,7 @@ export async function PublicSite({ slug, path }: { slug: string; path: string | 
   const catalog = doc.pages.flatMap((p) => p.blocks).find((b) => b.type === "catalog");
   return (
     <SiteRenderer
+      lang={await getLang()}
       shop={shop}
       blocks={[doc.nav, ...(page ? page.blocks : catalog ? [catalog] : [])]}
       products={products}

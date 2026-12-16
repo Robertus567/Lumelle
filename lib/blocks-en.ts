@@ -1,0 +1,180 @@
+/**
+ * Teks bahasa Inggris untuk editor website: nama widget, keterangan, label kolom, pilihan, kelompok, dan tema,
+ * plus isi bawaan widget baru saat editor dipakai dalam bahasa Inggris.
+ * Isi yang sudah diketik pemilik toko tidak pernah diterjemahkan.
+ */
+import type { Lang } from "./i18n";
+
+const TXT: Record<string, string> = {
+  // kelompok
+  Pembuka: "Opening",
+  Cerita: "Story",
+  Jualan: "Selling",
+  Info: "Info",
+  // nama widget
+  "Menu Atas": "Top Menu",
+  Sampul: "Cover",
+  "Tentang Kami": "About Us",
+  Katalog: "Catalogue",
+  "Proses Pembuatan": "Making Process",
+  "Kata Pembeli": "Buyer Reviews",
+  "Formulir Pesan": "Order Form",
+  Kontak: "Contact",
+  "Tanya Jawab": "Q&A",
+  Pengumuman: "Announcement",
+  "Teks Bebas": "Free Text",
+  Keunggulan: "Highlights",
+  "Angka Toko": "Shop Numbers",
+  "Galeri Foto": "Photo Gallery",
+  Ajakan: "Call to Action",
+  // keterangan widget
+  "Nama toko dan menu navigasi di bagian paling atas": "Shop name and navigation menu at the very top",
+  "Judul besar dan ajakan di bagian paling atas": "A big headline and call to action at the top",
+  "Cerita singkat di balik toko": "A short story behind the shop",
+  "Kartu produk dengan foto. Beranda menampilkan 6, sisanya di halaman Produk": "Product cards with photos. Home shows 6, the rest are on the Products page",
+  "Langkah-langkah membuat karya": "The steps of making your work",
+  "Ulasan dari pembeli": "Reviews from buyers",
+  "Pembeli kirim permintaan, masuk ke Papan Pesanan": "Buyers send requests that go to the Order Board",
+  "WhatsApp, media sosial, toko online, dan lokasi": "WhatsApp, social media, online stores, and location",
+  "Pertanyaan yang sering muncul": "Frequently asked questions",
+  "Pita kecil untuk info promo atau libur": "A small ribbon for promos or holiday notices",
+  "Judul dan paragraf untuk info apa saja": "A heading and paragraph for any info",
+  "Tiga alasan pembeli memilih tokomu": "Three reasons buyers choose your shop",
+  "Tiga angka yang membanggakan": "Three numbers to be proud of",
+  "Foto produk disusun seperti majalah": "Product photos laid out like a magazine",
+  "Kotak mencolok dengan satu tombol": "An eye-catching box with one button",
+  // label kolom
+  "Nama di menu": "Name in the menu",
+  "Isi menu": "Menu items",
+  "Tulisan tombol chat": "Chat button text",
+  "Teks kecil di atas judul": "Small text above the headline",
+  "Judul utama": "Main headline",
+  "Kalimat pendukung": "Supporting sentence",
+  "Tulisan tombol": "Button text",
+  "Tombol menuju": "Button goes to",
+  "Tulisan tombol kedua": "Second button text",
+  "Tombol kedua menuju": "Second button goes to",
+  "Gambar di samping": "Image beside it",
+  "Produk yang ditampilkan": "Products shown",
+  "Label kecil": "Small label",
+  Judul: "Title",
+  "Berkarya sejak": "Making since",
+  "Teks di bawah tahun": "Text under the year",
+  Keterangan: "Description",
+  "Isi kartu": "Card content",
+  "Kartu produk": "Product cards",
+  "Langkah 1": "Step 1",
+  "Langkah 2": "Step 2",
+  "Langkah 3": "Step 3",
+  "Langkah 4": "Step 4",
+  Ulasan: "Reviews",
+  Catatan: "Note",
+  "Tautan kontak": "Contact links",
+  "Pertanyaan & jawaban": "Questions & answers",
+  "Isi pengumuman": "Announcement text",
+  "Tulisan tautan": "Link text",
+  "Tautan menuju": "Link goes to",
+  Isi: "Content",
+  "Keunggulan 1": "Highlight 1",
+  "Penjelasan 1": "Explanation 1",
+  "Keunggulan 2": "Highlight 2",
+  "Penjelasan 2": "Explanation 2",
+  "Keunggulan 3": "Highlight 3",
+  "Penjelasan 3": "Explanation 3",
+  "Angka 1": "Number 1",
+  "Keterangan 1": "Label 1",
+  "Angka 2": "Number 2",
+  "Keterangan 2": "Label 2",
+  "Angka 3": "Number 3",
+  "Keterangan 3": "Label 3",
+  // petunjuk
+  "Kosongkan untuk memakai nama toko.": "Leave empty to use the shop name.",
+  "Kosongkan untuk menyembunyikan tombol WhatsApp.": "Leave empty to hide the WhatsApp button.",
+  "Kosongkan kalau cukup satu tombol.": "Leave empty if one button is enough.",
+  "Pilih sampai 4. Kosongkan untuk memakai produk terbaru (yang punya foto didahulukan).":
+    "Choose up to 4. Leave empty to use the newest products (those with photos first).",
+  "Contoh: 2019": "Example: 2019",
+  "Kosongkan kalau tidak perlu tautan": "Leave empty if no link is needed",
+  // pilihan
+  "Pakai foto produk toko": "Use shop product photos",
+  "Tanpa gambar": "No image",
+  "Otomatis dari menu Produk": "Automatic from the Products menu",
+  "Atur sendiri": "Set up myself",
+  // tema
+  Hangat: "Warm",
+  "Krem lembut, terakota, huruf berkait yang ramah": "Soft cream, terracotta, friendly serif type",
+  "Laut Teduh": "Calm Sea",
+  "Biru dalam dan buih laut, tenang dan elegan": "Deep blue and sea foam, calm and elegant",
+  "Pastel Ceria": "Cheerful Pastel",
+  "Merah muda dan mint, bulat dan riang": "Pink and mint, round and playful",
+  "Galeri Monokrom": "Monochrome Gallery",
+  "Hitam-putih, lega, seperti katalog pameran": "Black and white, airy, like an exhibition catalogue",
+};
+
+/** Terjemahkan teks tetap editor (bukan isi buatan pemilik toko). */
+export const bt = (s: string | undefined, lang: Lang): string => (s ? (lang === "en" ? TXT[s] ?? s : s) : "");
+
+/** Isi bawaan widget baru dalam bahasa Inggris. */
+export const DEFAULTS_EN: Record<string, Record<string, string>> = {
+  navbar: { chat: "Chat" },
+  hero: {
+    eyebrow: "Handmade, one piece at a time",
+    title: "Warmth made slowly, just for you.",
+    subtitle: "Handmade pieces crafted with patience in our home, made to be used and loved for a long time.",
+    cta: "See our work",
+  },
+  about: {
+    label: "About us",
+    sinceLabel: "making since",
+    title: "From a hobby to handcraft",
+    body: "It all started as a hobby in our spare time. Now every piece is made by hand, with chosen materials, and checked one by one before it reaches you.",
+  },
+  catalog: { title: "Featured pieces", subtitle: "Can be ordered in the colours and sizes you want." },
+  process: {
+    title: "How our pieces are made",
+    s1: "We chat first about colours, sizes, and your needs",
+    s2: "We choose good, durable materials",
+    s3: "Made by hand, one at a time",
+    s4: "Checked, neatly packed, then shipped",
+  },
+  testimonials: {
+    title: "What they say",
+    items: JSON.stringify([
+      { id: "rv1", q: "The plush is so soft and neat, my kid takes it to bed every night.", n: "Dewi, Semarang" },
+      { id: "rv2", q: "I ordered custom colours to match our office uniform, and it came out exactly as requested.", n: "Arif, Solo" },
+      { id: "rv3", q: "Beautifully packed and ready to gift. The seller is friendly too.", n: "Nadia, Jakarta" },
+    ]),
+  },
+  order: {
+    title: "Want to order or customise?",
+    subtitle: "Tell us what you'd like. We'll reply on WhatsApp to discuss the price and making time.",
+  },
+  contact: { title: "Drop by & chat", note: "Fastest replies on WhatsApp, every day 08.00–20.00." },
+  faq: {
+    title: "Frequently asked",
+    items: JSON.stringify([
+      { id: "fq1", q: "How long does it take to make?", a: "It depends on the size. Small pieces take about 3–5 working days, larger ones about 1–2 weeks." },
+      { id: "fq2", q: "Can I choose my own colours?", a: "Yes. Send a colour sample and we'll find the closest material." },
+      { id: "fq3", q: "How do I care for it?", a: "Keep it in a dry, shaded place. Special care instructions come with every package." },
+    ]),
+  },
+  announce: { text: "Year-end gift pre-orders are open until 20 December!", button: "Order now" },
+  text: {
+    title: "Why handmade?",
+    body: "Every detail is made by hand, so no two pieces are exactly alike. That's what makes them special as gifts.",
+  },
+  features: {
+    title: "What you get",
+    t1: "Customisable",
+    d1: "Choose colours, sizes, even name initials.",
+    t2: "Chosen materials",
+    d2: "Safe, comfortable, and durable materials.",
+    t3: "Neatly packed",
+    d3: "Ready to gift, complete with a greeting card.",
+  },
+  stats: { n2: "4.9", l1: "pieces delivered", l2: "average rating", l3: "buyer cities" },
+  gallery: { title: "Gallery", subtitle: "Some of the pieces we've made." },
+  cta: { title: "Have your own gift idea?", subtitle: "Just tell us, and we'll help turn it into a piece.", button: "Chat now" },
+};
+
+export const NAV_EN: Record<string, string> = { Tentang: "About", Katalog: "Catalogue", Pesan: "Order", Kontak: "Contact", Produk: "Products" };

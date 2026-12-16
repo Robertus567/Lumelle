@@ -1,6 +1,7 @@
 "use client";
 import { NotificationBell } from "./Notifications";
-import { LangToggle } from "@/components/common/Lang";
+import { LangToggle, useT } from "@/components/common/Lang";
+import type { T } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -31,7 +32,7 @@ import {
   PersonStanding,
 } from "lucide-react";
 import { useCamView, setCamView } from "@/lib/client/camview";
-import { NAV, GROUPS, canEnter, stationFromPath, navOf, type StationKey, type NavItem } from "./nav";
+import { navList, GROUPS, groupLabel, canEnter, stationFromPath, navOf as navOfId, type StationKey, type NavItem } from "./nav";
 import { Logo, Segmented, ToastProvider, cx, YarnLoader, SoundToggle, MusicToggle, StudioMusic, TimeToggle, XmasToggle, SkyClock, Badge } from "@/components/ui";
 import { AccessProvider, type ClientAccess } from "./access";
 import { logout, leaveDemo } from "@/lib/actions/auth";
@@ -42,15 +43,19 @@ const TravelOverlay = dynamic(() => import("@/components/world/TravelOverlay"), 
 
 const Room3D = dynamic(() => import("./room/Room3D"), {
   ssr: false,
-  loading: () => (
+  loading: () => <RoomLoading />,
+});
+function RoomLoading() {
+  const t = useT();
+  return (
     <div className="absolute inset-0 grid place-items-center bg-[#F3E3DE] text-berry">
       <div className="flex flex-col items-center gap-4">
         <YarnLoader size={40} />
-        <p className="font-medium text-ink-2">Menyiapkan ruang kerja…</p>
+        <p className="font-medium text-ink-2">{t("Menyiapkan ruang kerja…", "Preparing your workspace…")}</p>
       </div>
     </div>
-  ),
-});
+  );
+}
 
 export type ShellShop = { name: string; slug: string; published: boolean; easy_mode: boolean };
 export type Badges = Partial<Record<StationKey, { text: string; tone: "berry" | "warn" | "teal" | "iris" }>>;
@@ -97,6 +102,7 @@ export function StudioShell({
   demo?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [view, setView] = useState<View>(initialView ?? "2d");
   const pathname = usePathname();
   const station = stationFromPath(pathname);
@@ -115,7 +121,7 @@ export function StudioShell({
 
   const changeView = useCallback((v: View) => {
     if (v === "3d" && !webglOk()) {
-      alert("Perangkat ini belum mendukung tampilan 3D. Tetap memakai tampilan 2D.");
+      alert(t("Perangkat ini belum mendukung tampilan 3D. Tetap memakai tampilan 2D.", "This device doesn't support the 3D view yet. Staying in the 2D view."));
       return;
     }
     play("toggle");
@@ -123,8 +129,9 @@ export function StudioShell({
     setViewCookie(v);
   }, []);
 
-  const items = useMemo(() => NAV.filter((n) => canEnter(n, access)), [access]);
-  const locked = useMemo(() => NAV.filter((n) => !canEnter(n, access)).map((n) => n.key), [access]);
+  const lang = t.lang;
+  const items = useMemo(() => navList(lang).filter((n) => canEnter(n, access)), [access, lang]);
+  const locked = useMemo(() => navList(lang).filter((n) => !canEnter(n, access)).map((n) => n.key), [access, lang]);
   const [travel, setTravel] = useState(false);
   const startTravel = useCallback(() => setTravel(true), []);
   const editorHref = items.some((n) => n.key === "website") ? "/studio/website" : undefined;
@@ -151,6 +158,7 @@ export function StudioShell({
 
 /* ---------- Penanda "ruang coba" + jalan pulang ke beranda ---------- */
 function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
+  const t = useT();
   const [min, setMin] = useState(false);
   useEffect(() => setMin(sessionStorage.getItem("lumelle_demobar") === "min" || top === true), [top]);
   // Beri ruang di bawah halaman supaya penanda tidak menutupi isi paling bawah.
@@ -176,20 +184,20 @@ function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
           onClick={() => toggle(false)}
           className="pointer-events-auto flex items-center gap-2 rounded-full bg-ink/90 py-2 pr-4 pl-2.5 text-[0.85rem] font-semibold text-white shadow-[var(--shadow-3)] backdrop-blur"
         >
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-grad text-[0.7rem]">✦</span> Mode coba
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-grad text-[0.7rem]">✦</span>{t(" Mode coba", " Trial mode")}
         </button>
       ) : (
         <div className="pointer-events-auto flex max-w-[560px] items-center gap-3 rounded-[20px] bg-ink/92 p-2 pl-4 text-white shadow-[var(--shadow-3)] backdrop-blur">
           <div className="min-w-0 py-0.5">
-            <p className="text-[0.88rem] leading-tight font-semibold">Kamu sedang mencoba {staff ? "sebagai karyawan" : "sebagai pemilik"}</p>
-            <p className="text-[0.78rem] leading-snug text-white/70">Data toko contoh milikmu sendiri. Bebas diubah.</p>
+            <p className="text-[0.88rem] leading-tight font-semibold">{t("Kamu sedang mencoba ", "You're trying Lumelle ")}{staff ? t("sebagai karyawan", "as a staff member") : t("sebagai pemilik", "as the owner")}</p>
+            <p className="text-[0.78rem] leading-snug text-white/70">{t("Data toko contoh milikmu sendiri. Bebas diubah.", "This sample shop data is yours alone. Feel free to change it.")}</p>
           </div>
           <form action={leaveDemo} className="shrink-0">
             <button className="btn btn-sm bg-white text-ink hover:bg-paper" data-sfx="click">
-              <Home size={16} /> <span className="hidden sm:inline">Kembali ke</span> Beranda
+              <Home size={16} /> <span className="hidden sm:inline">{t("Kembali ke", "Back to")}</span>{t(" Beranda", " Home")}
             </button>
           </form>
-          <button onClick={() => toggle(true)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label="Kecilkan penanda mode coba" title="Kecilkan">
+          <button onClick={() => toggle(true)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label={t("Kecilkan penanda mode coba", "Minimise the trial-mode banner")} title={t("Kecilkan", "Minimise")}>
             <X size={16} />
           </button>
         </div>
@@ -200,25 +208,27 @@ function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
 
 /* ---------- Tombol 3D/2D ---------- */
 function ViewToggle({ view, onView, size = "md" }: { view: View; onView: (v: View) => void; size?: "sm" | "md" }) {
+  const t = useT();
   return (
     <Segmented
-      label="Tampilan"
+      label={t("Tampilan", "View")}
       size={size}
       value={view}
       onChange={onView}
       options={[
-        { value: "3d", label: <><Box size={15} />3D</>, title: "Ruang kerja 3D" },
-        { value: "2d", label: <><Square size={14} />2D</>, title: "Tampilan biasa" },
+        { value: "3d", label: <><Box size={15} />3D</>, title: t("Ruang kerja 3D", "3D workspace") },
+        { value: "2d", label: <><Square size={14} />2D</>, title: t("Tampilan biasa", "Standard view") },
       ]}
     />
   );
 }
 
 function RoleChip({ access }: { access: ClientAccess }) {
+  const t = useT();
   return access.role === "owner" ? (
-    <Badge tone="marigold"><Crown size={13} /> Pemilik</Badge>
+    <Badge tone="marigold"><Crown size={13} />{t(" Pemilik", " Owner")}</Badge>
   ) : (
-    <Badge tone="iris">{access.title || "Anggota tim"}</Badge>
+    <Badge tone="iris">{access.title || t("Anggota tim", "Team member")}</Badge>
   );
 }
 
@@ -234,14 +244,15 @@ function SideNav({
   badges: Badges;
   onPick?: (k: StationKey, e: React.MouseEvent) => void;
 }) {
+  const t = useT();
   return (
-    <nav aria-label="Menu studio" className="flex flex-col gap-5">
+    <nav aria-label={t("Menu studio", "Studio menu")} className="flex flex-col gap-5">
       {GROUPS.map((g) => {
         const list = items.filter((n) => n.group === g);
         if (!list.length) return null;
         return (
           <div key={g}>
-            <p className="eyebrow mb-1.5 px-3 text-[0.72rem] text-ink-3">{g}</p>
+            <p className="eyebrow mb-1.5 px-3 text-[0.72rem] text-ink-3">{groupLabel(g, t.lang)}</p>
             <ul className="grid gap-0.5">
               {list.map((n) => {
                 const active = n.key === station;
@@ -289,6 +300,7 @@ function SideNav({
 }
 
 function ShopCard({ shop, access, onTravel }: { shop: ShellShop; access: ClientAccess; onTravel?: () => void }) {
+  const t = useT();
   return (
     <div className="rounded-[16px] border border-line bg-grad-soft p-3.5">
       <p className="truncate font-display text-[1.15rem] leading-tight">{shop.name}</p>
@@ -299,11 +311,11 @@ function ShopCard({ shop, access, onTravel }: { shop: ShellShop; access: ClientA
       <div className="mt-2.5">
         {shop.published ? (
           <Link href={`/s/${shop.slug}`} target="_blank" className="link-stitch inline-flex items-center gap-1.5 text-[0.88rem] font-semibold text-teal">
-            <span className="h-2 w-2 rounded-full bg-ok" /> Website terbit <ExternalLink size={13} />
+            <span className="h-2 w-2 rounded-full bg-ok" />{t(" Website terbit ", " Website published ")}<ExternalLink size={13} />
           </Link>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-[0.88rem] font-semibold text-ink-3">
-            <span className="h-2 w-2 rounded-full bg-line-2" /> Website belum terbit
+            <span className="h-2 w-2 rounded-full bg-line-2" />{t(" Website belum terbit", " Website not published")}
           </span>
         )}
       </div>
@@ -316,7 +328,7 @@ function ShopCard({ shop, access, onTravel }: { shop: ShellShop; access: ClientA
           }}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-[12px] bg-marigold px-3 py-2 text-[0.9rem] font-semibold text-ink transition hover:brightness-105"
         >
-          <Store size={16} /> Pergi ke tokomu
+          <Store size={16} />{t(" Pergi ke tokomu", " Go to your shop")}
         </button>
       )}
     </div>
@@ -324,31 +336,33 @@ function ShopCard({ shop, access, onTravel }: { shop: ShellShop; access: ClientA
 }
 
 function LogoutButton({ compact }: { compact?: boolean }) {
+  const t = useT();
   return (
     <form action={logout}>
-      <button className={cx("flex min-h-[44px] w-full items-center gap-3 rounded-[13px] px-3 text-ink-2 transition-colors hover:bg-bad-soft hover:text-bad", compact && "justify-center px-0")} title="Keluar">
-        <LogOut size={19} /> {!compact && <span className="font-semibold">Keluar</span>}
+      <button className={cx("flex min-h-[44px] w-full items-center gap-3 rounded-[13px] px-3 text-ink-2 transition-colors hover:bg-bad-soft hover:text-bad", compact && "justify-center px-0")} title={t("Keluar", "Log out")}>
+        <LogOut size={19} /> {!compact && <span className="font-semibold">{t("Keluar", "Log out")}</span>}
       </button>
     </form>
   );
 }
 
 /* ---------- Panduan pertama kali ---------- */
-const TOUR_3D = [
-  { t: "Selamat datang di ruang kerjamu", d: "Setiap benda di ruangan ini adalah satu fitur. Papan gabus untuk pesanan, rak untuk produk, celengan untuk keuangan, dan seterusnya." },
-  { t: "Klik benda, lalu tekan Buka", d: "Klik benda atau namanya di menu kiri. Kamera mendekat dan muncul kartu penjelasan. Tekan tombol Buka untuk mulai bekerja dengan layar lebar." },
-  { t: "Mau jalan-jalan?", d: "Pilih Mode Jalan di pojok kanan atas. Di laptop pakai W A S D atau tombol panah, seret mouse untuk menoleh. Di HP ada tombol arah di layar." },
-  { t: "Benda bergembok", d: "Benda dengan gembok adalah fitur yang belum dibuka aksesnya untukmu. Pemilik toko bisa membukanya di Kelola Pengguna." },
-  { t: "Lebih suka tampilan biasa?", d: "Tekan 2D kapan saja. Semua fitur sama persis, hanya tampilannya berupa menu dan halaman biasa." },
+const TOUR_3D = (t: T) => [
+  { t: t("Selamat datang di ruang kerjamu", "Welcome to your workspace"), d: t("Setiap benda di ruangan ini adalah satu fitur. Papan gabus untuk pesanan, rak untuk produk, celengan untuk keuangan, dan seterusnya.", "Every object in this room is a feature. The cork board is for orders, the shelf for products, the piggy bank for finance, and so on.") },
+  { t: t("Klik benda, lalu tekan Buka", "Click an object, then press Open"), d: t("Klik benda atau namanya di menu kiri. Kamera mendekat dan muncul kartu penjelasan. Tekan tombol Buka untuk mulai bekerja dengan layar lebar.", "Click an object or its name in the left menu. The camera moves closer and an info card appears. Press Open to start working full-screen.") },
+  { t: t("Mau jalan-jalan?", "Want to walk around?"), d: t("Pilih Mode Jalan di pojok kanan atas. Di laptop pakai W A S D atau tombol panah, seret mouse untuk menoleh. Di HP ada tombol arah di layar.", "Choose Walk mode in the top-right corner. On a laptop use W A S D or the arrow keys, and drag the mouse to look around. On a phone there are arrow buttons on screen.") },
+  { t: t("Benda bergembok", "Locked objects"), d: t("Benda dengan gembok adalah fitur yang belum dibuka aksesnya untukmu. Pemilik toko bisa membukanya di Kelola Pengguna.", "Objects with a padlock are features you don't have access to yet. The shop owner can unlock them in Manage Users.") },
+  { t: t("Lebih suka tampilan biasa?", "Prefer the standard view?"), d: t("Tekan 2D kapan saja. Semua fitur sama persis, hanya tampilannya berupa menu dan halaman biasa.", "Press 2D any time. All features are exactly the same, just shown as a regular menu and pages.") },
 ];
-const TOUR_2D = [
-  { t: "Selamat datang di Lumelle", d: "Menu di kiri berisi semua fitur yang boleh kamu buka. Mulai dari Ringkasan untuk melihat keadaan toko hari ini." },
-  { t: "Petunjuk di setiap halaman", d: "Setiap fitur punya kotak \"Cara pakai\" berisi langkah singkat. Bisa dilipat kalau sudah paham." },
-  { t: "Coba ruang kerja 3D", d: "Tekan 3D di kanan atas untuk masuk ke ruang kerja. Benda-bendanya mewakili fitur yang sama." },
+const TOUR_2D = (t: T) => [
+  { t: t("Selamat datang di Lumelle", "Welcome to Lumelle"), d: t("Menu di kiri berisi semua fitur yang boleh kamu buka. Mulai dari Ringkasan untuk melihat keadaan toko hari ini.", "The menu on the left holds every feature you can open. Start with Overview to see how your shop is doing today.") },
+  { t: t("Petunjuk di setiap halaman", "Tips on every page"), d: t("Setiap fitur punya kotak \"Cara pakai\" berisi langkah singkat. Bisa dilipat kalau sudah paham.", "Every feature has a \"How to use\" box with short steps. Fold it away once you know your way around.") },
+  { t: t("Coba ruang kerja 3D", "Try the 3D workspace"), d: t("Tekan 3D di kanan atas untuk masuk ke ruang kerja. Benda-bendanya mewakili fitur yang sama.", "Press 3D in the top right to enter the workspace. Its objects stand for the same features.") },
 ];
 
 function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () => void }) {
-  const steps = kind === "3d" ? TOUR_3D : TOUR_2D;
+  const t = useT();
+  const steps = kind === "3d" ? TOUR_3D(t) : TOUR_2D(t);
   const [i, setI] = useState(0);
   useEffect(() => {
     if (open) setI(0);
@@ -360,13 +374,13 @@ function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () 
           <div className="absolute inset-0 bg-ink/45 backdrop-blur-[3px]" onClick={onClose} />
           <motion.div
             role="dialog"
-            aria-label="Panduan singkat"
+            aria-label={t("Panduan singkat", "Quick guide")}
             initial={{ y: 20, scale: 0.97 }}
             animate={{ y: 0, scale: 1 }}
             className="relative w-full max-w-[460px] overflow-hidden rounded-[26px] bg-white shadow-[var(--shadow-3)]"
           >
             <div className="bg-grad px-6 pt-6 pb-5 text-white">
-              <p className="eyebrow text-white/80">Panduan {i + 1} dari {steps.length}</p>
+              <p className="eyebrow text-white/80">{t("Panduan ", "Guide ")}{i + 1}{t(" dari ", " of ")}{steps.length}</p>
               <h2 className="mt-1.5 font-display text-[1.7rem] leading-tight">{steps[i].t}</h2>
             </div>
             <div className="px-6 py-5">
@@ -377,19 +391,19 @@ function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () 
                 ))}
               </div>
               <div className="mt-5 flex items-center justify-between gap-3">
-                <button className="btn btn-ghost btn-sm" onClick={onClose}>Lewati</button>
+                <button className="btn btn-ghost btn-sm" onClick={onClose}>{t("Lewati", "Skip")}</button>
                 <div className="flex gap-2">
                   {i > 0 && (
-                    <button className="btn btn-soft btn-sm btn-icon" onClick={() => setI(i - 1)} aria-label="Sebelumnya">
+                    <button className="btn btn-soft btn-sm btn-icon" onClick={() => setI(i - 1)} aria-label={t("Sebelumnya", "Previous")}>
                       <ArrowLeft size={17} />
                     </button>
                   )}
                   {i < steps.length - 1 ? (
                     <button className="btn btn-primary btn-sm" onClick={() => setI(i + 1)} data-autofocus>
-                      Lanjut <ArrowRight size={16} />
+                      {t("Lanjut ", "Next ")}<ArrowRight size={16} />
                     </button>
                   ) : (
-                    <button className="btn btn-primary btn-sm" onClick={onClose}>Mulai</button>
+                    <button className="btn btn-primary btn-sm" onClick={onClose}>{t("Mulai", "Start")}</button>
                   )}
                 </div>
               </div>
@@ -403,6 +417,7 @@ function Tour({ kind, open, onClose }: { kind: View; open: boolean; onClose: () 
 
 /** Mode jalan: pilih kamera orang ketiga (karakter terlihat) atau orang pertama (POV). */
 function CamViewToggle({ label, className }: { label?: boolean; className?: string }) {
+  const t = useT();
   const v = useCamView();
   const pov = v === "pertama";
   return (
@@ -413,12 +428,12 @@ function CamViewToggle({ label, className }: { label?: boolean; className?: stri
         setCamView(pov ? "ketiga" : "pertama");
         play("toggle");
       }}
-      aria-label={pov ? "Kamera: orang pertama (POV). Ganti ke orang ketiga" : "Kamera: orang ketiga. Ganti ke orang pertama (POV)"}
-      title={pov ? "Sudut pandang mata sendiri (POV). Ketuk atau tekan V untuk melihat karakter" : "Karakter terlihat dari belakang. Ketuk atau tekan V untuk sudut pandang mata sendiri (POV)"}
+      aria-label={pov ? t("Kamera: orang pertama (POV). Ganti ke orang ketiga", "Camera: first person (POV). Switch to third person") : t("Kamera: orang ketiga. Ganti ke orang pertama (POV)", "Camera: third person. Switch to first person (POV)")}
+      title={pov ? t("Sudut pandang mata sendiri (POV). Ketuk atau tekan V untuk melihat karakter", "Your own point of view (POV). Tap or press V to see your character") : t("Karakter terlihat dari belakang. Ketuk atau tekan V untuk sudut pandang mata sendiri (POV)", "Character seen from behind. Tap or press V for your own point of view (POV)")}
       className={cx("btn btn-ghost btn-sm border-transparent bg-transparent", label ? "gap-1.5" : "btn-icon", className)}
     >
       {pov ? <ScanEye size={17} /> : <PersonStanding size={17} />}
-      {label && <span>{pov ? "POV" : "Orang ketiga"}</span>}
+      {label && <span>{pov ? "POV" : t("Orang ketiga", "Third person")}</span>}
     </button>
   );
 }
@@ -460,8 +475,9 @@ function Shell2D({
   onTravel: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
-  const current = navOf(station);
+  const current = navOfId(station, t.lang);
   const tour = useTour("2d");
   const sidebar = (
     <div className="flex h-full flex-col gap-5 p-4">
@@ -495,7 +511,7 @@ function Shell2D({
       <div className="min-w-0">
         <div className="sticky top-0 z-30 flex h-[64px] items-center justify-between gap-2 border-b border-line/70 bg-paper/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <button className="btn btn-soft btn-icon btn-sm lg:hidden" onClick={() => setOpen(true)} aria-label="Buka menu">
+            <button className="btn btn-soft btn-icon btn-sm lg:hidden" onClick={() => setOpen(true)} aria-label={t("Buka menu", "Open menu")}>
               <Menu size={19} />
             </button>
             <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-[10px] min-[400px]:grid" style={{ background: `${current.accent}1A`, color: current.accent }}>
@@ -510,7 +526,7 @@ function Shell2D({
             <XmasToggle className="hidden sm:inline-flex" />
             <MusicToggle />
             <SoundToggle className="hidden sm:inline-flex" />
-            <button className="btn btn-ghost btn-sm btn-icon" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
+            <button className="btn btn-ghost btn-sm btn-icon" onClick={tour.show} title={t("Panduan singkat", "Quick guide")} aria-label={t("Panduan singkat", "Quick guide")}>
               <HelpCircle size={18} />
             </button>
           </div>
@@ -548,6 +564,7 @@ function Shell3D({
   traveling: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const vp = useViewport();
   // HP miring (landscape): layar lebar tapi pendek. Pakai tata letak HP + navigasi fitur di bawah.
@@ -600,7 +617,7 @@ function Shell3D({
       return;
     }
     flyNext.current = true;
-    router.push(navOf(k).href);
+    router.push(navOfId(k).href);
   };
 
   const openPanel = () => {
@@ -675,7 +692,7 @@ function Shell3D({
             railHover ? "w-[264px]" : "w-[76px]"
           )}
         >
-          <Link href="/" className="flex h-11 shrink-0 items-center gap-3 px-[19px]" title="Beranda Lumelle">
+          <Link href="/" className="flex h-11 shrink-0 items-center gap-3 px-[19px]" title={t("Beranda Lumelle", "Lumelle home")}>
             <Logo size={38} withText={railHover} />
           </Link>
           <div className={cx("mx-3 mt-2 overflow-hidden rounded-[14px] bg-grad-soft transition-all duration-300", railHover ? "max-h-40 p-3 opacity-100" : "max-h-0 p-0 opacity-0")}>
@@ -685,7 +702,7 @@ function Shell3D({
               <RoleChip access={access} />
             </div>
           </div>
-          <nav aria-label="Menu studio" className="no-scrollbar mt-2 flex-1 overflow-y-auto px-3">
+          <nav aria-label={t("Menu studio", "Studio menu")} className="no-scrollbar mt-2 flex-1 overflow-y-auto px-3">
             <ul className="grid gap-1">
               {items.map((n) => {
                 const active = n.key === station && (open || card === n.key);
@@ -730,12 +747,12 @@ function Shell3D({
         <div className={cx("absolute z-30 flex items-center gap-2", mobile ? "top-3 right-3 left-3 justify-between" : "top-3 right-3")}>
           {mobile && (
             <button className="btn btn-ghost btn-sm border-white/70 bg-white/85 shadow-[var(--shadow-2)] backdrop-blur-xl" onClick={() => setMenu(true)}>
-              <Menu size={18} /> Menu
+              <Menu size={18} />{t(" Menu", " Menu")}
             </button>
           )}
           <div className="flex items-center gap-1.5 rounded-[18px] border border-white/70 bg-white/80 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl">
             <Segmented
-              label="Mode ruangan"
+              label={t("Mode ruangan", "Room mode")}
               size="sm"
               value={mode}
               onChange={(m) => {
@@ -745,8 +762,8 @@ function Shell3D({
                 setLockedCard(null);
               }}
               options={[
-                { value: "lihat", label: <><Eye size={15} />{!mobile && "Lihat semua"}</>, title: "Lihat semua benda dari atas" },
-                { value: "jalan", label: <><Footprints size={15} />{!mobile && "Mode jalan"}</>, title: "Masuk dan berjalan di ruangan" },
+                { value: "lihat", label: <><Eye size={15} />{!mobile && t("Lihat semua", "See everything")}</>, title: t("Lihat semua benda dari atas", "See all objects from above") },
+                { value: "jalan", label: <><Footprints size={15} />{!mobile && t("Mode jalan", "Walk mode")}</>, title: t("Masuk dan berjalan di ruangan", "Go in and walk around the room") },
               ]}
             />
             {mode === "jalan" && !mobile && <CamViewToggle label />}
@@ -757,7 +774,7 @@ function Shell3D({
             {!mobile && <SoundToggle className="border-transparent bg-transparent" />}
             <NotificationBell className="border-transparent bg-transparent" />
             <LangToggle compact className="border-transparent bg-transparent" />
-            <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title="Panduan singkat" aria-label="Panduan singkat">
+            <button className="btn btn-ghost btn-sm btn-icon border-transparent bg-transparent" onClick={tour.show} title={t("Panduan singkat", "Quick guide")} aria-label={t("Panduan singkat", "Quick guide")}>
               <HelpCircle size={18} />
             </button>
           </div>
@@ -770,7 +787,7 @@ function Shell3D({
       {/* HP miring: navigasi fitur di bawah layar */}
       {phoneLand && !open && !showCard && (
         <nav
-          aria-label="Menu studio"
+          aria-label={t("Menu studio", "Studio menu")}
           className={cx(
             "no-scrollbar absolute right-2 bottom-2 z-30 flex gap-1 overflow-x-auto rounded-[18px] border border-white/70 bg-white/85 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl",
             mode === "jalan" ? "left-[188px]" : "left-2"
@@ -804,20 +821,20 @@ function Shell3D({
           >
             {mode === "lihat" ? (
               <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[18px] border border-white/70 bg-white/85 py-2 pr-2 pl-4 shadow-[var(--shadow-2)] backdrop-blur-xl">
-                <span className="text-[0.92rem] font-medium text-ink-2">Klik benda untuk mulai.</span>
+                <span className="text-[0.92rem] font-medium text-ink-2">{t("Klik benda untuk mulai.", "Click an object to start.")}</span>
                 <button className="btn btn-dark btn-sm" onClick={() => goStation("ringkasan")}>
-                  Ringkasan toko <ArrowRight size={15} />
+                  {t("Ringkasan toko ", "Shop overview ")}<ArrowRight size={15} />
                 </button>
               </div>
             ) : mobile || vp.touch ? null : (
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-[18px] bg-ink/85 px-4 py-2.5 text-[0.9rem] text-white backdrop-blur">
                 <span className="flex items-center gap-1.5">
                   {["W", "A", "S", "D"].map((k) => <kbd key={k} className="rounded-md bg-white/15 px-1.5 text-[0.8rem] font-bold">{k}</kbd>)}
-                  atau panah: berjalan
+                  {t("atau panah: berjalan", "or arrows: walk")}
                 </span>
-                <span>Seret mouse: menoleh</span>
-                <span className="flex items-center gap-1.5"><kbd className="rounded-md bg-white/15 px-1.5 text-[0.8rem] font-bold">V</kbd> ganti kamera</span>
-                <span>Klik benda: buka fitur</span>
+                <span>{t("Seret mouse: menoleh", "Drag mouse: look around")}</span>
+                <span className="flex items-center gap-1.5"><kbd className="rounded-md bg-white/15 px-1.5 text-[0.8rem] font-bold">V</kbd>{t(" ganti kamera", " switch camera")}</span>
+                <span>{t("Klik benda: buka fitur", "Click an object: open feature")}</span>
               </div>
             )}
           </motion.div>
@@ -843,7 +860,7 @@ function Shell3D({
         {showCard && cardKey && (
           <FocusCard
             key={cardKey}
-            item={navOf(cardKey)}
+            item={navOfId(cardKey, t.lang)}
             locked={!!lockedCard}
             badge={badges[cardKey]}
             mobile={mobile}
@@ -858,7 +875,7 @@ function Shell3D({
         {open && (
           <motion.section
             key="panel"
-            aria-label={navOf(station).label}
+            aria-label={navOfId(station, t.lang).label}
             initial={{ opacity: 0, y: 24, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.985 }}
@@ -898,7 +915,7 @@ function Shell3D({
             >
               <div className="mb-3 flex items-center justify-between">
                 <Logo size={30} />
-                <button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label="Tutup menu">
+                <button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Tutup menu", "Close menu")}>
                   <X size={18} />
                 </button>
               </div>
@@ -957,11 +974,12 @@ function PanelHeader({
   mobile: boolean;
   onMenu: () => void;
 }) {
-  const cur = navOf(station);
+  const t = useT();
+  const cur = navOfId(station, t.lang);
   return (
     <div className="flex min-h-[60px] items-center gap-2 border-b border-line bg-white/85 px-3 py-2 backdrop-blur sm:px-5">
-      <button className="btn btn-ghost btn-sm shrink-0" onClick={onClose} title="Kembali ke ruangan (Esc)">
-        <ArrowLeft size={17} /> <span className="hidden sm:inline">Ruangan</span>
+      <button className="btn btn-ghost btn-sm shrink-0" onClick={onClose} title={t("Kembali ke ruangan (Esc)", "Back to the room (Esc)")}>
+        <ArrowLeft size={17} /> <span className="hidden sm:inline">{t("Ruangan", "Room")}</span>
       </button>
       <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px]" style={{ background: `${cur.accent}1A`, color: cur.accent }}>
@@ -972,7 +990,7 @@ function PanelHeader({
         <p className="hidden truncate text-[0.8rem] text-ink-3 sm:block">{cur.object}</p>
       </div>
       {!mobile && (
-        <nav aria-label="Pindah fitur" className="no-scrollbar hidden max-w-[52%] items-center gap-1 overflow-x-auto xl:flex">
+        <nav aria-label={t("Pindah fitur", "Switch feature")} className="no-scrollbar hidden max-w-[52%] items-center gap-1 overflow-x-auto xl:flex">
           {items
             .filter((n) => n.key !== station)
             .map((n) => (
@@ -983,7 +1001,7 @@ function PanelHeader({
         </nav>
       )}
       {mobile ? (
-        <button className="btn btn-soft btn-sm btn-icon" onClick={onMenu} aria-label="Menu">
+        <button className="btn btn-soft btn-sm btn-icon" onClick={onMenu} aria-label={t("Menu", "Menu")}>
           <Menu size={18} />
         </button>
       ) : (
@@ -1008,6 +1026,7 @@ function FocusCard({
   onOpen: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
   return (
     <motion.div
       role="dialog"
@@ -1036,7 +1055,7 @@ function FocusCard({
       <div className="px-5 pt-3 pb-5">
         {locked ? (
           <p className="text-[0.98rem] leading-relaxed text-ink-2">
-            Fitur ini <b>terkunci</b> untuk akunmu. Minta pemilik toko membuka aksesnya di <b>Kelola Pengguna</b>.
+            {t("Fitur ini ", "This feature is ")}<b>{t("terkunci", "locked")}</b>{t(" untuk akunmu. Minta pemilik toko membuka aksesnya di ", " for your account. Ask the shop owner to unlock it in ")}<b>{t("Kelola Pengguna", "Manage Users")}</b>.
           </p>
         ) : (
           <>
@@ -1046,11 +1065,11 @@ function FocusCard({
         )}
         <div className="mt-5 flex gap-2">
           <button className="btn btn-ghost flex-1" onClick={onBack}>
-            <ArrowLeft size={17} /> Kembali
+            <ArrowLeft size={17} />{t(" Kembali", " Back")}
           </button>
           {!locked && (
             <button className="btn btn-primary flex-[1.4]" onClick={onOpen} data-sfx="none" autoFocus>
-              <Maximize2 size={17} /> Buka {item.label}
+              <Maximize2 size={17} />{t(" Buka ", " Open ")}{item.label}
             </button>
           )}
         </div>
@@ -1060,6 +1079,7 @@ function FocusCard({
 }
 
 function DPad({ move, touch, compact, raised }: { move: React.RefObject<MoveInput>; touch: boolean; compact?: boolean; raised?: boolean }) {
+  const t = useT();
   const [hint, setHint] = useState(true);
   useEffect(() => {
     const t = window.setTimeout(() => setHint(false), 5000);
@@ -1090,17 +1110,17 @@ function DPad({ move, touch, compact, raised }: { move: React.RefObject<MoveInpu
   return (
     <div className={cx("absolute left-3 z-30 select-none", compact ? "bottom-2" : raised ? "bottom-[76px]" : "bottom-5")} data-sfx-off>
       {hint && (
-        <p className={cx("mb-2 w-max max-w-[200px] rounded-full bg-ink/75 px-3 py-1 text-[0.8rem] text-white transition-opacity", compact && "absolute bottom-full left-0")}>Seret layar untuk menoleh</p>
+        <p className={cx("mb-2 w-max max-w-[200px] rounded-full bg-ink/75 px-3 py-1 text-[0.8rem] text-white transition-opacity", compact && "absolute bottom-full left-0")}>{t("Seret layar untuk menoleh", "Drag the screen to look around")}</p>
       )}
       <div className="grid grid-cols-3 grid-rows-3 gap-1.5">
         <span />
-        <button aria-label="Maju" className={btn} {...bind(1, 0)}><ChevronUp size={26} /></button>
+        <button aria-label={t("Maju", "Forward")} className={btn} {...bind(1, 0)}><ChevronUp size={26} /></button>
         <span />
-        <button aria-label="Ke kiri" className={btn} {...bind(0, -1)}><ChevronLeft size={26} /></button>
+        <button aria-label={t("Ke kiri", "Left")} className={btn} {...bind(0, -1)}><ChevronLeft size={26} /></button>
         <span />
-        <button aria-label="Ke kanan" className={btn} {...bind(0, 1)}><ChevronRight size={26} /></button>
+        <button aria-label={t("Ke kanan", "Right")} className={btn} {...bind(0, 1)}><ChevronRight size={26} /></button>
         <span />
-        <button aria-label="Mundur" className={btn} {...bind(-1, 0)}><ChevronDown size={26} /></button>
+        <button aria-label={t("Mundur", "Back")} className={btn} {...bind(-1, 0)}><ChevronDown size={26} /></button>
         <span />
       </div>
     </div>

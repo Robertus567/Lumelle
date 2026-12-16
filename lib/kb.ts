@@ -2,6 +2,7 @@
  * Basis pengetahuan Lumelle: dipakai halaman FAQ, asisten FAQ (AI), dan jawaban cadangan saat AI tidak tersedia.
  * Isi harus sesuai dengan fitur yang benar-benar ada di aplikasi.
  */
+import { FAQ_EN, tokensEn } from "./kb-en";
 
 export type Faq = { id: string; cat: FaqCat; q: string; a: string; keys: string[] };
 export type FaqCat = "Mengenal Lumelle" | "Mulai memakai" | "Pesanan & tim" | "Produk & harga" | "Stok & keuangan" | "Website toko" | "Asisten AI" | "Ruang kerja 3D" | "Akun & keamanan";
@@ -72,7 +73,7 @@ export const FAQS: Faq[] = [
     id: "pesanan",
     cat: "Pesanan & tim",
     q: "Bagaimana cara mencatat pesanan?",
-    a: "Buka menu Pesanan lalu tekan Pesanan baru. Kamu juga bisa menempel chat WhatsApp dari pembeli di Baca dari chat, lalu AI merapikannya jadi kartu pesanan. Pesanan dari formulir di website toko masuk otomatis. Setiap pesanan punya 4 tahap: Baru, Dirajut, Siap kirim, Selesai.",
+    a: "Buka menu Pesanan lalu tekan Pesanan baru. Kamu juga bisa menempel chat WhatsApp dari pembeli di Baca dari chat, lalu AI merapikannya jadi kartu pesanan. Pesanan dari formulir di website toko masuk otomatis. Setiap pesanan punya 4 tahap: Baru, Dikerjakan, Siap kirim, Selesai. Pesanan baru juga otomatis masuk ke Tugasku milik pemilik toko dan memunculkan notifikasi di ikon lonceng.",
     keys: ["pesanan", "order", "catat", "chat", "whatsapp", "wa", "tahap", "status"],
   },
   {
@@ -86,7 +87,7 @@ export const FAQS: Faq[] = [
     id: "tim",
     cat: "Pesanan & tim",
     q: "Bagaimana membagi pekerjaan ke karyawan?",
-    a: "Buka Tim & Tugas, tab Kelola pengerjaan. Pilih pesanan, tekan Bagi tugas, pilih orangnya, jumlah pcs, tenggat, dan catatan. Satu pesanan boleh dibagi ke beberapa orang. Karyawan melihat tugasnya di tab Tugasku lengkap dengan tenggat dan kontak pembeli, lalu menandai Mulai dan Selesai. Kalau semua bagian selesai, pesanan otomatis pindah ke Siap kirim.",
+    a: "Buka Tim & Tugas, tab Kelola pengerjaan. Pilih pesanan, tekan Bagi tugas, pilih orangnya, jumlah pcs, tenggat (tanggal dan jam), dan catatan. Satu pesanan boleh dibagi ke beberapa orang. Karyawan melihat tugasnya di tab Tugasku lengkap dengan tenggat dan kontak pembeli, lalu menandai Mulai dan Selesai (boleh melampirkan foto bukti). Tugas juga bisa dialihkan ke orang lain atau kembali ke pemilik. Kalau semua bagian selesai, pesanan otomatis pindah ke Siap kirim.",
     keys: ["karyawan", "tim", "bagi", "tugas", "staf", "pegawai", "assign", "kerja"],
   },
   {
@@ -225,7 +226,7 @@ export const FAQS: Faq[] = [
     id: "akun-karyawan",
     cat: "Akun & keamanan",
     q: "Bagaimana membuat akun untuk karyawan?",
-    a: "Pemilik toko membuka Kelola Pengguna lalu tekan Tambah pengguna. Isi nama, username, dan kata sandi, lalu centang fitur yang boleh dibuka, misalnya hanya melihat tugas, atau juga mengatur pesanan. Ada pilihan cepat: Perajut, Admin pesanan, dan Wakil pemilik. Karyawan masuk lewat halaman Masuk memakai username tersebut.",
+    a: "Pemilik toko membuka Kelola Pengguna lalu tekan Tambah pengguna. Isi nama, username, dan kata sandi, lalu centang fitur yang boleh dibuka, misalnya hanya melihat tugas, atau juga mengatur pesanan. Ada pilihan cepat: Pengrajin, Admin pesanan, dan Wakil pemilik. Karyawan masuk lewat halaman Masuk memakai username tersebut.",
     keys: ["akun", "karyawan", "username", "pengguna", "user", "buat", "staf", "login"],
   },
   {
@@ -304,12 +305,23 @@ export function tokens(s: string) {
     .filter((w) => w.length > 1 && !STOP.has(w));
 }
 
-export function matchFaq(question: string, limit = 3) {
-  const qt = tokens(question);
-  if (!qt.length) return [];
+/** Daftar FAQ dalam bahasa yang diminta (kategori tetap kunci Indonesia untuk warna & filter). */
+export function faqsFor(lang: "id" | "en"): Faq[] {
+  if (lang !== "en") return FAQS;
   return FAQS.map((f) => {
-    const hay = new Set([...tokens(f.q), ...f.keys.map((k) => SYN[k] ?? k)]);
-    const body = new Set(tokens(f.a));
+    const e = FAQ_EN[f.id];
+    return e ? { ...f, q: e.q, a: e.a, keys: e.keys } : f;
+  });
+}
+
+export function matchFaq(question: string, limit = 3, lang: "id" | "en" = "id") {
+  const tok = lang === "en" ? tokensEn : tokens;
+  const keyTok = (k: string) => (lang === "en" ? tokensEn(k)[0] ?? k : SYN[k] ?? k);
+  const qt = tok(question);
+  if (!qt.length) return [];
+  return faqsFor(lang).map((f) => {
+    const hay = new Set([...tok(f.q), ...f.keys.map(keyTok)]);
+    const body = new Set(tok(f.a));
     let score = 0;
     for (const t of qt) {
       if (hay.has(t)) score += 3;
@@ -324,30 +336,39 @@ export function matchFaq(question: string, limit = 3) {
 }
 
 const OPENERS = ["Begini caranya.", "Oke, aku jelaskan ya.", "Pertanyaan bagus.", "Jadi begini."];
+const OPENERS_EN = ["Here's how.", "Sure, let me explain.", "Good question.", "So here's the thing."];
 
 /** Jawaban cadangan yang tetap terdengar seperti asisten, tidak pernah berupa pesan galat. */
-export function localAnswer(question: string): { answer: string; related: string[] } {
+export function localAnswer(question: string, lang: "id" | "en" = "id"): { answer: string; related: string[] } {
+  const en = lang === "en";
   const q = question.trim().toLowerCase();
-  if (/^(hai|halo|hello|hi|hey|pagi|siang|sore|malam|assalamu)/.test(q) && q.length < 25) {
+  if (/^(hai|halo|hello|hi|hey|pagi|siang|sore|malam|assalamu|good (morning|afternoon|evening))/.test(q) && q.length < 25) {
     return {
-      answer: "Halo! Aku asisten Lumelle. Kamu bisa bertanya apa saja soal aplikasi ini, misalnya cara mencatat pesanan, menghitung harga jual, membuat website toko, atau membagi tugas ke karyawan.",
+      answer: en
+        ? "Hi! I'm the Lumelle assistant. You can ask me anything about this app, for example how to record orders, calculate a selling price, build a shop website, or split tasks among employees."
+        : "Halo! Aku asisten Lumelle. Kamu bisa bertanya apa saja soal aplikasi ini, misalnya cara mencatat pesanan, menghitung harga jual, membuat website toko, atau membagi tugas ke karyawan.",
       related: ["apa", "daftar", "website"],
     };
   }
   if (/(terima kasih|makasih|thanks|thank you|tq)/.test(q)) {
-    return { answer: "Sama-sama! Kalau ada yang masih membingungkan, tanyakan saja lagi ya. Semoga usahamu makin lancar.", related: [] };
+    return {
+      answer: en ? "You're welcome! If anything is still confusing, just ask again. Wishing your business all the best." : "Sama-sama! Kalau ada yang masih membingungkan, tanyakan saja lagi ya. Semoga usahamu makin lancar.",
+      related: [],
+    };
   }
-  const hits = matchFaq(question);
+  const hits = matchFaq(question, 3, lang);
   if (!hits.length) {
     return {
-      answer:
-        "Hmm, aku belum menemukan jawaban yang pas untuk itu. Secara singkat, Lumelle membantu UMKM handmade rumahan mengurus pesanan, katalog produk, harga jual yang adil, stok bahan, keuangan, pembagian tugas tim, dan website toko. Coba tanyakan dengan kata lain, atau pilih salah satu topik di bawah ini.",
+      answer: en
+        ? "Hmm, I couldn't find a fitting answer for that yet. In short, Lumelle helps home-based handmade SMEs manage orders, a product catalogue, fair selling prices, material stock, finances, team tasks, and a shop website. Try asking in other words, or pick one of the topics below."
+        : "Hmm, aku belum menemukan jawaban yang pas untuk itu. Secara singkat, Lumelle membantu UMKM handmade rumahan mengurus pesanan, katalog produk, harga jual yang adil, stok bahan, keuangan, pembagian tugas tim, dan website toko. Coba tanyakan dengan kata lain, atau pilih salah satu topik di bawah ini.",
       related: ["apa", "pesanan", "harga-adil", "website"],
     };
   }
   const [best, ...rest] = hits;
   // Jawaban yang sudah diawali "Bisa/Ya/Tidak" tidak perlu kalimat pembuka lagi.
-  const direct = /^(bisa|ya|tidak|tentu|benar|belum|boleh)\b/i.test(best.f.a);
-  const opener = direct ? "" : OPENERS[question.length % OPENERS.length] + " ";
+  const direct = en ? /^(yes|no|not|sure)\b/i.test(best.f.a) : /^(bisa|ya|tidak|tentu|benar|belum|boleh)\b/i.test(best.f.a);
+  const ops = en ? OPENERS_EN : OPENERS;
+  const opener = direct ? "" : ops[question.length % ops.length] + " ";
   return { answer: `${opener}${best.f.a}`, related: rest.filter((r) => r.score >= best.score * 0.6).map((r) => r.f.id) };
 }

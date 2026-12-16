@@ -1,12 +1,15 @@
 import { MessageCircle, ArrowRight, ArrowLeft, Megaphone, Heart, Sparkles, Gift } from "lucide-react";
 import type { Block, BlockType, CatalogCard, ContactLink, FaqItem, NavItem, Review, SiteMap } from "@/lib/blocks";
 import { themeOf, readJson, MAX_LINKS } from "@/lib/blocks";
+import { LangToggle } from "@/components/common/Lang";
 import { PLATFORMS, SocialLogo, linkText, linksFromShop } from "./social";
 import { rupiah, waLink } from "@/lib/format";
 import { ProductImage } from "@/components/ProductArt";
 import { OrderForm } from "./OrderForm";
 import { NavMenu, type NavLink } from "./NavMenu";
 import { T } from "./Editable";
+import { makeT, type Lang, type T as TFn } from "@/lib/i18n";
+import { pl } from "./social";
 
 export type SiteShop = {
   name: string;
@@ -50,7 +53,7 @@ function pictureProducts(products: SiteProduct[], pick: string | undefined, max:
 }
 
 /* ---------- Tautan ---------- */
-type Ctx = { shop: SiteShop; preview?: boolean; map?: SiteMap; /** null = halaman Semua produk */ pagePath: string | null };
+type Ctx = { shop: SiteShop; preview?: boolean; map?: SiteMap; /** null = halaman Semua produk */ pagePath: string | null; t: TFn };
 
 const LEGACY_ANCHOR: Record<string, BlockType> = {
   katalog: "catalog",
@@ -93,6 +96,7 @@ function LinkBtn({ target, ctx, className, style, children }: { target: string; 
 
 /* ---------- Menu atas ---------- */
 function NavBar({ block, ctx }: { block: Block; ctx: Ctx }) {
+  const t = ctx.t;
   const { shop, preview, pagePath } = ctx;
   const items = readJson<NavItem>(block.props.items);
   const pageOf = (t: string) => (t === "produk" ? null : t.startsWith("p:") ? ctx.map?.pages.find((p) => p.id === t.slice(2))?.path : undefined);
@@ -106,7 +110,7 @@ function NavBar({ block, ctx }: { block: Block; ctx: Ctx }) {
     <nav className="sticky top-0 z-20 border-b backdrop-blur-md" style={{ borderColor: "var(--s-line)", background: "color-mix(in srgb, var(--s-bg) 90%, transparent)" }}>
       <div className="relative mx-auto flex min-h-[64px] max-w-6xl items-center gap-3 px-4 @md:px-5 @3xl:px-8">
         <a href={preview ? undefined : pageUrl(shop, "")} className="s-display min-w-0 flex-1 truncate text-[1.3rem] @md:text-[1.45rem] @5xl:flex-none">
-          <T k="brand" v={block.props.brand || shop.name} placeholder="Nama toko" />
+          <T k="brand" v={block.props.brand || shop.name} placeholder={t("Nama toko", "Shop name")} />
         </a>
         {links.length > 0 && (
           <div className="hidden flex-1 items-center justify-center gap-7 text-[0.98rem] font-medium @5xl:flex">
@@ -125,7 +129,7 @@ function NavBar({ block, ctx }: { block: Block; ctx: Ctx }) {
           </div>
         )}
         {showChat && (
-          <a href={chatHref} target="_blank" rel="noopener noreferrer" className="s-btn !min-h-[42px] shrink-0 !px-3.5 text-[0.95rem] @md:!px-4" aria-label="Chat WhatsApp">
+          <a href={chatHref} target="_blank" rel="noopener noreferrer" className="s-btn !min-h-[42px] shrink-0 !px-3.5 text-[0.95rem] @md:!px-4" aria-label={t("Chat WhatsApp", "Chat on WhatsApp")}>
             <MessageCircle size={18} />
             <span className="hidden @sm:inline">
               <T k="chat" v={block.props.chat} placeholder="Chat" />
@@ -147,6 +151,7 @@ export function SiteRenderer({
   renderBlock,
   map,
   pagePath = "",
+  lang = "id",
 }: {
   shop: SiteShop;
   /** Menu Atas (bila ada) lalu widget halaman ini */
@@ -157,9 +162,11 @@ export function SiteRenderer({
   map?: SiteMap;
   /** alamat halaman ini ("" beranda); null untuk halaman Semua produk */
   pagePath?: string | null;
+  lang?: Lang;
 }) {
+  const t = makeT(lang);
   const theme = themeOf(shop.theme);
-  const ctx: Ctx = { shop, preview, map, pagePath };
+  const ctx: Ctx = { shop, preview, map, pagePath, t };
   const nav = blocks.find((b) => b.type === "navbar");
   const body = blocks.filter((b) => b.type !== "navbar");
   const navNode = nav ? <NavBar block={nav} ctx={ctx} /> : null;
@@ -170,15 +177,15 @@ export function SiteRenderer({
       {pagePath === null ? (
         <Section>
           <a href={pageUrl(shop, "")} className="mb-6 inline-flex items-center gap-1.5 text-[0.98rem] font-semibold" style={{ color: "var(--s-accent)" }}>
-            <ArrowLeft size={17} /> Beranda
+            <ArrowLeft size={17} />{t(" Beranda", " Home")}
           </a>
-          <h1 className="s-display mb-3 block text-[2.2rem] @3xl:text-[3.2rem]">{catalog?.props.title || "Semua produk"}</h1>
+          <h1 className="s-display mb-3 block text-[2.2rem] @3xl:text-[3.2rem]">{catalog?.props.title || t("Semua produk", "All products")}</h1>
           {catalog?.props.subtitle && (
             <p className="mb-10 max-w-2xl text-[1.08rem] leading-relaxed" style={muted}>
               {catalog.props.subtitle}
             </p>
           )}
-          <CardGrid cards={catalogCards(catalog, products)} />
+          <CardGrid t={t} cards={catalogCards(catalog, products)} />
         </Section>
       ) : (
         <div id="top">
@@ -198,15 +205,18 @@ export function SiteRenderer({
             © {new Date().getFullYear()} {shop.name}
             {shop.city ? ` · ${shop.city}` : ""}
           </span>
-          <span>Dibuat dengan Lumelle</span>
+          <span className="flex items-center gap-3">
+            {!preview && <LangToggle compact className="!min-h-[34px] !w-[34px]" />}
+            {t("Dibuat dengan Lumelle", "Made with Lumelle")}
+          </span>
         </div>
       </footer>
     </div>
   );
 }
 
-function CardGrid({ cards }: { cards: ReturnType<typeof catalogCards> }) {
-  if (!cards.length) return <p style={muted}>Produk akan tampil di sini setelah ditambahkan.</p>;
+function CardGrid({ cards, t }: { cards: ReturnType<typeof catalogCards>; t: TFn }) {
+  if (!cards.length) return <p style={muted}>{t("Produk akan tampil di sini setelah ditambahkan.", "Products will appear here once added.")}</p>;
   return (
     <div className={`grid gap-5 @lg:grid-cols-2 ${cards.length >= 3 ? "@4xl:grid-cols-3" : "@4xl:max-w-4xl"}`}>
       {cards.map((c) => (
@@ -221,8 +231,8 @@ function CardGrid({ cards }: { cards: ReturnType<typeof catalogCards> }) {
           </div>
           <div className="flex flex-1 flex-col p-5">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <h3 className="min-w-0 text-[1.15rem] leading-snug font-semibold [overflow-wrap:anywhere]">{c.n || "Produk"}</h3>
-              <p className="shrink-0 text-[1.05rem] font-bold tabular">{c.p ? rupiah(c.p) : "Tanya"}</p>
+              <h3 className="min-w-0 text-[1.15rem] leading-snug font-semibold [overflow-wrap:anywhere]">{c.n || t("Produk", "Product")}</h3>
+              <p className="shrink-0 text-[1.05rem] font-bold tabular">{c.p ? rupiah(c.p) : t("Tanya", "Ask")}</p>
             </div>
             {c.d && (
               <p className="mt-2 line-clamp-2 text-[0.98rem] leading-relaxed" style={muted}>
@@ -231,7 +241,7 @@ function CardGrid({ cards }: { cards: ReturnType<typeof catalogCards> }) {
             )}
             {c.product && (
               <p className="mt-auto pt-4 text-[0.92rem] font-semibold" style={{ color: "var(--s-accent)" }}>
-                {c.product.stock > 0 ? `Tersedia ${c.product.stock}` : c.product.made_to_order ? "Dibuat setelah dipesan" : "Sedang habis"}
+                {c.product.stock > 0 ? t(`Tersedia ${c.product.stock}`, `Available ${c.product.stock}`) : c.product.made_to_order ? t("Dibuat setelah dipesan", "Made to order") : t("Sedang habis", "Out of stock")}
               </p>
             )}
           </div>
@@ -252,11 +262,11 @@ function Section({ id, children, soft }: { id?: string; children: React.ReactNod
 const muted = { color: "var(--s-muted)" };
 const H2 = "s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @md:text-[2.3rem] @3xl:text-[3rem]";
 
-function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
+function Heading({ title, subtitle, t }: { title: string; subtitle?: string; t: TFn }) {
   return (
     <div className="mb-10 max-w-2xl">
-      <T k="title" v={title} as="h2" className={H2} placeholder="Judul bagian" />
-      {subtitle !== undefined && <T k="subtitle" v={subtitle} as="p" className="mt-3 block text-[1.08rem] leading-relaxed" style={muted} multiline placeholder="Keterangan singkat" />}
+      <T k="title" v={title} as="h2" className={H2} placeholder={t("Judul bagian", "Section title")} />
+      {subtitle !== undefined && <T k="subtitle" v={subtitle} as="p" className="mt-3 block text-[1.08rem] leading-relaxed" style={muted} multiline placeholder={t("Keterangan singkat", "Short description")} />}
     </div>
   );
 }
@@ -310,6 +320,7 @@ function galleryNarrow(i: number, n: number) {
 }
 
 function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products: SiteProduct[] }) {
+  const t = ctx.t;
   const p = block.props;
   const { shop, preview } = ctx;
   switch (block.type) {
@@ -321,11 +332,11 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const buttons = (
         <div className={`mt-8 flex flex-wrap gap-3 @3xl:mt-9 ${withPics ? "" : "justify-center"}`}>
           <LinkBtn target={p.target || "katalog"} ctx={ctx} className="s-btn">
-            <T k="cta" v={p.cta} placeholder="Tulisan tombol" /> <ArrowRight size={18} />
+            <T k="cta" v={p.cta} placeholder={t("Tulisan tombol", "Button text")} /> <ArrowRight size={18} />
           </LinkBtn>
           {p.cta2 && (
             <LinkBtn target={p.target2 || "wa"} ctx={ctx} className="s-btn s-btn-ghost">
-              <T k="cta2" v={p.cta2} placeholder="Tombol kedua" />
+              <T k="cta2" v={p.cta2} placeholder={t("Tombol kedua", "Second button")} />
             </LinkBtn>
           )}
         </div>
@@ -344,9 +355,9 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
               <circle cx="100" cy="100" r="58" fill="var(--s-soft)" />
             </svg>
             <div className="relative mx-auto max-w-4xl px-5 py-20 text-center @3xl:px-8 @3xl:py-32">
-              <T k="eyebrow" v={p.eyebrow} as="p" className="mx-auto mb-6 inline-flex max-w-full rounded-full px-4 py-1.5 text-[0.92rem] font-semibold" style={{ background: "var(--s-soft)" }} placeholder="Teks kecil" />
-              <T k="title" v={p.title} as="h1" className="s-display block text-[2.5rem] leading-[1.05] [overflow-wrap:anywhere] @md:text-[3rem] @xl:text-[3.6rem] @4xl:text-[4.8rem]" multiline placeholder="Judul utama" />
-              <T k="subtitle" v={p.subtitle} as="p" className="mx-auto mt-6 block max-w-2xl text-[1.1rem] leading-relaxed @3xl:text-[1.2rem]" style={muted} multiline placeholder="Kalimat pendukung" />
+              <T k="eyebrow" v={p.eyebrow} as="p" className="mx-auto mb-6 inline-flex max-w-full rounded-full px-4 py-1.5 text-[0.92rem] font-semibold" style={{ background: "var(--s-soft)" }} placeholder={t("Teks kecil", "Small text")} />
+              <T k="title" v={p.title} as="h1" className="s-display block text-[2.5rem] leading-[1.05] [overflow-wrap:anywhere] @md:text-[3rem] @xl:text-[3.6rem] @4xl:text-[4.8rem]" multiline placeholder={t("Judul utama", "Main heading")} />
+              <T k="subtitle" v={p.subtitle} as="p" className="mx-auto mt-6 block max-w-2xl text-[1.1rem] leading-relaxed @3xl:text-[1.2rem]" style={muted} multiline placeholder={t("Kalimat pendukung", "Supporting line")} />
               {buttons}
             </div>
           </section>
@@ -361,9 +372,9 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
           </svg>
           <div className="relative mx-auto grid max-w-6xl gap-10 px-5 py-16 @3xl:grid-cols-[1.25fr_1fr] @3xl:items-center @3xl:px-8 @3xl:py-28">
             <div className="min-w-0">
-              <T k="eyebrow" v={p.eyebrow} as="p" className="mb-5 inline-flex max-w-full rounded-full px-3.5 py-1.5 text-[0.92rem] font-semibold" style={{ background: "var(--s-soft)" }} placeholder="Teks kecil" />
-              <T k="title" v={p.title} as="h1" className="s-display block text-[2.4rem] leading-[1.06] [overflow-wrap:anywhere] @md:text-[2.8rem] @xl:text-[3.4rem] @5xl:text-[4.4rem]" multiline placeholder="Judul utama" />
-              <T k="subtitle" v={p.subtitle} as="p" className="mt-6 block max-w-xl text-[1.1rem] leading-relaxed @3xl:text-[1.15rem]" style={muted} multiline placeholder="Kalimat pendukung" />
+              <T k="eyebrow" v={p.eyebrow} as="p" className="mb-5 inline-flex max-w-full rounded-full px-3.5 py-1.5 text-[0.92rem] font-semibold" style={{ background: "var(--s-soft)" }} placeholder={t("Teks kecil", "Small text")} />
+              <T k="title" v={p.title} as="h1" className="s-display block text-[2.4rem] leading-[1.06] [overflow-wrap:anywhere] @md:text-[2.8rem] @xl:text-[3.4rem] @5xl:text-[4.4rem]" multiline placeholder={t("Judul utama", "Main heading")} />
+              <T k="subtitle" v={p.subtitle} as="p" className="mt-6 block max-w-xl text-[1.1rem] leading-relaxed @3xl:text-[1.15rem]" style={muted} multiline placeholder={t("Kalimat pendukung", "Supporting line")} />
               {buttons}
             </div>
             <HeroPictures pics={pics.length ? pics : PLACEHOLDER.slice(0, 4)} />
@@ -376,10 +387,10 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
         <div style={{ background: "var(--s-accent)", color: "var(--s-accent-ink)" }}>
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-5 py-3 text-center text-[1rem] font-semibold">
             <Megaphone size={18} className="shrink-0" />
-            <T k="text" v={p.text} placeholder="Isi pengumuman" />
+            <T k="text" v={p.text} placeholder={t("Isi pengumuman", "Announcement text")} />
             {(p.button || !p.text) && (
               <LinkBtn target={p.target} ctx={ctx} className="inline-flex items-center gap-1 underline underline-offset-4">
-                <T k="button" v={p.button} placeholder="Tulisan tautan" /> <ArrowRight size={16} />
+                <T k="button" v={p.button} placeholder={t("Tulisan tautan", "Link text")} /> <ArrowRight size={16} />
               </LinkBtn>
             )}
           </div>
@@ -390,15 +401,15 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
         <Section id="tentang" soft>
           <div className="grid gap-8 @3xl:grid-cols-[1fr_2fr] @3xl:items-start @3xl:gap-10">
             <div>
-              <T k="label" v={p.label ?? "Tentang kami"} as="p" className="block text-[0.95rem] font-semibold tracking-[0.14em] uppercase" style={{ color: "var(--s-accent)" }} placeholder="Label kecil" />
+              <T k="label" v={p.label ?? t("Tentang kami", "About us")} as="p" className="block text-[0.95rem] font-semibold tracking-[0.14em] uppercase" style={{ color: "var(--s-accent)" }} placeholder={t("Label kecil", "Small label")} />
               <p className="s-display mt-4 text-[3.6rem] leading-none @3xl:text-[4.5rem]">
-                <T k="since" v={p.since} placeholder="Tahun" />
-                <T k="sinceLabel" v={p.sinceLabel ?? "mulai berkarya"} as="span" className="mt-2 block text-[1rem] font-medium" style={{ fontFamily: "var(--s-body)", color: "var(--s-muted)" }} placeholder="Teks di bawah tahun" />
+                <T k="since" v={p.since} placeholder={t("Tahun", "Year")} />
+                <T k="sinceLabel" v={p.sinceLabel ?? t("mulai berkarya", "crafting since")} as="span" className="mt-2 block text-[1rem] font-medium" style={{ fontFamily: "var(--s-body)", color: "var(--s-muted)" }} placeholder={t("Teks di bawah tahun", "Text below the year")} />
               </p>
             </div>
             <div className="min-w-0">
-              <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[2.8rem]" placeholder="Judul" />
-              <T k="body" v={p.body} as="p" className="mt-5 block text-[1.1rem] leading-[1.75] @3xl:text-[1.15rem]" style={muted} multiline placeholder="Ceritakan tokomu" />
+              <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[2.8rem]" placeholder={t("Judul", "Title")} />
+              <T k="body" v={p.body} as="p" className="mt-5 block text-[1.1rem] leading-[1.75] @3xl:text-[1.15rem]" style={muted} multiline placeholder={t("Ceritakan tokomu", "Tell your shop's story")} />
             </div>
           </div>
         </Section>
@@ -407,8 +418,8 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       return (
         <Section>
           <div className="mx-auto max-w-3xl">
-            <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[2.6rem]" placeholder="Judul" />
-            <T k="body" v={p.body} as="p" className="mt-5 block text-[1.1rem] leading-[1.8] whitespace-pre-line" style={muted} multiline placeholder="Tulis isi di sini" />
+            <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[2.6rem]" placeholder={t("Judul", "Title")} />
+            <T k="body" v={p.body} as="p" className="mt-5 block text-[1.1rem] leading-[1.8] whitespace-pre-line" style={muted} multiline placeholder={t("Tulis isi di sini", "Write the content here")} />
           </div>
         </Section>
       );
@@ -416,7 +427,7 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const icons = [Heart, Sparkles, Gift];
       return (
         <Section>
-          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder="Judul" />
+          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder={t("Judul", "Title")} />
           <div className="grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3">
             {[1, 2, 3].map((n, i) => {
               const Icon = icons[i];
@@ -425,8 +436,8 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
                   <span className="grid h-12 w-12 place-items-center" style={{ background: "var(--s-soft)", color: "var(--s-accent)", borderRadius: "calc(var(--s-radius) * 0.6)" }}>
                     <Icon size={22} />
                   </span>
-                  <T k={`t${n}`} v={p[`t${n}`]} as="h3" className="mt-5 block text-[1.2rem] font-semibold" placeholder="Keunggulan" />
-                  <T k={`d${n}`} v={p[`d${n}`]} as="p" className="mt-2 block leading-relaxed" style={muted} multiline placeholder="Penjelasan" />
+                  <T k={`t${n}`} v={p[`t${n}`]} as="h3" className="mt-5 block text-[1.2rem] font-semibold" placeholder={t("Keunggulan", "Highlight")} />
+                  <T k={`d${n}`} v={p[`d${n}`]} as="p" className="mt-2 block leading-relaxed" style={muted} multiline placeholder={t("Penjelasan", "Explanation")} />
                 </div>
               );
             })}
@@ -440,8 +451,8 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
           <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 text-center @2xl:grid-cols-3 @3xl:px-8">
             {[1, 2, 3].map((n) => (
               <div key={n} className="min-w-0">
-                <T k={`n${n}`} v={p[`n${n}`]} as="p" className="s-display block text-[3rem] leading-none @3xl:text-[3.4rem]" placeholder="Angka" />
-                <T k={`l${n}`} v={p[`l${n}`]} as="p" className="mt-2 block text-[1.02rem] opacity-80" placeholder="Keterangan" />
+                <T k={`n${n}`} v={p[`n${n}`]} as="p" className="s-display block text-[3rem] leading-none @3xl:text-[3.4rem]" placeholder={t("Angka", "Number")} />
+                <T k={`l${n}`} v={p[`l${n}`]} as="p" className="mt-2 block text-[1.02rem] opacity-80" placeholder={t("Keterangan", "Caption")} />
               </div>
             ))}
           </div>
@@ -451,12 +462,12 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const cards = catalogCards(block, products);
       return (
         <Section id="katalog">
-          <Heading title={p.title} subtitle={p.subtitle} />
-          <CardGrid cards={cards.slice(0, HOME_CARDS)} />
+          <Heading t={t} title={p.title} subtitle={p.subtitle} />
+          <CardGrid t={t} cards={cards.slice(0, HOME_CARDS)} />
           {cards.length > HOME_CARDS && (
             <div className="mt-8 text-center">
               <a href={preview ? undefined : `/s/${shop.slug}/produk`} className="s-btn">
-                Lihat semua produk ({cards.length}) <ArrowRight size={18} />
+                {t("Lihat semua produk (", "See all products (")}{cards.length}) <ArrowRight size={18} />
               </a>
             </div>
           )}
@@ -469,7 +480,7 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const n = pics.length;
       return (
         <Section id="galeri" soft>
-          <Heading title={p.title} subtitle={p.subtitle} />
+          <Heading t={t} title={p.title} subtitle={p.subtitle} />
           <div className={`grid grid-cols-2 gap-3 @3xl:grid-cols-4 ${n === 1 ? "auto-rows-[160px] @3xl:auto-rows-[220px]" : "auto-rows-[140px] @md:auto-rows-[170px] @3xl:auto-rows-[190px]"}`}>
             {pics.map((pr, i) => {
               const wide = GALLERY_WIDE[n]?.[i] ?? "";
@@ -486,14 +497,14 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
     case "process":
       return (
         <Section id="proses" soft>
-          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder="Judul" />
+          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder={t("Judul", "Title")} />
           <ol className="grid gap-5 @2xl:grid-cols-2 @5xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
               <li key={n} className="s-card min-w-0 p-6">
                 <span className="s-display text-[2.6rem] leading-none" style={{ color: "var(--s-accent)" }}>
                   {String(n).padStart(2, "0")}
                 </span>
-                <T k={`s${n}`} v={p[`s${n}`]} as="p" className="mt-4 block text-[1.08rem] leading-relaxed" multiline placeholder="Langkah" />
+                <T k={`s${n}`} v={p[`s${n}`]} as="p" className="mt-4 block text-[1.08rem] leading-relaxed" multiline placeholder={t("Langkah", "Step")} />
               </li>
             ))}
           </ol>
@@ -505,9 +516,9 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const quote = n >= 3 ? "text-[1.25rem] @3xl:text-[1.35rem]" : "text-[1.35rem] @3xl:text-[1.6rem]";
       return (
         <Section id="ulasan">
-          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder="Judul" />
+          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder={t("Judul", "Title")} />
           {n === 0 ? (
-            <p style={muted}>Tambahkan ulasan pembeli lewat panel Ubah di editor.</p>
+            <p style={muted}>{t("Tambahkan ulasan pembeli lewat panel Ubah di editor.", "Add buyer reviews from the Edit panel in the editor.")}</p>
           ) : (
             <div className={n === 1 ? "mx-auto max-w-3xl" : n === 2 ? "grid gap-5 @3xl:grid-cols-2" : "gap-5 @2xl:columns-2 @5xl:columns-3"}>
               {list.map((r) => (
@@ -515,12 +526,12 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
                   <span className="s-display text-[3rem] leading-[0.6]" style={{ color: "var(--s-accent)" }} aria-hidden>
                     “
                   </span>
-                  <T k={`items#${r.id}#q`} v={r.q} as="blockquote" className={`s-display mt-3 block leading-snug [overflow-wrap:anywhere] ${quote}`} multiline placeholder="Isi ulasan" />
+                  <T k={`items#${r.id}#q`} v={r.q} as="blockquote" className={`s-display mt-3 block leading-snug [overflow-wrap:anywhere] ${quote}`} multiline placeholder={t("Isi ulasan", "Review text")} />
                   <figcaption className="mt-5 flex items-center gap-3 text-[1rem] font-semibold" style={muted}>
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[0.95rem]" style={{ background: "var(--s-soft)", color: "var(--s-accent)" }}>
                       {(r.n || "?").trim().charAt(0).toUpperCase()}
                     </span>
-                    <T k={`items#${r.id}#n`} v={r.n} placeholder="Nama pembeli" />
+                    <T k={`items#${r.id}#n`} v={r.n} placeholder={t("Nama pembeli", "Buyer name")} />
                   </figcaption>
                 </figure>
               ))}
@@ -533,20 +544,20 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       const list = readJson<FaqItem>(p.items);
       return (
         <Section id="tanya" soft>
-          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder="Judul" />
+          <T k="title" v={p.title} as="h2" className={`${H2} mb-10`} placeholder={t("Judul", "Title")} />
           {list.length === 0 ? (
-            <p style={muted}>Tambahkan pertanyaan lewat panel Ubah di editor.</p>
+            <p style={muted}>{t("Tambahkan pertanyaan lewat panel Ubah di editor.", "Add questions from the Edit panel in the editor.")}</p>
           ) : (
             <div className="grid max-w-3xl gap-3">
               {list.map((f) => (
                 <details key={f.id} className="s-card group p-5 [&_summary::-webkit-details-marker]:hidden" open={preview ? true : undefined}>
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[1.08rem] font-semibold">
-                    <T k={`items#${f.id}#q`} v={f.q} placeholder="Pertanyaan" />
+                    <T k={`items#${f.id}#q`} v={f.q} placeholder={t("Pertanyaan", "Question")} />
                     <span className="text-[1.5rem] leading-none transition-transform duration-300 group-open:rotate-45" style={{ color: "var(--s-accent)" }}>
                       +
                     </span>
                   </summary>
-                  <T k={`items#${f.id}#a`} v={f.a} as="p" className="mt-3 block leading-relaxed whitespace-pre-line" style={muted} multiline placeholder="Jawaban" />
+                  <T k={`items#${f.id}#a`} v={f.a} as="p" className="mt-3 block leading-relaxed whitespace-pre-line" style={muted} multiline placeholder={t("Jawaban", "Answer")} />
                 </details>
               ))}
             </div>
@@ -558,15 +569,15 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
       return (
         <Section>
           <div className="relative overflow-hidden px-6 py-10 text-center @3xl:p-14" style={{ background: "var(--s-accent)", color: "var(--s-accent-ink)", borderRadius: "var(--s-radius)" }}>
-            <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[3rem]" placeholder="Judul" />
-            <T k="subtitle" v={p.subtitle} as="p" className="mx-auto mt-4 block max-w-xl text-[1.08rem] leading-relaxed opacity-90" multiline placeholder="Kalimat pendukung" />
+            <T k="title" v={p.title} as="h2" className="s-display block text-[2rem] leading-[1.1] [overflow-wrap:anywhere] @3xl:text-[3rem]" placeholder={t("Judul", "Title")} />
+            <T k="subtitle" v={p.subtitle} as="p" className="mx-auto mt-4 block max-w-xl text-[1.08rem] leading-relaxed opacity-90" multiline placeholder={t("Kalimat pendukung", "Supporting line")} />
             <LinkBtn
               target={p.target}
               ctx={ctx}
               className="mt-8 inline-flex min-h-[52px] max-w-full items-center gap-2 px-7 text-[1.05rem] font-semibold"
               style={{ background: "var(--s-accent-ink)", color: "var(--s-accent)", borderRadius: "999px" }}
             >
-              <T k="button" v={p.button} placeholder="Tulisan tombol" /> <ArrowRight size={18} />
+              <T k="button" v={p.button} placeholder={t("Tulisan tombol", "Button text")} /> <ArrowRight size={18} />
             </LinkBtn>
           </div>
         </Section>
@@ -574,7 +585,7 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
     case "order":
       return (
         <Section id="pesan">
-          <Heading title={p.title} subtitle={p.subtitle} />
+          <Heading t={t} title={p.title} subtitle={p.subtitle} />
           <OrderForm slug={shop.slug} products={products.map((x) => ({ id: x.id, name: x.name, price: x.price, stock: x.stock, made_to_order: x.made_to_order }))} preview={preview} />
         </Section>
       );
@@ -584,11 +595,11 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
         <Section id="kontak" soft>
           <div className="grid gap-8 @3xl:grid-cols-2 @3xl:items-center">
             <div className="min-w-0">
-              <T k="title" v={p.title} as="h2" className={H2} placeholder="Judul" />
-              <T k="note" v={p.note} as="p" className="mt-4 block text-[1.08rem] leading-relaxed" style={muted} multiline placeholder="Catatan" />
+              <T k="title" v={p.title} as="h2" className={H2} placeholder={t("Judul", "Title")} />
+              <T k="note" v={p.note} as="p" className="mt-4 block text-[1.08rem] leading-relaxed" style={muted} multiline placeholder={t("Catatan", "Note")} />
             </div>
             <div className="grid min-w-0 gap-3">
-              {!links.length && <p style={muted}>Tambahkan WhatsApp, media sosial, atau toko online lewat panel Ubah di editor.</p>}
+              {!links.length && <p style={muted}>{t("Tambahkan WhatsApp, media sosial, atau toko online lewat panel Ubah di editor.", "Add WhatsApp, social media, or online stores from the Edit panel in the editor.")}</p>}
               {links.map((l) => {
                 const href = l.u || (l.v ? PLATFORMS[l.k].url(l.v) : undefined);
                 const inner = (
@@ -597,9 +608,9 @@ function BlockView({ block, ctx, products }: { block: Block; ctx: Ctx; products:
                       <SocialLogo k={l.k} size={22} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[1.04rem] font-semibold">{linkText(l) || PLATFORMS[l.k].label}</span>
+                      <span className="block truncate text-[1.04rem] font-semibold">{linkText(l) || pl(PLATFORMS[l.k].label, t.lang)}</span>
                       <span className="block truncate text-[0.85rem]" style={muted}>
-                        {PLATFORMS[l.k].label}
+                        {pl(PLATFORMS[l.k].label, t.lang)}
                       </span>
                     </span>
                     {href && <ArrowRight size={18} className="shrink-0" />}

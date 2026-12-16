@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "@/components/common/Lang";
+import { pick, type Lang, type Pair } from "@/lib/i18n";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -30,12 +31,16 @@ import { aiReadOrderChat } from "@/lib/actions/ai";
 import { PageHeader, Modal, Field, Badge, AiSource, YarnLoader, useToast, cx, HowTo, Empty, useConfirm, Segmented, NumInput } from "@/components/ui";
 import { useAccess } from "../access";
 
-export const STAGES: { key: OrderStatus; label: string; short: string; color: string; next?: string }[] = [
-  { key: "baru", label: "Baru masuk", short: "Baru", color: "#D9534F", next: "Mulai dikerjakan" },
-  { key: "dikerjakan", label: "Sedang dikerjakan", short: "Dikerjakan", color: "#E09A2D", next: "Tandai siap kirim" },
-  { key: "siap", label: "Siap kirim", short: "Siap", color: "#1E7C74", next: "Tandai selesai" },
-  { key: "selesai", label: "Selesai", short: "Selesai", color: "#23794A" },
+type Stage = { key: OrderStatus; label: string; short: string; color: string; next?: string };
+const STAGE_DEF: { key: OrderStatus; label: Pair; short: Pair; color: string; next?: Pair }[] = [
+  { key: "baru", label: ["Baru masuk", "New"], short: ["Baru", "New"], color: "#D9534F", next: ["Mulai dikerjakan", "Start working"] },
+  { key: "dikerjakan", label: ["Sedang dikerjakan", "In progress"], short: ["Dikerjakan", "In progress"], color: "#E09A2D", next: ["Tandai siap kirim", "Mark ready to ship"] },
+  { key: "siap", label: ["Siap kirim", "Ready to ship"], short: ["Siap", "Ready"], color: "#1E7C74", next: ["Tandai selesai", "Mark as done"] },
+  { key: "selesai", label: ["Selesai", "Done"], short: ["Selesai", "Done"], color: "#23794A" },
 ];
+const STAGE_KEYS = STAGE_DEF.map((s) => s.key);
+const stagesFor = (lang: Lang): Stage[] =>
+  STAGE_DEF.map((s) => ({ key: s.key, color: s.color, label: pick(lang, s.label), short: pick(lang, s.short), next: s.next && pick(lang, s.next) }));
 
 type Cap = { hoursPerDay: number; daysPerWeek: number; weekly: number };
 type Prod = { id: string; name: string; price: number; hours: number; stock?: number; mto?: boolean };
@@ -104,6 +109,8 @@ export function OrdersView({
   materials?: StockMat[];
   recipes?: RecipeRow[];
 }) {
+  const t = useT();
+  const STAGES = stagesFor(t.lang);
   const { can } = useAccess();
   const canEdit = can("pesanan.kelola");
   const canMoney = can("pesanan.bayar");
@@ -131,8 +138,8 @@ export function OrdersView({
       return !t || `${o.title} ${o.customer_name} ${o.details}`.toLowerCase().includes(t);
     })
     .sort((a, b) => {
-      const sa = STAGES.findIndex((s) => s.key === a.status);
-      const sb = STAGES.findIndex((s) => s.key === b.status);
+      const sa = STAGE_KEYS.indexOf(a.status);
+      const sb = STAGE_KEYS.indexOf(b.status);
       if (tab === "semua" || tab === "aktif") if (sa !== sb) return sa - sb;
       return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
     });
@@ -144,8 +151,11 @@ export function OrdersView({
       if (
         short.length &&
         !(await askMove(
-          `Persediaan belum cukup (${short.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`).join(", ")}). Tetap tandai selesai? Stok bahan itu akan menjadi 0.`,
-          "Tetap selesai"
+          t(
+            `Persediaan belum cukup (${short.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`).join(", ")}). Tetap tandai selesai? Stok bahan itu akan menjadi 0.`,
+            `Not enough stock (${short.map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} short by ${n.short} ${n.mat.unit}`).join(", ")}). Mark as done anyway? That material's stock will become 0.`
+          ),
+          t("Tetap selesai", "Mark done anyway")
         ))
       )
         return;
@@ -154,7 +164,7 @@ export function OrdersView({
     start(async () => {
       const r = await setOrderStatus(o.id, status);
       if (!r.ok) toast(r.error, "bad");
-      else toast(`“${o.title}” → ${STAGES.find((c) => c.key === status)!.label}`);
+      else toast(t(`“${o.title}” → ${STAGES.find((c) => c.key === status)!.label}`, `“${o.title}” → ${STAGES.find((c) => c.key === status)!.label}`));
       router.refresh();
     });
   };
@@ -164,7 +174,7 @@ export function OrdersView({
     start(async () => {
       const r = await setOrderPaid(o.id, paid);
       if (!r.ok) toast(r.error, "bad");
-      else toast(paid ? "Tercatat lunas dan masuk ke Keuangan" : "Tanda lunas dibatalkan");
+      else toast(paid ? t("Tercatat lunas dan masuk ke Keuangan", "Marked as paid and added to Finance") : t("Tanda lunas dibatalkan", "Paid mark removed"));
       router.refresh();
     });
   };
@@ -172,18 +182,18 @@ export function OrdersView({
   return (
     <div className="rise">
       <PageHeader
-        eyebrow="Papan gabus"
-        title="Pesanan"
+        eyebrow={t("Papan gabus", "Cork board")}
+        title={t("Pesanan", "Orders")}
         accent="#D9534F"
-        desc="Semua pesanan di satu tempat. Pesanan dari website tokomu masuk otomatis ke tahap Baru."
+        desc={t("Semua pesanan di satu tempat. Pesanan dari website tokomu masuk otomatis ke tahap Baru.", "All orders in one place. Orders from your shop website land automatically in the New stage.")}
         action={
           canEdit && (
             <>
               <button className="btn btn-ghost" onClick={() => setChatOpen(true)}>
-                <MessageSquareText size={18} /> Tempel chat
+                <MessageSquareText size={18} />{t(" Tempel chat", " Paste chat")}
               </button>
               <button className="btn btn-primary" onClick={() => setForm({})}>
-                <Plus size={19} /> Pesanan baru
+                <Plus size={19} />{t(" Pesanan baru", " New order")}
               </button>
             </>
           )
@@ -193,9 +203,9 @@ export function OrdersView({
       <HowTo
         id="pesanan"
         steps={[
-          <>Tekan <b>Pesanan baru</b>, atau <b>Tempel chat</b> pembeli dan biarkan AI mengisi formulirnya.</>,
-          <>Setiap pesanan punya 4 tahap. Tekan tombol <b>Mulai dikerjakan</b>, <b>Tandai siap kirim</b>, lalu <b>Tandai selesai</b> saat pekerjaan maju.</>,
-          <>Centang <b>Lunas</b> saat pembeli sudah bayar. Uangnya otomatis tercatat di Keuangan.</>,
+          canEdit && <>{t("Tekan ", "Press ")}<b>{t("Pesanan baru", "New order")}</b>{t(", atau ", ", or ")}<b>{t("Tempel chat", "Paste chat")}</b>{t(" pembeli dan biarkan AI mengisi formulirnya.", " from a buyer and let AI fill in the form.")}</>,
+          canEdit ? <>{t("Setiap pesanan punya 4 tahap. Tekan tombol ", "Every order has 4 stages. Press ")}<b>{t("Mulai dikerjakan", "Start working")}</b>, <b>{t("Tandai siap kirim", "Mark ready to ship")}</b>{t(", lalu ", ", then ")}<b>{t("Tandai selesai", "Mark as done")}</b>{t(" saat pekerjaan maju.", " as the work moves along.")}</> : <>{t("Setiap pesanan punya 4 tahap: ", "Every order has 4 stages: ")}<b>{t("Baru, Dikerjakan, Siap kirim, Selesai", "New, In progress, Ready to ship, Done")}</b>{t(". Pakai filter di atas untuk melihat pesanan per tahap.", ". Use the filters above to see orders by stage.")}</>,
+          canMoney && <>{t("Centang ", "Tick ")}<b>{t("Lunas", "Paid")}</b>{t(" saat pembeli sudah bayar. Uangnya otomatis tercatat di Keuangan.", " once the buyer has paid. The money is recorded in Finance automatically.")}</>,
         ]}
       />
 
@@ -206,15 +216,15 @@ export function OrdersView({
             <CalendarClock size={20} />
           </span>
           <div>
-            <p className="font-semibold leading-tight">Penjaga kapasitas</p>
-            <p className="text-[0.88rem] text-ink-2">{capacity.hoursPerDay} jam/hari · {capacity.daysPerWeek} hari/minggu</p>
+            <p className="font-semibold leading-tight">{t("Penjaga kapasitas", "Capacity guard")}</p>
+            <p className="text-[0.88rem] text-ink-2">{capacity.hoursPerDay}{t(" jam/hari · ", " h/day · ")}{capacity.daysPerWeek}{t(" hari/minggu", " days/week")}</p>
           </div>
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap justify-between gap-x-3 text-[0.9rem] font-semibold">
-            <span>Antrian kerja {hours(activeHours)}</span>
+            <span>{t("Antrian kerja ", "Work queue ")}{hours(activeHours, t.lang)}</span>
             <span className={loadPct > 200 ? "text-bad" : "text-ink-2"}>
-              ≈ {(activeHours / Math.max(1, capacity.weekly)).toLocaleString("id-ID", { maximumFractionDigits: 1 })} minggu
+              ≈ {(activeHours / Math.max(1, capacity.weekly)).toLocaleString("id-ID", { maximumFractionDigits: 1 })}{t(" minggu", " weeks")}
             </span>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-paper-2">
@@ -222,18 +232,18 @@ export function OrdersView({
           </div>
         </div>
         <p className="text-[0.9rem] text-ink-2">
-          Pesanan baru paling cepat selesai <b className="text-ink">{tanggal(isoDate(finishDate(activeHours + 1, capacity.hoursPerDay, capacity.daysPerWeek)))}</b>
+          {t("Pesanan baru paling cepat selesai ", "A new order can be done at the earliest on ")}<b className="text-ink">{tanggal(isoDate(finishDate(activeHours + 1, capacity.hoursPerDay, capacity.daysPerWeek)), t.lang)}</b>
         </p>
       </section>
 
       {/* Tab tahap + cari */}
       <div className="mb-4 flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
         <Segmented
-          label="Tahap pesanan"
+          label={t("Tahap pesanan", "Order stage")}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "aktif", label: <>Belum selesai <Count n={count("aktif")} /></> },
+            { value: "aktif", label: <>{t("Belum selesai ", "Not done ")}<Count n={count("aktif")} /></> },
             ...STAGES.map((s) => ({
               value: s.key as Tab,
               label: (
@@ -243,20 +253,20 @@ export function OrdersView({
                 </>
               ),
             })),
-            { value: "semua", label: <>Semua <Count n={count("semua")} /></> },
+            { value: "semua", label: <>{t("Semua ", "All ")}<Count n={count("semua")} /></> },
           ]}
         />
         <label className="relative block @3xl:w-[280px]">
           <Search size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
-          <input className="input min-h-[44px] pl-10" placeholder="Cari pesanan atau pemesan" value={term} onChange={(e) => setTerm(e.target.value)} />
+          <input className="input min-h-[44px] pl-10" placeholder={t("Cari pesanan atau pemesan", "Search orders or buyers")} value={term} onChange={(e) => setTerm(e.target.value)} />
         </label>
       </div>
 
       {shown.length === 0 ? (
         <Empty
-          title={term ? "Tidak ada yang cocok" : "Belum ada pesanan di sini"}
-          desc={term ? "Coba kata lain atau pilih tab Semua." : "Pesanan dari website, chat, atau catatan manual akan muncul di sini."}
-          action={canEdit && !term ? <button className="btn btn-primary" onClick={() => setForm({})}><Plus size={18} /> Pesanan baru</button> : undefined}
+          title={term ? t("Tidak ada yang cocok", "Nothing matches") : t("Belum ada pesanan di sini", "No orders here yet")}
+          desc={term ? t("Coba kata lain atau pilih tab Semua.", "Try another word or pick the All tab.") : t("Pesanan dari website, chat, atau catatan manual akan muncul di sini.", "Orders from your website, chat, or manual notes will show up here.")}
+          action={canEdit && !term ? <button className="btn btn-primary" onClick={() => setForm({})}><Plus size={18} />{t(" Pesanan baru", " New order")}</button> : undefined}
         />
       ) : (
         <ul className="grid gap-3">
@@ -306,7 +316,7 @@ export function OrdersView({
             product_id: prod?.id ?? null,
             quantity: p.quantity,
             due_date: p.due_date,
-            details: [p.colors && `Warna: ${p.colors}.`, p.details].filter(Boolean).join(" "),
+            details: [p.colors && t(`Warna: ${p.colors}.`, `Colour: ${p.colors}.`), p.details].filter(Boolean).join(" "),
             est_hours: prod ? prod.hours * p.quantity : undefined,
             price_total: prod ? prod.price * p.quantity : undefined,
             source: "chat",
@@ -347,6 +357,7 @@ function OrderRow({
   onPaid: (v: boolean) => void;
 }) {
   const t = useT();
+  const STAGES = stagesFor(t.lang);
   const si = STAGES.findIndex((s) => s.key === o.status);
   const stage = STAGES[si];
   const next = STAGES[si + 1];
@@ -382,19 +393,19 @@ function OrderRow({
         <div className="flex flex-wrap items-center gap-2 @4xl:flex-col @4xl:items-start @4xl:gap-1">
           {o.due_date ? (
             <Badge tone={overdue ? "bad" : "plain"}>
-              {overdue && <AlertTriangle size={12} />}Tenggat {tanggal(o.due_date)}
+              {overdue && <AlertTriangle size={12} />}{t("Tenggat ", "Due ")}{tanggal(o.due_date, t.lang)}
             </Badge>
           ) : (
-            <Badge>Tanpa tenggat</Badge>
+            <Badge>{t("Tanpa tenggat", "No deadline")}</Badge>
           )}
           {plan && (o.status === "baru" || o.status === "dikerjakan") && (
             <span className={cx("text-[0.86rem]", plan.late ? "font-semibold text-bad" : "text-ink-2")}>
-              Perkiraan selesai {tanggal(plan.finish)} · {hours(o.est_hours)}
+              {t("Perkiraan selesai ", "Estimated done ")}{tanggal(plan.finish, t.lang)} · {hours(o.est_hours, t.lang)}
             </span>
           )}
           {(o.assigned ?? 0) > 0 && (
             <Link href="/studio/tugas" className="inline-flex items-center gap-1 text-[0.86rem] font-semibold text-iris hover:underline">
-              <Users size={13} /> Tim: {o.assigned}/{o.quantity} pcs dibagi
+              <Users size={13} />{t(" Tim: ", " Team: ")}{o.assigned}/{o.quantity}{t(" pcs dibagi", " pcs assigned")}
             </Link>
           )}
         </div>
@@ -406,28 +417,28 @@ function OrderRow({
               <p className="font-display text-[1.25rem] tabular">{o.price_total ? rupiah(o.price_total) : "Rp —"}</p>
               <label className="mt-0.5 inline-flex cursor-pointer items-center gap-2 text-[0.88rem] font-semibold">
                 <input type="checkbox" checked={o.paid} onChange={(e) => onPaid(e.target.checked)} className="h-[18px] w-[18px] accent-[#23794A]" />
-                <span className={o.paid ? "text-ok" : "text-ink-2"}>{o.paid ? "Lunas" : "Belum lunas"}</span>
+                <span className={o.paid ? "text-ok" : "text-ink-2"}>{o.paid ? t("Lunas", "Paid") : t("Belum lunas", "Not paid")}</span>
               </label>
             </>
           ) : (
-            <span className="text-[0.86rem] text-ink-3">Harga hanya untuk pemilik/admin</span>
+            <span className="text-[0.86rem] text-ink-3">{t("Harga hanya untuk pemilik/admin", "Price visible to owner/admin only")}</span>
           )}
         </div>
 
         {/* aksi */}
         <div className="flex flex-wrap items-center gap-1.5 @4xl:justify-end">
           {phone && (
-            <a href={waLink(phone, `Halo ${o.customer_name}, ini kabar pesanan ${o.title}.`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm btn-icon text-teal" title="Chat WhatsApp" aria-label="Chat WhatsApp">
+            <a href={waLink(phone, t(`Halo ${o.customer_name}, ini kabar pesanan ${o.title}.`, `Hi ${o.customer_name}, here's an update on your order ${o.title}.`))} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm btn-icon text-teal" title={t("Chat WhatsApp", "Chat on WhatsApp")} aria-label={t("Chat WhatsApp", "Chat on WhatsApp")}>
               <MessageCircle size={18} />
             </a>
           )}
           {canEdit && (
             <>
-              <button onClick={onEdit} className="btn btn-ghost btn-sm btn-icon" title="Ubah" aria-label="Ubah pesanan">
+              <button onClick={onEdit} className="btn btn-ghost btn-sm btn-icon" title={t("Ubah", "Edit")} aria-label={t("Ubah pesanan", "Edit order")}>
                 <Pencil size={16} />
               </button>
               {prev && (
-                <button onClick={() => onMove(prev.key)} className="btn btn-ghost btn-sm btn-icon" title={`Kembalikan ke ${prev.label}`} aria-label={`Kembalikan ke ${prev.label}`}>
+                <button onClick={() => onMove(prev.key)} className="btn btn-ghost btn-sm btn-icon" title={t(`Kembalikan ke ${prev.label}`, `Move back to ${prev.label}`)} aria-label={t(`Kembalikan ke ${prev.label}`, `Move back to ${prev.label}`)}>
                   <Undo2 size={16} />
                 </button>
               )}
@@ -449,10 +460,10 @@ function OrderRow({
             <div className="flex flex-wrap items-center gap-1.5">
               {ready > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-1 text-[0.8rem] font-semibold text-ok tabular">
-                  <Check size={12} /> {ready} dari {o.quantity} pcs ambil dari stok jadi
+                  <Check size={12} /> {ready}{t(" dari ", " of ")}{o.quantity}{t(" pcs ambil dari stok jadi", " pcs taken from ready stock")}
                 </span>
               )}
-              {needs.length > 0 && <span className="mr-1 text-[0.8rem] font-semibold text-ink-2">Bahan untuk {o.quantity - ready} pcs:</span>}
+              {needs.length > 0 && <span className="mr-1 text-[0.8rem] font-semibold text-ink-2">{t("Bahan untuk ", "Materials for ")}{o.quantity - ready} pcs:</span>}
               {needs.map((n) => (
                 <span
                   key={n.mat.id}
@@ -460,22 +471,22 @@ function OrderRow({
                     "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8rem] tabular",
                     n.short > 0 ? "bg-bad-soft font-semibold text-bad" : "bg-teal-soft/70 text-ink-2"
                   )}
-                  title={`Butuh ${n.need} ${n.mat.unit}, stok ${n.mat.qty} ${n.mat.unit}`}
+                  title={t(`Butuh ${n.need} ${n.mat.unit}, stok ${n.mat.qty} ${n.mat.unit}`, `Needs ${n.need} ${n.mat.unit}, in stock ${n.mat.qty} ${n.mat.unit}`)}
                 >
                   {n.short > 0 && <AlertTriangle size={12} />}
                   {n.mat.name}
-                  {n.mat.color ? ` ${n.mat.color}` : ""} · butuh {n.need} / stok {n.mat.qty} {n.mat.unit}
+                  {n.mat.color ? ` ${n.mat.color}` : ""}{t(" · butuh ", " · needs ")}{n.need}{t(" / stok ", " / stock ")}{n.mat.qty} {n.mat.unit}
                 </span>
               ))}
             </div>
             {needs.some((n) => n.short > 0) && (
               <p role="alert" className="mt-1.5 text-[0.84rem] font-semibold text-bad">
-                Persediaan tidak cukup untuk menyelesaikan pesanan ini:{" "}
+                {t("Persediaan tidak cukup untuk menyelesaikan pesanan ini:", "Not enough stock to finish this order:")}{" "}
                 {needs
                   .filter((n) => n.short > 0)
-                  .map((n) => `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`)
+                  .map((n) => t(`${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} kurang ${n.short} ${n.mat.unit}`, `${n.mat.name}${n.mat.color ? " " + n.mat.color : ""} short by ${n.short} ${n.mat.unit}`))
                   .join(", ")}
-                . Kulakan dulu di <Link href="/studio/persediaan" className="underline">Persediaan</Link>.
+                {t(". Kulakan dulu di ", ". Restock first in ")}<Link href="/studio/persediaan" className="underline">{t("Persediaan", "Inventory")}</Link>.
               </p>
             )}
           </div>
@@ -496,10 +507,11 @@ function OrderRow({
 
 /** Ringkasan stok yang sudah dipotong saat pesanan ditandai selesai. */
 function StockUsed({ o, materials }: { o: Order; materials: StockMat[] }) {
+  const t = useT();
   const log = o.stock_log;
   if (!log) return null;
   const parts = [
-    ...(log.p?.n ? [`${log.p.n} pcs dari stok jadi`] : []),
+    ...(log.p?.n ? [t(`${log.p.n} pcs dari stok jadi`, `${log.p.n} pcs from ready stock`)] : []),
     ...Object.entries(log.m ?? {}).flatMap(([id, n]) => {
       const m = materials.find((x) => x.id === id);
       return m ? [`${m.name}${m.color ? " " + m.color : ""} ${Math.round(Number(n) * 1000) / 1000} ${m.unit}`] : [];
@@ -509,7 +521,7 @@ function StockUsed({ o, materials }: { o: Order; materials: StockMat[] }) {
   return (
     <div className="border-t border-line/70 px-4 py-2.5 pl-5 sm:px-5 sm:pl-6">
       <p className="flex items-start gap-1.5 text-[0.84rem] text-ink-3">
-        <Check size={14} className="mt-0.5 shrink-0 text-ok" /> <span>Sudah dipotong dari stok: {parts.join(", ")}. Kembalikan tahapnya untuk membatalkan.</span>
+        <Check size={14} className="mt-0.5 shrink-0 text-ok" /> <span>{t("Sudah dipotong dari stok: ", "Already deducted from stock: ")}{parts.join(", ")}{t(". Kembalikan tahapnya untuk membatalkan.", ". Move the stage back to undo it.")}</span>
       </p>
     </div>
   );
@@ -534,6 +546,7 @@ function OrderForm({
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const [d, setD] = useState<Partial<Order>>({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -593,15 +606,15 @@ function OrderForm({
     });
     setBusy(false);
     if (!r.ok) setErr(r.error);
-    else onSaved(isNew ? "Pesanan baru tersimpan" : "Perubahan pesanan tersimpan");
+    else onSaved(isNew ? t("Pesanan baru tersimpan", "New order saved") : t("Perubahan pesanan tersimpan", "Order changes saved"));
   };
 
   return (
     <Modal
       open={!!initial}
       onClose={onClose}
-      title={isNew ? "Pesanan baru" : "Ubah pesanan"}
-      desc="Kolom bertanda * wajib diisi."
+      title={isNew ? t("Pesanan baru", "New order") : t("Ubah pesanan", "Edit order")}
+      desc={t("Kolom bertanda * wajib diisi.", "Fields marked * are required.")}
       wide
       footer={
         <>
@@ -609,38 +622,38 @@ function OrderForm({
             <button
               className="btn btn-danger btn-sm mr-auto"
               onClick={async () => {
-                if (!(await ask(`Pesanan “${initial.title}” dan catatan uangnya akan dihapus permanen.`))) return;
+                if (!(await ask(t(`Pesanan “${initial.title}” dan catatan uangnya akan dihapus permanen.`, `The order “${initial.title}” and its money record will be deleted permanently.`)))) return;
                 const r = await deleteOrder(initial.id!);
                 if (!r.ok) setErr(r.error);
-                else onSaved("Pesanan dihapus");
+                else onSaved(t("Pesanan dihapus", "Order deleted"));
               }}
             >
-              <Trash2 size={16} /> Hapus
+              <Trash2 size={16} />{t(" Hapus", " Delete")}
             </button>
           )}
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>Batal</button>
+          <button className="btn btn-ghost btn-sm" onClick={onClose}>{t("Batal", "Cancel")}</button>
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={submit}>
-            {busy ? <YarnLoader size={18} /> : "Simpan pesanan"}
+            {busy ? <YarnLoader size={18} /> : t("Simpan pesanan", "Save order")}
           </button>
         </>
       }
     >
       <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-        <Field label="Nama pemesan" required>
-          <input className="input" value={d.customer_name ?? ""} onChange={(e) => set("customer_name", e.target.value)} maxLength={80} placeholder="Contoh: Dewi" />
+        <Field label={t("Nama pemesan", "Buyer's name")} required>
+          <input className="input" value={d.customer_name ?? ""} onChange={(e) => set("customer_name", e.target.value)} maxLength={80} placeholder={t("Contoh: Dewi", "E.g. Dewi")} />
         </Field>
-        <Field label="Kontak (WhatsApp / Instagram)" hint="Dipakai untuk tombol chat WhatsApp.">
-          <input className="input" value={d.customer_contact ?? ""} onChange={(e) => set("customer_contact", e.target.value)} maxLength={80} placeholder="08xx atau @akun" />
+        <Field label={t("Kontak (WhatsApp / Instagram)", "Contact (WhatsApp / Instagram)")} hint={t("Dipakai untuk tombol chat WhatsApp.", "Used for the WhatsApp chat button.")}>
+          <input className="input" value={d.customer_contact ?? ""} onChange={(e) => set("customer_contact", e.target.value)} maxLength={80} placeholder={t("08xx atau @akun", "08xx or @account")} />
         </Field>
         <Field
-          label="Barang yang dipesan"
+          label={t("Barang yang dipesan", "Item ordered")}
           required
           className="sm:col-span-2"
-          hint={custom ? "Barang custom: harga dan jam kerja diisi sendiri." : "Pilih produk tokomu supaya harga, jam kerja, dan kebutuhan bahan terisi otomatis."}
+          hint={custom ? t("Barang custom: harga dan jam kerja diisi sendiri.", "Custom item: enter the price and work hours yourself.") : t("Pilih produk tokomu supaya harga, jam kerja, dan kebutuhan bahan terisi otomatis.", "Pick one of your products so the price, work hours, and materials are filled in automatically.")}
         >
           <select
             className="input"
-            aria-label="Pilih produk"
+            aria-label={t("Pilih produk", "Choose a product")}
             value={custom ? "__custom" : prodOf(d)?.id ?? ""}
             onChange={(e) => {
               if (e.target.value === "__custom") {
@@ -652,14 +665,14 @@ function OrderForm({
               }
             }}
           >
-            <option value="" disabled>Pilih produk…</option>
+            <option value="" disabled>{t("Pilih produk…", "Choose a product…")}</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
                 {canMoney && p.price ? ` · ${rupiah(p.price)}` : ""}
               </option>
             ))}
-            <option value="__custom">✎ Ketik sendiri (barang di luar katalog)</option>
+            <option value="__custom">{t("✎ Ketik sendiri (barang di luar katalog)", "✎ Type your own (item outside the catalog)")}</option>
           </select>
           {custom && (
             <input
@@ -668,35 +681,35 @@ function OrderForm({
               value={d.title ?? ""}
               onChange={(e) => set("title", e.target.value)}
               maxLength={120}
-              placeholder="Contoh: Boneka Beruang warna krem ukuran 40 cm"
-              aria-label="Nama barang yang dipesan"
+              placeholder={t("Contoh: Boneka Beruang warna krem ukuran 40 cm", "E.g. Teddy bear, cream, 40 cm")}
+              aria-label={t("Nama barang yang dipesan", "Name of the item ordered")}
             />
           )}
         </Field>
-        <Field label="Jumlah (pcs)">
+        <Field label={t("Jumlah (pcs)", "Quantity (pcs)")}>
           <NumInput value={d.quantity ?? null} onChange={setQty} fallback={1} placeholder="1" />
         </Field>
-        <Field label="Tenggat dari pembeli" hint="Tanggal pembeli ingin barang diterima.">
+        <Field label={t("Tenggat dari pembeli", "Buyer's deadline")} hint={t("Tanggal pembeli ingin barang diterima.", "The date the buyer wants to receive it.")}>
           <input className="input" type="date" value={d.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />
         </Field>
         {canMoney && (
-          <Field label="Total harga (Rp)">
+          <Field label={t("Total harga (Rp)", "Total price (Rp)")}>
             <NumInput value={d.price_total ?? null} onChange={(n) => set("price_total", (n ?? undefined) as number)} placeholder="0" />
           </Field>
         )}
-        <Field label="Perkiraan jam kerja (total)" hint="Untuk menghitung kapan pesanan bisa selesai.">
+        <Field label={t("Perkiraan jam kerja (total)", "Estimated work hours (total)")} hint={t("Untuk menghitung kapan pesanan bisa selesai.", "Used to work out when the order can be done.")}>
           <NumInput decimal value={d.est_hours ?? null} onChange={(n) => set("est_hours", (n ?? undefined) as number)} placeholder="2" />
         </Field>
-        <Field label="Catatan" className="sm:col-span-2">
-          <textarea className="input" value={d.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={800} placeholder="Warna, ukuran, permintaan khusus…" />
+        <Field label={t("Catatan", "Notes")} className="sm:col-span-2">
+          <textarea className="input" value={d.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={800} placeholder={t("Warna, ukuran, permintaan khusus…", "Colour, size, special requests…")} />
         </Field>
       </div>
       {isNew && (
         <div className={cx("mt-5 rounded-[16px] p-4", late ? "bg-bad-soft" : "bg-teal-soft/70")}>
-          <p className="font-semibold">{late ? "Tenggat ini terlalu mepet" : "Tanggal selesai yang jujur"}</p>
+          <p className="font-semibold">{late ? t("Tenggat ini terlalu mepet", "This deadline is too tight") : t("Tanggal selesai yang jujur", "An honest finish date")}</p>
           <p className="mt-1 text-[0.95rem] text-ink-2">
-            Dengan antrian sekarang ({hours(activeHours)}), pesanan ini paling cepat selesai <b className="text-ink">{tanggal(isoDate(fin))}</b>.
-            {late && " Tawarkan tanggal itu ke pembeli, atau bagi pengerjaannya ke tim di Tim & Tugas."}
+            {t(`Dengan antrian sekarang (${hours(activeHours, t.lang)}), pesanan ini paling cepat selesai `, `With the current queue (${hours(activeHours, t.lang)}), this order can be done at the earliest on `)}<b className="text-ink">{tanggal(isoDate(fin), t.lang)}</b>.
+            {late && t(" Tawarkan tanggal itu ke pembeli, atau bagi pengerjaannya ke tim di Tim & Tugas.", " Offer that date to the buyer, or split the work with your team in Team & Tasks.")}
           </p>
         </div>
       )}
@@ -707,6 +720,7 @@ function OrderForm({
 }
 
 function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => void; onParsed: (p: ReturnType<typeof parseOrderText>) => void }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [src, setSrc] = useState<{ source: "ai" | "cache" | "hemat"; note?: string } | null>(null);
@@ -714,12 +728,12 @@ function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => 
     <Modal
       open={open}
       onClose={onClose}
-      title="Ubah chat jadi pesanan"
-      desc="Tempel chat pembeli dari WhatsApp atau Instagram. AI membaca nama, barang, jumlah, warna, dan tanggalnya."
+      title={t("Ubah chat jadi pesanan", "Turn a chat into an order")}
+      desc={t("Tempel chat pembeli dari WhatsApp atau Instagram. AI membaca nama, barang, jumlah, warna, dan tanggalnya.", "Paste a buyer's chat from WhatsApp or Instagram. AI reads the name, item, quantity, colour, and date.")}
       footer={
         <>
           <button className="btn btn-ghost btn-sm" disabled={!text.trim()} onClick={() => onParsed(parseOrderText(text))}>
-            <Leaf size={16} /> Isi tanpa AI
+            <Leaf size={16} />{t(" Isi tanpa AI", " Fill without AI")}
           </button>
           <button
             className="btn btn-primary btn-sm"
@@ -737,7 +751,7 @@ function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => 
               setBusy(false);
             }}
           >
-            {busy ? <YarnLoader size={18} /> : <><Sparkles size={16} /> Rapikan dengan AI</>}
+            {busy ? <YarnLoader size={18} /> : <><Sparkles size={16} />{t(" Rapikan dengan AI", " Tidy up with AI")}</>}
           </button>
         </>
       }
@@ -748,9 +762,9 @@ function ChatModal({ open, onClose, onParsed }: { open: boolean; onClose: () => 
         value={text}
         onChange={(e) => setText(e.target.value)}
         maxLength={1200}
-        placeholder={"Halo kak, saya Dewi. Mau pesan boneka beruang 2 ya, warna krem sama pink, buat kado tgl 20. Bisa?"}
+        placeholder={t("Halo kak, saya Dewi. Mau pesan boneka beruang 2 ya, warna krem sama pink, buat kado tgl 20. Bisa?", "Hi! I'm Dewi. I'd like to order 2 teddy bears, cream and pink, as a gift for the 20th. Is that possible?")}
       />
-      <p className="mt-2 text-[0.85rem] text-ink-3">Tips: hapus nomor HP dan alamat sebelum ditempel.</p>
+      <p className="mt-2 text-[0.85rem] text-ink-3">{t("Tips: hapus nomor HP dan alamat sebelum ditempel.", "Tip: remove phone numbers and addresses before pasting.")}</p>
       {src && <div className="mt-3"><AiSource source={src.source} note={src.note} /></div>}
     </Modal>
   );

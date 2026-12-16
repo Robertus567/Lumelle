@@ -1,10 +1,11 @@
 export const rupiah = (n: number) =>
   "Rp" + Math.round(n || 0).toLocaleString("id-ID");
 
-export const shortRupiah = (n: number) => {
+export const shortRupiah = (n: number, lang: "id" | "en" = "id") => {
   const v = Math.round(n || 0);
-  if (Math.abs(v) >= 1_000_000) return `Rp${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
-  if (Math.abs(v) >= 1_000) return `Rp${(v / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb`;
+  const loc = lang === "en" ? "en-US" : "id-ID";
+  if (Math.abs(v) >= 1_000_000) return `Rp${(v / 1_000_000).toLocaleString(loc, { maximumFractionDigits: 1 })}${lang === "en" ? "M" : " jt"}`;
+  if (Math.abs(v) >= 1_000) return `Rp${(v / 1_000).toLocaleString(loc, { maximumFractionDigits: 1 })}${lang === "en" ? "K" : " rb"}`;
   return `Rp${v}`;
 };
 

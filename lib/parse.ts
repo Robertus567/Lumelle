@@ -76,7 +76,7 @@ export function normalizeNumbers(text: string) {
 }
 
 const UNITS =
-  "gulung|roll|gram|gr|g|kg|kilo|ons|meter|m|yard|cm2|pcs|buah|lembar|helai|pasang|biji|butir|bks|bungkus|pack|pak|set|warna|genggam|botol|kaleng|liter|ml|batang|keping|ikat|lusin|tube|sachet|kotak|kantong|plastik|lusin";
+  "skeins|skein|rolls|bottles|bottle|sheets|sheet|pairs|pair|pieces|piece|packs|bags|bag|boxes|box|tubes|jars|jar|cups|cup|grams|meters|metres|gulung|roll|gram|gr|g|kg|kilo|ons|meter|m|yard|cm2|pcs|buah|lembar|helai|pasang|biji|butir|bks|bungkus|pack|pak|set|warna|genggam|botol|kaleng|liter|ml|batang|keping|ikat|lusin|tube|sachet|kotak|kantong|plastik|lusin";
 const QTY_RE = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${UNITS})\\b`, "i");
 const MONEY_RE = /(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?\b/gi;
 const PER_RE = new RegExp(`\\b(?:per|/)\\s*(${UNITS})(?:nya)?\\b|masing[- ]?masing|@|\\bsatuannya\\b|\\btiap\\b|\\bsetiap\\b`, "i");
@@ -199,8 +199,22 @@ function itemOf(piece: string, carry: string): CostItem | null {
  * "- kain yelvo 4x 7k = 28k / - flanel 3pcs @2k / waktu: 7j | hasil: 1 pcs",
  * "Modal 1 boneka (kerja 7 jam): kain (4 x 7.000) + dakron 6.000".
  */
+/** Kata bahasa Inggris diubah ke kata kunci yang dipahami pembaca ini. */
+const EN_SLANG: [RegExp, string][] = [
+  [/(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?)\b/g, "$1 jam"],
+  [/(\d+)\s*(?:minutes?|mins?)\b/g, "$1 menit"],
+  [/\b(?:makes|yields|produces|result(?:s)?(?: in)?)\s*:?\s*(?:about\s+)?(\d+)/g, "jadi $1"],
+  [/\bto make\s+(\d+)/g, "bikin $1"],
+  [/\bthousand\b/g, "ribu"],
+  [/\bmillion\b/g, "juta"],
+  [/\b(?:and|then|plus)\b/g, "dan"],
+  [/\beach\b/g, "@"],
+  [/\b(?:working|work|labou?r)\b/g, "kerja"],
+];
+
 export function parseCostText(text: string): { items: CostItem[]; units: number; hoursPerUnit: number } {
   let t = text.toLowerCase();
+  for (const [re, to] of EN_SLANG) t = t.replace(re, to);
   for (const [re, to] of SLANG) t = t.replace(re, to);
   t = normalizeNumbers(t);
 

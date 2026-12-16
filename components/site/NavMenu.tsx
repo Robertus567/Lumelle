@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/common/Lang";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 
@@ -6,6 +7,7 @@ export type NavLink = { id: string; label: string; href?: string; external: bool
 
 /** Menu hamburger untuk layar sempit (HP & tablet). Tertutup otomatis saat menu dipilih, Esc, atau klik di luar. */
 export function NavMenu({ links, chat }: { links: NavLink[]; chat?: React.ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -29,7 +31,7 @@ export function NavMenu({ links, chat }: { links: NavLink[]; chat?: React.ReactN
         className="grid h-11 w-11 place-items-center rounded-full border transition-colors"
         style={{ borderColor: "var(--s-line)", background: open ? "var(--s-soft)" : "transparent" }}
         aria-expanded={open}
-        aria-label={open ? "Tutup menu" : "Buka menu"}
+        aria-label={open ? t("Tutup menu", "Close menu") : t("Buka menu", "Open menu")}
         onClick={() => setOpen((v) => !v)}
       >
         {open ? <X size={20} /> : <Menu size={20} />}

@@ -10,6 +10,14 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   "1t": "1 tahun",
   kustom: "Pilih tanggal",
 };
+export const RANGE_LABELS_EN: Record<RangeKey, string> = {
+  "3h": "Last 3 days",
+  "7h": "1 week",
+  bulanini: "This month",
+  "1b": "1 month",
+  "1t": "1 year",
+  kustom: "Pick dates",
+};
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (y: number, m: number, d: number) => {
@@ -71,10 +79,10 @@ export function resolveRange(key: string | undefined, from?: string, to?: string
 }
 
 /** Bagi rentang jadi kelompok untuk grafik: harian (≤ 62 hari) atau bulanan. */
-export function buckets(from: string, to: string) {
+export function buckets(from: string, to: string, lang: "id" | "en" = "id") {
   const days = daysBetween(from, to);
   const out: { key: string; from: string; to: string; label: string; long: string }[] = [];
-  const M = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const M = lang === "en" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] : ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   if (days <= 62) {
     for (let i = 0; i < days; i++) {
       const d = addDays(from, i);

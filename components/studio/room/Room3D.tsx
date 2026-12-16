@@ -4,7 +4,8 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 import { Lock, Moon, Store, Sun } from "lucide-react";
-import { NAV, type StationKey } from "../nav";
+import { navList, type StationKey } from "../nav";
+import { useT } from "@/components/common/Lang";
 import { SPOTS, ROOM, DOOR, BED, EXTRA_BLOCKS, WALK_ZONES, SIDE_BLOCKS, SIDE_ROOMS, ROOM_H2, DOOR_H, corners, center, type Vec } from "./layout";
 import { Avatar, avatar, doorAnim, sleep, setSleep, useSleep } from "./Avatar";
 import { useCamView, getCamView, setCamView } from "@/lib/client/camview";
@@ -975,7 +976,8 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
   const camView = useCamView();
   const shadows = quality === "high";
   const lockedSet = useMemo(() => new Set(locked), [locked]);
-  const visible = NAV.filter((n) => !hiddenStations.includes(n.key));
+  const lang = useT().lang;
+  const visible = navList(lang).filter((n) => !hiddenStations.includes(n.key));
   const [intro, setIntro] = useState(() => shouldPlayIntro(embed));
   useEffect(() => {
     if (!replayIntro || embed) return;
@@ -1107,7 +1109,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
           }}
           className="absolute bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink/80 px-4 py-2 text-[0.85rem] font-semibold text-white shadow-[var(--shadow-2)] backdrop-blur hover:bg-ink"
         >
-          Lewati ›
+          {lang === "en" ? "Skip ›" : "Lewati ›"}
         </button>
       )}
 
@@ -1134,7 +1136,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
               <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-white">
                 <Store size={13} />
               </span>
-              Pergi ke tokomu
+              {lang === "en" ? "Go to your shop" : "Pergi ke tokomu"}
             </button>
           </div>
         )}
@@ -1152,7 +1154,7 @@ export default function Room3D({ focus, mode, locked, hiddenStations = [], onPic
                 <span className={"grid h-6 w-6 place-items-center rounded-full " + (sleepPhase === "awake" ? "bg-[#5B4BB5] text-white" : "bg-ink text-white")}>
                   {sleepPhase === "awake" ? <Moon size={13} /> : <Sun size={13} />}
                 </span>
-                {sleepPhase === "awake" ? "Tidur" : "Bangun"}
+                {sleepPhase === "awake" ? (lang === "en" ? "Sleep" : "Tidur") : lang === "en" ? "Wake up" : "Bangun"}
               </button>
             )}
           </div>

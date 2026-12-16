@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/common/Lang";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -87,6 +88,7 @@ function Flight({ onDone, reverse }: { onDone: () => void; reverse?: boolean }) 
 }
 
 export default function TravelOverlay({ onClose, editorHref }: { onClose: () => void; editorHref?: string }) {
+  const t = useT();
   const [phase, setPhase] = useState<"fly" | "mall" | "back">("fly");
   const [flash, setFlash] = useState(0);
   const [data, setData] = useState<{ shops: MallShop[]; index: number } | null>(null);
@@ -163,7 +165,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Perjalanan ke tokomu"
+      aria-label={t("Perjalanan ke tokomu", "Trip to your shop")}
       className={"fixed inset-0 z-[80] overflow-hidden transition-opacity duration-500 " + (show ? "opacity-100" : "opacity-0")}
       style={{ background: skyBg }}
     >
@@ -187,14 +189,14 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
           {/* bingkai lembut supaya terasa sinematik tapi tetap cerah */}
           <div className={"pointer-events-none absolute inset-0 " + (night ? "shadow-[inset_0_0_140px_rgba(5,8,30,.6)]" : "shadow-[inset_0_0_120px_rgba(255,255,255,.55)]")} />
           <div className="pointer-events-none absolute top-[72px] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full sm:top-5 bg-white/85 px-4 py-2 text-[0.92rem] font-semibold text-ink shadow-lg backdrop-blur">
-            {phase === "back" ? "Pulang ke ruang kerja…" : "Menuju tokomu di Plaza Kriya…"}
+            {phase === "back" ? t("Pulang ke ruang kerja…", "Heading back to the workspace…") : t("Menuju tokomu di Plaza Kriya…", "Heading to your shop in Plaza Kriya…")}
           </div>
           <button
             type="button"
             onClick={phase === "back" ? home : toMall}
             className="absolute right-4 bottom-5 inline-flex items-center gap-2 rounded-full bg-ink/80 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-ink"
           >
-            Lewati <FastForward size={16} />
+            {t("Lewati ", "Skip ")}<FastForward size={16} />
           </button>
         </>
       ) : (
@@ -206,7 +208,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
             </div>
           )}
           {failed && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center text-ink-2">Tokonya belum bisa dimuat. Coba lagi sebentar ya.</div>
+            <div className="absolute inset-0 grid place-items-center p-6 text-center text-ink-2">{t("Tokonya belum bisa dimuat. Coba lagi sebentar ya.", "The shop can't be loaded yet. Please try again in a moment.")}</div>
           )}
           {data && (
             <div className={"transition-opacity duration-500 " + (settled ? "opacity-100" : "opacity-0")}>
@@ -223,7 +225,7 @@ export default function TravelOverlay({ onClose, editorHref }: { onClose: () => 
         onClick={leave}
         className="absolute top-4 left-4 z-30 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/90 px-4 py-2.5 text-sm font-semibold text-ink shadow-lg backdrop-blur transition hover:bg-white"
       >
-        <ArrowLeft size={16} /> Kembali ke ruang kerja
+        <ArrowLeft size={16} />{t(" Kembali ke ruang kerja", " Back to the workspace")}
       </button>
       {flash > 0 && <div key={flash} className="pointer-events-none absolute inset-0 z-40 bg-white opacity-0 animate-[travel-flash_.7s_ease-out]" />}
     </div>

@@ -1,3 +1,5 @@
+import { trMsg } from "./msg";
+import { getLang } from "./i18n-server";
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -110,6 +112,10 @@ export async function guard(...perms: (Perm | "owner")[]): Promise<Actor | null>
 }
 
 export const DENIED = { ok: false as const, error: "Kamu belum punya akses untuk ini. Minta pemilik toko membukanya di Kelola Pengguna." };
+/** Pesan akses ditolak sesuai bahasa pengguna. */
+export async function denied() {
+  return { ok: false as const, error: trMsg(DENIED.error, await getLang()) };
+}
 
 export async function getShop(): Promise<Shop | null> {
   return (await getActor())?.shop ?? null;

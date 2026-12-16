@@ -36,6 +36,36 @@ type Platform = {
   url: (v: string) => string;
 };
 
+/** Teks platform (label, petunjuk, contoh isian) dalam bahasa Inggris. */
+const PLAT_EN: Record<string, string> = {
+  "Nomor WhatsApp": "WhatsApp number",
+  "Nama akun": "Account name",
+  "Nama halaman": "Page name",
+  "Nama kanal": "Channel name",
+  "Tautan profil": "Profile link",
+  "Tautan LINE": "LINE link",
+  "Tautan toko": "Shop link",
+  "Alamat website": "Website address",
+  Tautan: "Link",
+  "Alamat email": "Email address",
+  "Kota / alamat": "City / address",
+  Lokasi: "Location",
+  "Tautan lain": "Other link",
+  "@namatoko": "@shopname",
+  "@namakanal": "@channelname",
+  namatoko: "shopname",
+  "namatoko atau tautan": "shopname or link",
+  "linkedin.com/in/nama": "linkedin.com/in/name",
+  "shopee.co.id/namatoko": "shopee.co.id/shopname",
+  "tokopedia.com/namatoko": "tokopedia.com/shopname",
+  "tautan etalase": "storefront link",
+  "www.tokoku.com": "www.myshop.com",
+  "linktr.ee/namatoko": "linktr.ee/shopname",
+  "halo@tokoku.com": "hello@myshop.com",
+  "Semarang atau alamat lengkap": "Semarang or full address",
+};
+export const pl = (s: string, lang: "id" | "en") => (lang === "en" ? PLAT_EN[s] ?? s : s);
+
 const handle = (v: string) => v.trim().replace(/^@/, "").replace(/\s+/g, "");
 const asUrl = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim().replace(/^\/+/, "")}`);
 const viaHandle = (base: string) => (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `${base}${handle(v)}`);

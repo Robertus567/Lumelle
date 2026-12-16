@@ -1,9 +1,10 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { getProducts, getOptions, getMaterials, getRecipes } from "@/lib/data";
 import { ProductsView } from "@/components/studio/pages/ProductsView";
 
-export const metadata = { title: "Produk" };
+export const generateMetadata = titled("Produk", "Products");
 
 export default async function Produk() {
   const actor = await requirePage("produk.lihat");

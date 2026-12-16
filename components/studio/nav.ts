@@ -52,6 +52,26 @@ export const NAV: NavItem[] = [
 ];
 
 export const GROUPS = ["Toko", "Jual", "Tim", "Akun"] as const;
+export const GROUP_EN: Record<(typeof GROUPS)[number], string> = { Toko: "Shop", Jual: "Sell", Tim: "Team", Akun: "Account" };
+export const groupLabel = (g: (typeof GROUPS)[number], lang: "id" | "en") => (lang === "en" ? GROUP_EN[g] : g);
+
+const NAV_EN: Record<StationKey, { label: string; object: string; what: string }> = {
+  ringkasan: { label: "Overview", object: "Wall calendar", what: "See your shop's day on one screen: orders, tasks, stock, and money." },
+  pesanan: { label: "Orders", object: "Cork board", what: "Record every order, watch deadlines, and move it from new to done." },
+  produk: { label: "Products", object: "Craft shelf", what: "Keep your product catalogue. Upload one photo and AI helps write the name and description." },
+  harga: { label: "Fair Price", object: "Calculation desk", what: "Work out a selling price that doesn't lose money: materials, work time, and profit all counted." },
+  persediaan: { label: "Inventory", object: "Materials & tools cupboard", what: "Track stock of materials, packaging, accessories, and tools. Lumelle warns you when it runs low." },
+  keuangan: { label: "Finance", object: "Piggy bank & till", what: "See money in and out per day, week, month, or a date range you choose." },
+  website: { label: "Shop Website", object: "Display computer", what: "Build and publish your own shop website with a drag-and-drop editor, no coding." },
+  tugas: { label: "Team & Tasks", object: "Team desk", what: "Assign orders to team members, watch deadlines, and mark tasks as done." },
+  pengguna: { label: "Manage Users", object: "Team lockers", what: "Create staff accounts and choose which features they can open." },
+  pengaturan: { label: "Settings", object: "Lounge chair", what: "Change the shop profile, working hours, password, and text size." },
+};
+
+/** Daftar menu dalam bahasa yang dipilih. */
+export function navList(lang: "id" | "en"): NavItem[] {
+  return lang === "en" ? NAV.map((n) => ({ ...n, ...NAV_EN[n.key] })) : NAV;
+}
 
 export function canEnter(item: NavItem, a: Access) {
   if (item.entry === null) return true;
@@ -64,4 +84,4 @@ export function stationFromPath(path: string): StationKey {
   return NAV.find((n) => n.key === seg)?.key ?? "ringkasan";
 }
 
-export const navOf = (k: StationKey) => NAV.find((n) => n.key === k)!;
+export const navOf = (k: StationKey, lang: "id" | "en" = "id") => navList(lang).find((n) => n.key === k)!;

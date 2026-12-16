@@ -2,7 +2,9 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { askGemini, aiUsageToday, bump, S } from "../gemini";
-import { APP_BRIEF, FAQS, localAnswer } from "../kb";
+import { APP_BRIEF, FAQS, faqsFor, localAnswer } from "../kb";
+import { APP_BRIEF_EN_NOTE } from "../kb-en";
+import { getLang } from "../i18n-server";
 
 export type FaqTurn = { role: "user" | "bot"; text: string };
 export type FaqReply = { answer: string; related: string[]; source: "ai" | "cache" | "hemat" };
@@ -15,9 +17,16 @@ const PER_VISITOR = 30;
  * kalau AI tidak tersedia, kuota habis, atau terjadi gangguan, jawaban diambil dari basis pengetahuan lokal.
  */
 export async function askFaq(question: string, history: FaqTurn[] = []): Promise<FaqReply> {
+  const lang = await getLang();
+  const en = lang === "en";
   const qText = String(question ?? "").trim().slice(0, 400);
-  if (qText.length < 2) return { answer: "Tulis pertanyaanmu dulu ya, misalnya: “Bagaimana cara membuat website toko?”", related: ["website", "daftar"], source: "hemat" };
-  const fallback = (): FaqReply => ({ ...localAnswer(qText), source: "hemat" });
+  if (qText.length < 2)
+    return {
+      answer: en ? "Type your question first, for example: “How do I make a shop website?”" : "Tulis pertanyaanmu dulu ya, misalnya: “Bagaimana cara membuat website toko?”",
+      related: ["website", "daftar"],
+      source: "hemat",
+    };
+  const fallback = (): FaqReply => ({ ...localAnswer(qText, lang), source: "hemat" });
   try {
     const h = await headers();
     const ip = (h.get("x-forwarded-for") ?? "local").split(",")[0].trim();
@@ -27,25 +36,30 @@ export async function askFaq(question: string, history: FaqTurn[] = []): Promise
 
     const past = history
       .slice(-4)
-      .map((t) => `${t.role === "user" ? "Pengunjung" : "Asisten"}: ${String(t.text).slice(0, 300)}`)
+      .map((x) => `${x.role === "user" ? (en ? "Visitor" : "Pengunjung") : en ? "Assistant" : "Asisten"}: ${String(x.text).slice(0, 300)}`)
       .join("\n");
-    const faqText = FAQS.map((f) => `[${f.id}] T: ${f.q}\nJ: ${f.a}`).join("\n");
+    const faqText = faqsFor(lang).map((f) => `[${f.id}] ${en ? "Q" : "T"}: ${f.q}\n${en ? "A" : "J"}: ${f.a}`).join("\n");
     const r = await askGemini<{ answer: string; related: string[] }>({
       shopId: "faq-public",
       feature: "faq",
       dailyLimit: GLOBAL_LIMIT,
       temperature: 0.5,
-      system: `Kamu adalah asisten ramah di situs Lumelle. Jawab pertanyaan pengunjung tentang aplikasi Lumelle dalam Bahasa Indonesia yang sederhana, hangat, dan jelas untuk orang awam (boleh menyapa dengan "kamu"). Pakai HANYA fakta di bawah. Jika ditanya hal di luar Lumelle, jawab singkat dengan sopan lalu arahkan kembali ke topik Lumelle. Jika fitur yang ditanya tidak ada, katakan terus terang bahwa belum ada. Jangan mengarang fitur, harga, atau kontak. Jawaban 2–5 kalimat, boleh berupa langkah bernomor singkat bila menjelaskan cara. Tanpa emoji, tanpa markdown tebal. related berisi 0–3 id FAQ yang relevan dari daftar.
+      system: `Kamu adalah asisten ramah di situs Lumelle. ${
+        en
+          ? "Jawab pertanyaan pengunjung tentang aplikasi Lumelle dalam BAHASA INGGRIS yang sederhana, hangat, dan jelas untuk orang awam. Jangan memakai kata Bahasa Indonesia sama sekali; pakai nama menu versi Inggris."
+          : 'Jawab pertanyaan pengunjung tentang aplikasi Lumelle dalam Bahasa Indonesia yang sederhana, hangat, dan jelas untuk orang awam (boleh menyapa dengan "kamu").'
+      } Pakai HANYA fakta di bawah. Jika ditanya hal di luar Lumelle, jawab singkat dengan sopan lalu arahkan kembali ke topik Lumelle. Jika fitur yang ditanya tidak ada, katakan terus terang bahwa belum ada. Jangan mengarang fitur, harga, atau kontak. Jawaban 2–5 kalimat, boleh berupa langkah bernomor singkat bila menjelaskan cara. Tanpa emoji, tanpa markdown tebal. related berisi 0–3 id FAQ yang relevan dari daftar.
 
 FAKTA APLIKASI:
 ${APP_BRIEF}
+${en ? APP_BRIEF_EN_NOTE : ""}
 
 DAFTAR FAQ:
 ${faqText}`,
-      parts: [{ text: (past ? `Percakapan sebelumnya:\n${past}\n\n` : "") + `Pertanyaan: ${qText}` }],
+      parts: [{ text: (past ? `${en ? "Previous conversation" : "Percakapan sebelumnya"}:\n${past}\n\n` : "") + `${en ? "Question" : "Pertanyaan"}: ${qText}` }],
       schema: S.obj({ answer: S.str(), related: S.arr(S.str()) }),
       maxTokens: 500,
-      cacheKeyExtra: past,
+      cacheKeyExtra: lang + "|" + past,
     });
     if (!r.ok || !r.data?.answer) return fallback();
     if (r.source === "ai") await bump(visitor);

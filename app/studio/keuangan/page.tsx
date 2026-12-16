@@ -1,9 +1,10 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage } from "@/lib/auth";
 import { getTransactionsRange, getFinanceTotals } from "@/lib/data";
 import { resolveRange, addDays } from "@/lib/range";
 import { FinanceView } from "@/components/studio/pages/FinanceView";
 
-export const metadata = { title: "Keuangan" };
+export const generateMetadata = titled("Keuangan", "Finance");
 
 export default async function Keuangan({ searchParams }: { searchParams: Promise<{ r?: string; dari?: string; sampai?: string }> }) {
   const actor = await requirePage("keuangan.lihat");

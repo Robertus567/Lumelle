@@ -1,4 +1,6 @@
 "use client";
+import { monthNames } from "@/lib/format";
+import { texLang } from "@/lib/i18n";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
@@ -581,7 +583,7 @@ export function WallCalendar() {
         g.font = "bold 30px sans-serif";
         g.textAlign = "center";
         const now = new Date();
-        g.fillText(["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"][now.getMonth()], 128, 43);
+        g.fillText(monthNames(texLang()).map((m) => m.toUpperCase())[now.getMonth()], 128, 43);
         for (let r = 0; r < 5; r++)
           for (let c = 0; c < 7; c++) {
             const d = r * 7 + c + 1;
@@ -1184,7 +1186,7 @@ export function FrontWall() {
         g.shadowColor = "#F59AB0";
         g.shadowBlur = 18;
         g.fillStyle = "#FFE3EC";
-        g.fillText("rajut dengan hati", 256, 66);
+        g.fillText(texLang() === "en" ? "made with heart" : "rajut dengan hati", 256, 66);
       }),
     []
   );

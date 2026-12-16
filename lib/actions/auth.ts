@@ -1,4 +1,6 @@
 "use server";
+import { getT, getLang } from "@/lib/i18n-server";
+import { trMsg } from "../msg";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -18,13 +20,14 @@ const RegisterSchema = z.object({
 });
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getT();
   const raw = Object.fromEntries(fd) as Record<string, string>;
   const parsed = RegisterSchema.safeParse(raw);
   const fields = { name: raw.name ?? "", shop: raw.shop ?? "", email: raw.email ?? "" };
-  if (!parsed.success) return { error: parsed.error.issues[0].message, fields };
+  if (!parsed.success) return { error: trMsg(parsed.error.issues[0].message, t.lang), fields };
   const { name, shop, email, password } = parsed.data;
   if (await one("select 1 from users where email = $1", [email])) {
-    return { error: "Email ini sudah terdaftar. Coba masuk saja.", fields };
+    return { error: t("Email ini sudah terdaftar. Coba masuk saja.", "This email is already registered. Try signing in instead."), fields };
   }
   let base = slugify(shop) || "toko";
   if (["studio", "admin", "masuk", "daftar", "api", "jelajah"].includes(base)) base = `toko-${base}`;
@@ -42,34 +45,35 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
     uid,
     shop,
     slug,
-    JSON.stringify(defaultSite()),
+    JSON.stringify(((d) => ({ nav: d[0], pages: [{ id: "home", name: t("Beranda", "Home"), path: "", desc: "", blocks: d.slice(1) }] }))(defaultSite(t.lang))),
   ]);
   await createSession(uid);
   redirect("/studio?baru=1");
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getT();
   const ident = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
-  if (!ident || !password) return { error: "Isi email/username dan kata sandi.", fields: { email: ident } };
+  if (!ident || !password) return { error: t("Isi email/username dan kata sandi.", "Enter your email/username and password."), fields: { email: ident } };
   if (ident.includes("@")) {
     const user = await one<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [ident]);
     if (user && (await bcrypt.compare(password, user.password_hash))) {
       await createSession(user.id, "o");
       redirect("/studio");
     }
-    return { error: "Email atau kata sandi tidak cocok.", fields: { email: ident } };
+    return { error: t("Email atau kata sandi tidak cocok.", "Email or password doesn't match."), fields: { email: ident } };
   }
   const m = await one<{ id: string; password_hash: string; active: boolean }>(
     "select id, password_hash, active from members where username = $1",
     [ident]
   );
   if (m && (await bcrypt.compare(password, m.password_hash))) {
-    if (!m.active) return { error: "Akun ini sedang dinonaktifkan oleh pemilik toko.", fields: { email: ident } };
+    if (!m.active) return { error: t("Akun ini sedang dinonaktifkan oleh pemilik toko.", "This account has been deactivated by the shop owner."), fields: { email: ident } };
     await createSession(m.id, "m");
     redirect("/studio");
   }
-  return { error: "Username atau kata sandi tidak cocok.", fields: { email: ident } };
+  return { error: t("Username atau kata sandi tidak cocok.", "Username or password doesn't match."), fields: { email: ident } };
 }
 
 /* ================= Ruang coba (demo pribadi per pengunjung) ================= */
@@ -82,15 +86,17 @@ const TRY_COOKIE = "lumelle_coba";
  */
 async function ensureSandbox(): Promise<{ ownerId: string; staffId: string | null } | null> {
   const jar = await cookies();
+  const lang = await getLang();
   const prev = jar.get(TRY_COOKIE)?.value;
   if (prev) {
     const r = await one<{ uid: string; mid: string | null }>(
       `select u.id as uid, (select m.id from members m where m.shop_id = s.id and m.username like 'sari.%' limit 1) as mid
          from users u join shops s on s.user_id = u.id
         where u.id = $1 and u.email like $2`,
-      [prev, `%@${TRY_DOMAIN}`]
+      [prev, `${lang === "en" ? "tamu-en-" : "tamu-%"}%@${TRY_DOMAIN}`]
     );
-    if (r) return { ownerId: r.uid, staffId: r.mid };
+    // toko contoh dibuat dalam bahasa yang sedang dipakai; ganti bahasa = salinan baru
+    if (r && (lang === "en") === (await one<{ e: string }>("select email as e from users where id=$1", [r.uid]))!.e.startsWith("tamu-en-")) return { ownerId: r.uid, staffId: r.mid };
   }
   try {
     await q("delete from users where email like $1 and created_at < now() - interval '2 days'", [`%@${TRY_DOMAIN}`]);
@@ -101,10 +107,11 @@ async function ensureSandbox(): Promise<{ ownerId: string; staffId: string | nul
     const hash = bcrypt.hashSync(newId(), 6); // kata sandi acak, tidak dipakai untuk masuk
     const r = await seedKaitKasih((t, p) => q(t, p), {
       hash,
-      email: `tamu-${suffix}@${TRY_DOMAIN}`,
+      email: `tamu-${lang === "en" ? "en-" : ""}${suffix}@${TRY_DOMAIN}`,
       slug: `coba-${suffix}`,
       published: true,
       suffix: `coba${suffix}`,
+      lang,
     });
     jar.set(TRY_COOKIE, r.userId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 2 });
     return { ownerId: r.userId, staffId: r.staffId };

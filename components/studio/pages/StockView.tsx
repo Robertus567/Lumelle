@@ -1,4 +1,6 @@
 "use client";
+import { optLabel } from "@/lib/options";
+import { useT } from "@/components/common/Lang";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Minus, ShoppingBag, Pencil, Trash2, PackageOpen, Wrench, Search, AlertTriangle, Boxes, Wallet } from "lucide-react";
@@ -12,6 +14,7 @@ import { useOptions, type Opt } from "@/components/studio/hooks/useOptions";
 const SWATCH: Record<string, string> = {
   merah: "#C4523A", biru: "#3D6FA8", "biru laut": "#2F5D8A", hijau: "#4C7A5C", kuning: "#E0B13E", putih: "#F4F1EA", hitam: "#2A2F3D",
   pink: "#E7A5B6", "merah muda": "#E7A5B6", ungu: "#8A6BB8", cokelat: "#8C6141", coklat: "#8C6141", krem: "#E9DCC3", abu: "#A2A5AD",
+  red: "#C4523A", blue: "#3D6FA8", green: "#4C7A5C", yellow: "#E0B13E", white: "#F4F1EA", black: "#2A2F3D", purple: "#8A6BB8", brown: "#8C6141", cream: "#E9DCC3", grey: "#A2A5AD", gray: "#A2A5AD", orange: "#E08A3C", silver: "#C9CDD3",
   oranye: "#E08A3C", tosca: "#3FA39A", mint: "#A8D8C4", salem: "#EFA18A", navy: "#25345A", perak: "#C9CDD3", lilac: "#C3B1E1", peach: "#F6C1A0",
 };
 const swatch = (c: string) => SWATCH[c.toLowerCase().trim()] ?? "#D9CBE0";
@@ -20,6 +23,7 @@ const fmtQty = (n: number) => (Math.round(Number(n) * 100) / 100).toLocaleString
 type Adjust = { m: Material; mode: "pakai" | "tambah" | "beli" };
 
 export function StockView({ materials, units }: { materials: Material[]; units: Opt[] }) {
+  const t = useT();
   const access = useAccess();
   const canManage = access.can("persediaan.kelola");
   const canUse = access.can("persediaan.pakai");
@@ -50,24 +54,24 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
     router.refresh();
   };
   const remove = async (m: Material) => {
-    if (!(await ask(`Hapus "${m.name}${m.color ? " " + m.color : ""}" dari persediaan?`))) return;
+    if (!(await ask(t(`Hapus "${m.name}${m.color ? " " + m.color : ""}" dari persediaan?`, `Remove "${m.name}${m.color ? " " + m.color : ""}" from inventory?`)))) return;
     const r = await deleteMaterial(m.id);
     if (!r.ok) return toast(r.error, "bad");
-    toast("Barang dihapus");
+    toast(t("Barang dihapus", "Item removed"));
     router.refresh();
   };
 
   return (
     <div className="rise">
       <PageHeader
-        eyebrow="Lemari bahan & alat"
+        eyebrow={t("Lemari bahan & alat", "Materials & tools cupboard")}
         accent="#5B4BB5"
-        title="Persediaan"
-        desc="Catat bahan (kain, benang, lilin, kayu, kemasan) dan alat (gunting, jarum, kuas, cetakan). Kamu diberi tanda saat stok hampir habis."
+        title={t("Persediaan", "Inventory")}
+        desc={t("Catat bahan (kain, benang, lilin, kayu, kemasan) dan alat (gunting, jarum, kuas, cetakan). Kamu diberi tanda saat stok hampir habis.", "Record materials (fabric, yarn, wax, wood, packaging) and tools (scissors, needles, brushes, moulds). You'll get a warning when stock runs low.")}
         action={
           canManage && (
             <button className="btn btn-primary" onClick={() => setEdit({ kind: "bahan", unit: "gulung", qty: 0, min_qty: 2, price_per_unit: 0 })}>
-              <Plus size={19} /> Tambah barang
+              <Plus size={19} />{t(" Tambah barang", " Add item")}
             </button>
           )
         }
@@ -75,44 +79,45 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
       <HowTo
         id="persediaan"
         steps={[
-          <>Tambahkan barang, pilih jenisnya <b>Bahan</b> (habis dipakai) atau <b>Alat</b> (dipakai berulang).</>,
-          <>Isi <b>batas aman</b>. Kalau stok sama atau di bawah angka itu, barang ditandai &ldquo;hampir habis&rdquo;.</>,
-          <>Pakai tombol <b>−</b> / <b>+</b> saat memakai bahan. Tekan <b>Beli</b> saat kulakan: pengeluarannya masuk Keuangan otomatis.</>,
+          canManage && <>{t("Tambahkan barang, pilih jenisnya ", "Add an item and choose its type: ")}<b>{t("Bahan", "Material")}</b>{t(" (habis dipakai) atau ", " (used up) or ")}<b>{t("Alat", "Tool")}</b>{t(" (dipakai berulang).", " (used again and again).")}</>,
+          canManage ? <>{t("Isi ", "Set a ")}<b>{t("batas aman", "safe level")}</b>{t(". Kalau stok sama atau di bawah angka itu, barang ditandai “hampir habis”.", ". When stock is at or below that number, the item is marked “running low”.")}</> : <>{t("Kalau stok sama atau di bawah batas aman, barang ditandai ", "When stock is at or below its safe level, the item is marked ")}<b>{t("hampir habis", "running low")}</b>.</>,
+          canUse && <>{t("Pakai tombol ", "Use the ")}<b>−</b> / <b>+</b>{t(" saat memakai bahan.", " buttons when you use materials.")}</>,
+          canBuy && <>{t("Tekan ", "Press ")}<b>{t("Beli", "Buy")}</b>{t(" saat kulakan: pengeluarannya masuk Keuangan otomatis.", " when restocking: the expense goes into Finance automatically.")}</>,
         ]}
       />
       <div className="mb-6 grid gap-4 @3xl:grid-cols-3">
-        <Stat label="Jumlah barang" value={materials.length} tone="iris" icon={<Boxes size={20} />} hint={`${materials.filter((m) => m.kind === "bahan").length} bahan · ${materials.filter((m) => m.kind === "alat").length} alat`} />
-        <Stat label="Hampir habis" value={low.length} tone={low.length ? "warn" : "teal"} icon={<AlertTriangle size={20} />} hint={low.length ? "Segera beli lagi" : "Semua aman"} />
-        {(canBuy || canManage) && <Stat label="Perkiraan nilai stok" value={rupiah(value)} tone="marigold" icon={<Wallet size={20} />} hint="Jumlah × harga per satuan" />}
+        <Stat label={t("Jumlah barang", "Number of items")} value={materials.length} tone="iris" icon={<Boxes size={20} />} hint={t(`${materials.filter((m) => m.kind === "bahan").length} bahan · ${materials.filter((m) => m.kind === "alat").length} alat`, `${materials.filter((m) => m.kind === "bahan").length} materials · ${materials.filter((m) => m.kind === "alat").length} tools`)} />
+        <Stat label={t("Hampir habis", "Running low")} value={low.length} tone={low.length ? "warn" : "teal"} icon={<AlertTriangle size={20} />} hint={low.length ? t("Segera beli lagi", "Buy more soon") : t("Semua aman", "All good")} />
+        {(canBuy || canManage) && <Stat label={t("Perkiraan nilai stok", "Estimated stock value")} value={rupiah(value)} tone="marigold" icon={<Wallet size={20} />} hint={t("Jumlah × harga per satuan", "Quantity × price per unit")} />}
       </div>
 
       {materials.length === 0 ? (
         <Empty
-          title="Lemari masih kosong"
-          desc="Tambahkan bahan baku, kemasan, atau alat yang kamu punya."
-          action={canManage ? <button className="btn btn-primary" onClick={() => setEdit({ kind: "bahan", unit: "gulung", qty: 0, min_qty: 2, price_per_unit: 0 })}><Plus size={18} /> Tambah barang</button> : undefined}
+          title={t("Lemari masih kosong", "The cupboard is still empty")}
+          desc={t("Tambahkan bahan baku, kemasan, atau alat yang kamu punya.", "Add the raw materials, packaging, or tools you have.")}
+          action={canManage ? <button className="btn btn-primary" onClick={() => setEdit({ kind: "bahan", unit: "gulung", qty: 0, min_qty: 2, price_per_unit: 0 })}><Plus size={18} />{t(" Tambah barang", " Add item")}</button> : undefined}
         />
       ) : (
         <>
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <Segmented
-              label="Saring"
+              label={t("Saring", "Filter")}
               value={tab}
               onChange={setTab}
               options={[
-                { value: "semua", label: `Semua (${materials.length})` },
-                { value: "bahan", label: "Bahan" },
-                { value: "alat", label: "Alat" },
-                { value: "habis", label: <>Hampir habis {low.length > 0 && <span className="rounded-full bg-warn px-1.5 text-[0.75rem] text-white">{low.length}</span>}</> },
+                { value: "semua", label: t(`Semua (${materials.length})`, `All (${materials.length})`) },
+                { value: "bahan", label: t("Bahan", "Materials") },
+                { value: "alat", label: t("Alat", "Tools") },
+                { value: "habis", label: <>{t("Hampir habis ", "Running low ")}{low.length > 0 && <span className="rounded-full bg-warn px-1.5 text-[0.75rem] text-white">{low.length}</span>}</> },
               ]}
             />
             <label className="relative ml-auto w-full @xl:w-[260px]">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-              <input className="input !min-h-[42px] py-1.5 pl-9" placeholder="Cari barang…" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Cari barang" />
+              <input className="input !min-h-[42px] py-1.5 pl-9" placeholder={t("Cari barang…", "Search items…")} value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t("Cari barang", "Search items")} />
             </label>
           </div>
           {list.length === 0 ? (
-            <p className="card p-8 text-center text-ink-2">Tidak ada barang yang cocok.</p>
+            <p className="card p-8 text-center text-ink-2">{t("Tidak ada barang yang cocok.", "No items match.")}</p>
           ) : (
             <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
               {list.map((m) => {
@@ -131,18 +136,18 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
                       <div className="min-w-0 flex-1">
                         <h3 className="leading-snug font-semibold">{m.name}</h3>
                         <p className="text-[0.88rem] text-ink-3">
-                          {m.kind === "alat" ? "Alat" : "Bahan"}
+                          {m.kind === "alat" ? t("Alat", "Tool") : t("Bahan", "Material")}
                           {m.color && ` · ${m.color}`}
-                          {m.price_per_unit > 0 && ` · ${rupiah(m.price_per_unit)}/${m.unit}`}
+                          {m.price_per_unit > 0 && ` · ${rupiah(m.price_per_unit)}/${optLabel(m.unit, t.lang)}`}
                         </p>
                       </div>
-                      {isLow && <Badge tone="warn">Hampir habis</Badge>}
+                      {isLow && <Badge tone="warn">{t("Hampir habis", "Running low")}</Badge>}
                     </div>
                     <div className="mt-4 flex items-end justify-between gap-3">
                       <p className="font-display text-[2rem] leading-none tabular">
-                        {fmtQty(m.qty)} <span className="font-sans text-[0.95rem] text-ink-2">{m.unit}</span>
+                        {fmtQty(m.qty)} <span className="font-sans text-[0.95rem] text-ink-2">{optLabel(m.unit, t.lang)}</span>
                       </p>
-                      <p className="text-[0.82rem] text-ink-3">batas aman {fmtQty(m.min_qty)}</p>
+                      <p className="text-[0.82rem] text-ink-3">{t("batas aman ", "safe level ")}{fmtQty(m.min_qty)}</p>
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper-2">
                       <div className={cx("h-full rounded-full transition-all", isLow ? "bg-warn" : "bg-teal")} style={{ width: `${Math.max(3, pct)}%` }} />
@@ -150,30 +155,30 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                       {canUse && (
                         <div className="flex items-center rounded-[12px] border border-line">
-                          <button className="grid h-10 w-10 place-items-center rounded-l-[12px] hover:bg-paper-2 disabled:opacity-40" aria-label={`Kurangi 1 ${m.unit}`} disabled={busyId === m.id || Number(m.qty) <= 0} onClick={() => quick(m, -1)}>
+                          <button className="grid h-10 w-10 place-items-center rounded-l-[12px] hover:bg-paper-2 disabled:opacity-40" aria-label={t(`Kurangi 1 ${optLabel(m.unit, t.lang)}`, `Decrease by 1 ${optLabel(m.unit, t.lang)}`)} disabled={busyId === m.id || Number(m.qty) <= 0} onClick={() => quick(m, -1)}>
                             <Minus size={16} />
                           </button>
-                          <button className="h-10 border-x border-line px-3 text-[0.86rem] font-semibold hover:bg-paper-2" onClick={() => setAdj({ m, mode: "pakai" })} title="Ubah jumlah dengan angka">
-                            {busyId === m.id ? <YarnLoader size={16} /> : "Ubah"}
+                          <button className="h-10 border-x border-line px-3 text-[0.86rem] font-semibold hover:bg-paper-2" onClick={() => setAdj({ m, mode: "pakai" })} title={t("Ubah jumlah dengan angka", "Change quantity with a number")}>
+                            {busyId === m.id ? <YarnLoader size={16} /> : t("Ubah", "Edit")}
                           </button>
-                          <button className="grid h-10 w-10 place-items-center rounded-r-[12px] hover:bg-paper-2" aria-label={`Tambah 1 ${m.unit}`} disabled={busyId === m.id} onClick={() => quick(m, 1)}>
+                          <button className="grid h-10 w-10 place-items-center rounded-r-[12px] hover:bg-paper-2" aria-label={t(`Tambah 1 ${optLabel(m.unit, t.lang)}`, `Increase by 1 ${optLabel(m.unit, t.lang)}`)} disabled={busyId === m.id} onClick={() => quick(m, 1)}>
                             <Plus size={16} />
                           </button>
                         </div>
                       )}
                       {canBuy && (
                         <button className="btn btn-soft btn-sm" onClick={() => setAdj({ m, mode: "beli" })}>
-                          <ShoppingBag size={15} /> Beli
+                          <ShoppingBag size={15} />{t(" Beli", " Buy")}
                         </button>
                       )}
                       <div className="ml-auto flex gap-1">
                         {canManage && (
-                          <button className="btn btn-xs btn-icon btn-ghost" aria-label="Ubah barang" title="Ubah data barang" onClick={() => setEdit(m)}>
+                          <button className="btn btn-xs btn-icon btn-ghost" aria-label={t("Ubah barang", "Edit item")} title={t("Ubah data barang", "Edit item details")} onClick={() => setEdit(m)}>
                             <Pencil size={15} />
                           </button>
                         )}
                         {canManage && (
-                          <button className="btn btn-xs btn-icon text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label="Hapus barang" title="Hapus" onClick={() => remove(m)}>
+                          <button className="btn btn-xs btn-icon text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={t("Hapus barang", "Delete item")} title={t("Hapus", "Delete")} onClick={() => remove(m)}>
                             <Trash2 size={15} />
                           </button>
                         )}
@@ -187,7 +192,7 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
         </>
       )}
 
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Ubah barang" : "Barang baru"} desc="Kolom bertanda * wajib diisi.">
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? t("Ubah barang", "Edit item") : t("Barang baru", "New item")} desc={t("Kolom bertanda * wajib diisi.", "Fields marked * are required.")}>
         {edit && (
           <MaterialForm
             key={edit.id ?? "new"}
@@ -195,13 +200,13 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
             unitOpts={unitOpts}
             onDone={() => {
               setEdit(null);
-              toast("Persediaan tersimpan");
+              toast(t("Persediaan tersimpan", "Inventory saved"));
               router.refresh();
             }}
           />
         )}
       </Modal>
-      <Modal open={!!adj} onClose={() => setAdj(null)} title={adj ? `${adj.m.name}${adj.m.color ? " " + adj.m.color : ""}` : ""} desc={adj ? `Stok sekarang ${fmtQty(adj.m.qty)} ${adj.m.unit}` : ""}>
+      <Modal open={!!adj} onClose={() => setAdj(null)} title={adj ? `${adj.m.name}${adj.m.color ? " " + adj.m.color : ""}` : ""} desc={adj ? t(`Stok sekarang ${fmtQty(adj.m.qty)} ${optLabel(adj.m.unit, t.lang)}`, `Current stock ${fmtQty(adj.m.qty)} ${optLabel(adj.m.unit, t.lang)}`) : ""}>
         {adj && (
           <AdjustForm
             key={adj.m.id + adj.mode}
@@ -222,6 +227,7 @@ export function StockView({ materials, units }: { materials: Material[]; units: 
 }
 
 function MaterialForm({ initial, unitOpts, onDone }: { initial: Partial<Material>; unitOpts: ReturnType<typeof useOptions>; onDone: () => void }) {
+  const t = useT();
   const [kind, setKind] = useState<"bahan" | "alat">(initial.kind ?? "bahan");
   const [unit, setUnit] = useState(initial.unit ?? (kind === "alat" ? "buah" : "gulung"));
   const [busy, setBusy] = useState(false);
@@ -240,55 +246,56 @@ function MaterialForm({ initial, unitOpts, onDone }: { initial: Partial<Material
         onDone();
       }}
     >
-      <Field label="Jenis barang" hint={kind === "bahan" ? "Bahan habis dipakai saat membuat produk." : "Alat dipakai berulang kali, mis. gunting, jarum, atau cetakan."}>
+      <Field label={t("Jenis barang", "Item type")} hint={kind === "bahan" ? t("Bahan habis dipakai saat membuat produk.", "Materials get used up when making products.") : t("Alat dipakai berulang kali, mis. gunting, jarum, atau cetakan.", "Tools are used again and again, e.g. scissors, needles, or moulds.")}>
         <Segmented
-          label="Jenis barang"
+          label={t("Jenis barang", "Item type")}
           className="w-full [&>button]:flex-1"
           value={kind}
           onChange={setKind}
           options={[
-            { value: "bahan", label: <><PackageOpen size={15} /> Bahan</> },
-            { value: "alat", label: <><Wrench size={15} /> Alat</> },
+            { value: "bahan", label: <><PackageOpen size={15} />{t(" Bahan", " Material")}</> },
+            { value: "alat", label: <><Wrench size={15} />{t(" Alat", " Tool")}</> },
           ]}
         />
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Nama barang" required className={kind === "alat" ? "sm:col-span-2" : ""}>
-          <input name="name" className="input" defaultValue={initial.name} maxLength={60} required placeholder={kind === "bahan" ? "Kain katun" : "Gunting kain"} />
+        <Field label={t("Nama barang", "Item name")} required className={kind === "alat" ? "sm:col-span-2" : ""}>
+          <input name="name" className="input" defaultValue={initial.name} maxLength={60} required placeholder={kind === "bahan" ? t("Kain katun", "Cotton fabric") : t("Gunting kain", "Fabric scissors")} />
         </Field>
         {kind === "bahan" ? (
-          <Field label="Warna" hint="Boleh kosong.">
+          <Field label={t("Warna", "Colour")} hint={t("Boleh kosong.", "Optional.")}>
             <input name="color" className="input" defaultValue={initial.color} maxLength={40} placeholder="krem" />
           </Field>
         ) : (
           <input type="hidden" name="color" value={initial.color ?? ""} />
         )}
-        <Field label="Satuan" hint="Tidak ada di daftar? Tambah satuan sendiri.">
-          <OptionSelect value={unit} onChange={setUnit} options={unitOpts.options} onAdd={unitOpts.onAdd} onDelete={unitOpts.onDelete} addLabel="Tambah satuan baru" />
+        <Field label={t("Satuan", "Unit")} hint={t("Tidak ada di daftar? Tambah satuan sendiri.", "Not in the list? Add your own unit.")}>
+          <OptionSelect value={unit} onChange={setUnit} options={unitOpts.options} onAdd={unitOpts.onAdd} onDelete={unitOpts.onDelete} addLabel={t("Tambah satuan baru", "Add a new unit")} />
         </Field>
-        <Field label="Harga per satuan (Rp)" hint="Dipakai untuk menghitung biaya saat kulakan.">
+        <Field label={t("Harga per satuan (Rp)", "Price per unit (Rp)")} hint={t("Dipakai untuk menghitung biaya saat kulakan.", "Used to calculate the cost when restocking.")}>
           <input name="price_per_unit" className="input tabular" inputMode="numeric" defaultValue={initial.price_per_unit || ""} placeholder="15000" />
         </Field>
-        <Field label="Jumlah sekarang" required>
+        <Field label={t("Jumlah sekarang", "Current quantity")} required>
           <input name="qty" className="input tabular" inputMode="decimal" defaultValue={initial.qty ?? 0} required />
         </Field>
-        <Field label="Batas aman" hint="Diberi tanda kalau stok sama atau di bawah angka ini.">
+        <Field label={t("Batas aman", "Safe level")} hint={t("Diberi tanda kalau stok sama atau di bawah angka ini.", "You'll get a warning when stock is at or below this number.")}>
           <input name="min_qty" className="input tabular" inputMode="decimal" defaultValue={initial.min_qty ?? 1} />
         </Field>
       </div>
       {err && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad">{err}</p>}
       <div className="flex justify-end">
-        <button className="btn btn-primary" disabled={busy}>{busy ? <YarnLoader /> : "Simpan"}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? <YarnLoader /> : t("Simpan", "Save")}</button>
       </div>
     </form>
   );
 }
 
 function AdjustForm({ adj, canUse, canBuy, onDone }: { adj: Adjust; canUse: boolean; canBuy: boolean; onDone: (msg: string) => void }) {
+  const t = useT();
   const { m } = adj;
   const modes = [
-    ...(canUse ? [{ value: "pakai" as const, label: "Pakai" }, { value: "tambah" as const, label: "Tambah" }] : []),
-    ...(canBuy ? [{ value: "beli" as const, label: "Beli / kulakan" }] : []),
+    ...(canUse ? [{ value: "pakai" as const, label: t("Pakai", "Use") }, { value: "tambah" as const, label: t("Tambah", "Add") }] : []),
+    ...(canBuy ? [{ value: "beli" as const, label: t("Beli / kulakan", "Buy / restock") }] : []),
   ];
   const [mode, setMode] = useState<Adjust["mode"]>(modes.some((x) => x.value === adj.mode) ? adj.mode : modes[0]?.value ?? "pakai");
   const [amount, setAmount] = useState("1");
@@ -304,18 +311,18 @@ function AdjustForm({ adj, canUse, canBuy, onDone }: { adj: Adjust; canUse: bool
     const r = await adjustMaterial(m.id, mode === "pakai" ? -n : n, mode === "beli", mode === "beli" ? Number(cost) || 0 : undefined);
     setBusy(false);
     if (!r.ok) return setErr(r.error);
-    onDone(mode === "beli" ? "Kulakan tercatat, pengeluaran masuk ke Keuangan" : "Stok diperbarui");
+    onDone(mode === "beli" ? t("Kulakan tercatat, pengeluaran masuk ke Keuangan", "Restock recorded, expense added to Finance") : t("Stok diperbarui", "Stock updated"));
   };
 
   return (
     <div className="grid gap-5">
-      {modes.length > 1 && <Segmented label="Jenis perubahan" className="w-full [&>button]:flex-1" value={mode} onChange={setMode} options={modes} />}
+      {modes.length > 1 && <Segmented label={t("Jenis perubahan", "Type of change")} className="w-full [&>button]:flex-1" value={mode} onChange={setMode} options={modes} />}
       <p className="text-[0.92rem] text-ink-2">
-        {mode === "pakai" && "Kurangi stok karena dipakai membuat produk."}
-        {mode === "tambah" && "Tambah stok tanpa mencatat uang keluar (mis. dapat hadiah atau salah hitung)."}
-        {mode === "beli" && "Tambah stok dan catat uang yang keluar untuk membelinya di Keuangan."}
+        {mode === "pakai" && t("Kurangi stok karena dipakai membuat produk.", "Reduce stock because it was used to make products.")}
+        {mode === "tambah" && t("Tambah stok tanpa mencatat uang keluar (mis. dapat hadiah atau salah hitung).", "Add stock without recording money spent (e.g. a gift or a miscount).")}
+        {mode === "beli" && t("Tambah stok dan catat uang yang keluar untuk membelinya di Keuangan.", "Add stock and record the money spent on it in Finance.")}
       </p>
-      <Field label={`Jumlah (${m.unit})`}>
+      <Field label={t(`Jumlah (${optLabel(m.unit, t.lang)})`, `Quantity (${optLabel(m.unit, t.lang)})`)}>
         <input
           className="input tabular"
           inputMode="decimal"
@@ -329,7 +336,7 @@ function AdjustForm({ adj, canUse, canBuy, onDone }: { adj: Adjust; canUse: bool
         />
       </Field>
       {mode === "beli" && (
-        <Field label="Total uang yang dibayar (Rp)" hint="Terisi otomatis dari harga per satuan. Ubah kalau harganya berbeda.">
+        <Field label={t("Total uang yang dibayar (Rp)", "Total amount paid (Rp)")} hint={t("Terisi otomatis dari harga per satuan. Ubah kalau harganya berbeda.", "Filled in automatically from the price per unit. Change it if the price was different.")}>
           <input
             className="input tabular"
             inputMode="numeric"
@@ -342,12 +349,12 @@ function AdjustForm({ adj, canUse, canBuy, onDone }: { adj: Adjust; canUse: bool
         </Field>
       )}
       <p className="rounded-[14px] bg-paper-2 px-4 py-3 text-[0.95rem]">
-        Stok menjadi <b className="tabular">{fmtQty(after)} {m.unit}</b>
+        {t("Stok menjadi ", "Stock becomes ")}<b className="tabular">{fmtQty(after)} {optLabel(m.unit, t.lang)}</b>
       </p>
       {err && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad">{err}</p>}
       <div className="flex justify-end">
         <button className="btn btn-primary" disabled={busy || n <= 0} onClick={submit}>
-          {busy ? <YarnLoader /> : "Simpan"}
+          {busy ? <YarnLoader /> : t("Simpan", "Save")}
         </button>
       </div>
     </div>

@@ -1,9 +1,11 @@
 "use client";
+import { useT } from "@/components/common/Lang";
+import type { T } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, MousePointerClick, RotateCcw, UserRound, BadgeCheck } from "lucide-react";
-import { NAV, navOf, type StationKey } from "@/components/studio/nav";
+import { navList, navOf, type StationKey } from "@/components/studio/nav";
 import { startDemo } from "@/lib/actions/auth";
 import { YarnLoader, TimeToggle, XmasToggle, SkyClock, cx } from "@/components/ui";
 import { play } from "@/lib/client/sfx";
@@ -11,29 +13,33 @@ import type { Insets, MoveInput } from "@/components/studio/room/Room3D";
 
 const Room3D = dynamic(() => import("@/components/studio/room/Room3D"), {
   ssr: false,
-  loading: () => (
+  loading: () => <RoomLoading />,
+});
+function RoomLoading() {
+  const t = useT();
+  return (
     <div className="absolute inset-0 grid place-items-center">
       <div className="flex flex-col items-center gap-3 text-berry">
         <YarnLoader size={36} />
-        <p className="text-[0.95rem] font-medium text-ink-2">Menata ruang kerja…</p>
+        <p className="text-[0.95rem] font-medium text-ink-2">{t("Menata ruang kerja…", "Arranging the workspace…")}</p>
       </div>
     </div>
-  ),
-});
+  );
+}
 
 /** Contoh singkat apa yang bisa dicoba di tiap benda (data toko contoh "Looma"). */
-const TRY: Record<StationKey, string> = {
-  ringkasan: "Lihat pesanan, tugas, stok, dan uang hari ini dalam satu layar.",
-  pesanan: "Ada 6 pesanan contoh. Coba geser tahapnya atau tempel chat WhatsApp jadi pesanan.",
-  produk: "Rak berisi 6 karya. Coba tambah produk baru, AI bantu menulis deskripsinya.",
-  harga: "Hitung harga Boneka Beruang: bahan, jam kerja, dan untung dihitung otomatis.",
-  persediaan: "Ada bahan yang hampir habis. Coba catat pembelian, otomatis masuk Keuangan.",
-  keuangan: "Riwayat uang setahun penuh. Coba filter 7 hari, 1 bulan, atau 1 tahun.",
-  website: "Ubah website toko dengan seret-lepas, lalu lihat hasilnya di HP dan laptop.",
-  tugas: "Bagi pesanan 20 gantungan kunci ke Sari dan Dimas, lalu lihat rekapnya.",
-  pengguna: "Buat akun karyawan dan centang fitur apa saja yang boleh mereka buka.",
-  pengaturan: "Ubah profil toko, jam kerja, ukuran huruf, dan suara.",
-};
+const TRY = (t: T): Record<StationKey, string> => ({
+  ringkasan: t("Lihat pesanan, tugas, stok, dan uang hari ini dalam satu layar.", "See today's orders, tasks, stock, and money on one screen."),
+  pesanan: t("Ada 6 pesanan contoh. Coba geser tahapnya atau tempel chat WhatsApp jadi pesanan.", "There are 6 sample orders. Try moving their stage or pasting a WhatsApp chat to turn it into an order."),
+  produk: t("Rak berisi 6 karya. Coba tambah produk baru, AI bantu menulis deskripsinya.", "The shelf holds 6 pieces. Try adding a new product; AI helps write the description."),
+  harga: t("Hitung harga Boneka Beruang: bahan, jam kerja, dan untung dihitung otomatis.", "Work out the price of the Teddy Bear: materials, work hours, and profit are calculated automatically."),
+  persediaan: t("Ada bahan yang hampir habis. Coba catat pembelian, otomatis masuk Keuangan.", "Some materials are running low. Try recording a purchase; it goes straight into Finance."),
+  keuangan: t("Riwayat uang setahun penuh. Coba filter 7 hari, 1 bulan, atau 1 tahun.", "A full year of money history. Try filtering 7 days, 1 month, or 1 year."),
+  website: t("Ubah website toko dengan seret-lepas, lalu lihat hasilnya di HP dan laptop.", "Edit the shop website with drag and drop, then see it on phone and laptop."),
+  tugas: t("Bagi pesanan 20 gantungan kunci ke Sari dan Dimas, lalu lihat rekapnya.", "Split an order of 20 keychains between Sari and Dimas, then see the summary."),
+  pengguna: t("Buat akun karyawan dan centang fitur apa saja yang boleh mereka buka.", "Create staff accounts and tick which features they can open."),
+  pengaturan: t("Ubah profil toko, jam kerja, ukuran huruf, dan suara.", "Change the shop profile, working hours, text size, and sound."),
+});
 
 function webglOk() {
   try {
@@ -45,6 +51,7 @@ function webglOk() {
 }
 
 export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
@@ -85,7 +92,7 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
     [focus, wide]
   );
 
-  const item = focus ? navOf(focus) : null;
+  const item = focus ? navOf(focus, t.lang) : null;
 
   return (
     <div
@@ -129,7 +136,7 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
             className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center px-3 lg:top-3"
           >
             <p className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[0.9rem] font-semibold text-ink shadow-[var(--shadow-2)]">
-              <MousePointerClick size={16} className="text-berry" /> Klik benda mana saja untuk mencobanya
+              <MousePointerClick size={16} className="text-berry" />{t(" Klik benda mana saja untuk mencobanya", " Click any object to try it")}
             </p>
           </motion.div>
         )}
@@ -138,10 +145,10 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
       {!focus && (
         <div className="absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-center gap-2 bg-gradient-to-t from-[#2a1830]/55 to-transparent p-4 pt-10">
           <DemoButton next="/studio" as="o" going={going} setGoing={setGoing} className="btn-primary">
-            Masuk ke ruang coba <ArrowRight size={18} />
+            {t("Masuk ke ruang coba ", "Enter the trial room ")}<ArrowRight size={18} />
           </DemoButton>
           <DemoButton next="/studio" as="m" going={going} setGoing={setGoing} className="border border-white/60 bg-white/15 text-white backdrop-blur hover:bg-white/25">
-            <UserRound size={17} /> Coba sebagai karyawan
+            <UserRound size={17} />{t(" Coba sebagai karyawan", " Try as a staff member")}
           </DemoButton>
         </div>
       )}
@@ -172,11 +179,11 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
             {wide && <p className="mt-3 text-[0.98rem] leading-relaxed text-ink-2">{item.what}</p>}
             <p className="mt-3 flex gap-2 rounded-[14px] bg-paper-2 p-3 text-[0.9rem] leading-snug text-ink-2">
               <BadgeCheck size={17} className="mt-0.5 shrink-0 text-teal" />
-              <span>{TRY[item.key]}</span>
+              <span>{TRY(t)[item.key]}</span>
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <DemoButton next={item.href} as="o" going={going} setGoing={setGoing} className="btn-primary flex-1">
-                Coba {item.label} <ArrowRight size={17} />
+                {t("Coba ", "Try ")}{item.label} <ArrowRight size={17} />
               </DemoButton>
               <button
                 className="btn btn-ghost btn-icon"
@@ -184,14 +191,14 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
                   play("close");
                   setFocus(null);
                 }}
-                aria-label="Lihat seluruh ruangan"
-                title="Lihat seluruh ruangan"
+                aria-label={t("Lihat seluruh ruangan", "See the whole room")}
+                title={t("Lihat seluruh ruangan", "See the whole room")}
               >
                 <RotateCcw size={18} />
               </button>
             </div>
             <div className="mt-3 grid grid-cols-9 gap-1">
-              {NAV.filter((n) => n.key !== item.key)
+              {navList(t.lang).filter((n) => n.key !== item.key)
                 .slice(0, 9)
                 .map((n) => (
                   <button
@@ -203,7 +210,7 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
                     className="grid aspect-square w-full place-items-center rounded-[9px] transition-transform hover:scale-110"
                     style={{ background: `${n.accent}1A`, color: n.accent }}
                     title={n.label}
-                    aria-label={`Lihat ${n.label}`}
+                    aria-label={t(`Lihat ${n.label}`, `See ${n.label}`)}
                   >
                     <n.icon size={16} />
                   </button>
@@ -217,8 +224,8 @@ export function HomeRoom({ fallback }: { fallback: React.ReactNode }) {
         <div className="absolute inset-0 z-40 grid place-items-center bg-[#2a1830]/55 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 rounded-[22px] bg-white px-7 py-6 text-center shadow-[var(--shadow-3)]">
             <YarnLoader size={34} className="text-berry" />
-            <p className="font-semibold">Menyiapkan toko contoh untukmu…</p>
-            <p className="max-w-[260px] text-[0.88rem] text-ink-2">Semua data milikmu sendiri, bebas diubah. Ada tombol untuk kembali ke Beranda.</p>
+            <p className="font-semibold">{t("Menyiapkan toko contoh untukmu…", "Setting up a sample shop for you…")}</p>
+            <p className="max-w-[260px] text-[0.88rem] text-ink-2">{t("Semua data milikmu sendiri, bebas diubah. Ada tombol untuk kembali ke Beranda.", "All the data is yours alone, change it freely. There's a button to go back Home.")}</p>
           </div>
         </div>
       )}

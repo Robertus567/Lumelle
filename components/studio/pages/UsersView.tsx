@@ -1,23 +1,25 @@
 "use client";
+import { useT } from "@/components/common/Lang";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, Pencil, Trash2, KeyRound, Eye, EyeOff, Shuffle, ShieldCheck, Phone, ListChecks, Copy, UserRound } from "lucide-react";
 import type { MemberRow } from "@/lib/data";
-import { FEATURE_PERMS, ALL_PERMS, DEFAULT_STAFF_PERMS, normalizePerms, type Perm } from "@/lib/perms";
+import { FEATURE_PERMS, ALL_PERMS, DEFAULT_STAFF_PERMS, normalizePerms, permText, type Perm } from "@/lib/perms";
+import type { Pair } from "@/lib/i18n";
 import { saveMember, deleteMember } from "@/lib/actions/team";
 import { PageHeader, HowTo, Empty, Modal, Field, Badge, Check2, YarnLoader, useToast, useConfirm, cx } from "@/components/ui";
 import { Toggle } from "./ProductsView";
 
 type Draft = { id?: string; name: string; username: string; password: string; title: string; phone: string; perms: Perm[]; active: boolean };
 
-const PRESETS: { label: string; desc: string; perms: Perm[] }[] = [
-  { label: "Pengrajin", desc: "Hanya melihat & menyelesaikan tugas", perms: DEFAULT_STAFF_PERMS },
+const PRESETS: { label: Pair; desc: Pair; perms: Perm[] }[] = [
+  { label: ["Pengrajin", "Maker"], desc: ["Hanya melihat & menyelesaikan tugas", "Only sees & completes tasks"], perms: DEFAULT_STAFF_PERMS },
   {
-    label: "Admin pesanan",
-    desc: "Mengurus pesanan, produk, stok",
+    label: ["Admin pesanan", "Order admin"],
+    desc: ["Mengurus pesanan, produk, stok", "Handles orders, products, stock"],
     perms: ["pesanan.lihat", "pesanan.kelola", "pesanan.bayar", "produk.lihat", "produk.kelola", "persediaan.lihat", "persediaan.pakai", "persediaan.kulakan", "tugas.daftar", "tugas.atur", "website.ubah"],
   },
-  { label: "Wakil pemilik", desc: "Semua fitur", perms: ALL_PERMS },
+  { label: ["Wakil pemilik", "Deputy owner"], desc: ["Semua fitur", "All features"], perms: ALL_PERMS },
 ];
 
 const randomPw = () => {
@@ -26,6 +28,7 @@ const randomPw = () => {
 };
 
 export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; stats: Record<string, { open: number; done: number }>; shopSlug: string }) {
+  const t = useT();
   const [draft, setDraft] = useState<Draft | null>(null);
   const router = useRouter();
   const toast = useToast();
@@ -33,10 +36,10 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
   const total = ALL_PERMS.length;
 
   const remove = async (m: MemberRow) => {
-    if (!(await ask(`Hapus akun ${m.name} (@${m.username})? Dia tidak bisa masuk lagi. Tugas yang belum selesai dilepas, riwayat yang sudah selesai tetap disimpan.`))) return;
+    if (!(await ask(t(`Hapus akun ${m.name} (@${m.username})? Dia tidak bisa masuk lagi. Tugas yang belum selesai dilepas, riwayat yang sudah selesai tetap disimpan.`, `Delete the account ${m.name} (@${m.username})? They will no longer be able to sign in. Unfinished tasks are released; completed history is kept.`)))) return;
     const r = await deleteMember(m.id);
     if (!r.ok) return toast(r.error, "bad");
-    toast("Akun dihapus");
+    toast(t("Akun dihapus", "Account deleted"));
     router.refresh();
   };
 
@@ -45,31 +48,31 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
   return (
     <div className="rise">
       <PageHeader
-        eyebrow="Loker tim"
+        eyebrow={t("Loker tim", "Team locker")}
         accent="#B5653A"
-        title="Kelola Pengguna"
-        desc="Buat akun untuk karyawan atau keluarga yang membantu, lalu centang fitur yang boleh mereka buka."
+        title={t("Kelola Pengguna", "Manage Users")}
+        desc={t("Buat akun untuk karyawan atau keluarga yang membantu, lalu centang fitur yang boleh mereka buka.", "Create accounts for employees or family who help out, then tick the features they may open.")}
         action={
           <button className="btn btn-primary" onClick={add}>
-            <UserPlus size={19} /> Tambah pengguna
+            <UserPlus size={19} />{t(" Tambah pengguna", " Add user")}
           </button>
         }
       />
       <HowTo
         id="pengguna"
         steps={[
-          <>Tekan <b>Tambah pengguna</b>, isi nama, <b>username</b>, dan <b>kata sandi</b>.</>,
-          <>Centang fitur yang boleh dibuka. Fitur yang tidak dicentang <b>tidak muncul</b> di menu dan bendanya <b>terkunci</b> di ruang 3D.</>,
-          <>Berikan username & kata sandi ke orangnya. Mereka masuk lewat halaman <b>Masuk</b> seperti biasa.</>,
+          <>{t("Tekan ", "Press ")}<b>{t("Tambah pengguna", "Add user")}</b>{t(", isi nama, ", ", fill in the name, ")}<b>{t("username", "username")}</b>{t(", dan ", ", and ")}<b>{t("kata sandi", "password")}</b>.</>,
+          <>{t("Centang fitur yang boleh dibuka. Fitur yang tidak dicentang ", "Tick the features they may open. Unticked features ")}<b>{t("tidak muncul", "don't appear")}</b>{t(" di menu dan bendanya ", " in the menu and their objects are ")}<b>{t("terkunci", "locked")}</b>{t(" di ruang 3D.", " in the 3D room.")}</>,
+          <>{t("Berikan username & kata sandi ke orangnya. Mereka masuk lewat halaman ", "Give the username & password to the person. They sign in through the ")}<b>{t("Masuk", "Sign in")}</b>{t(" seperti biasa.", " page as usual.")}</>,
         ]}
       />
       {members.length === 0 ? (
         <Empty
-          title="Belum ada anggota tim"
-          desc="Saat ini hanya kamu yang bisa masuk. Tambahkan akun supaya tim bisa ikut mengerjakan pesanan."
+          title={t("Belum ada anggota tim", "No team members yet")}
+          desc={t("Saat ini hanya kamu yang bisa masuk. Tambahkan akun supaya tim bisa ikut mengerjakan pesanan.", "Right now only you can sign in. Add accounts so your team can help work on orders.")}
           action={
             <button className="btn btn-primary" onClick={add}>
-              <UserPlus size={18} /> Tambah pengguna pertama
+              <UserPlus size={18} />{t(" Tambah pengguna pertama", " Add the first user")}
             </button>
           }
         />
@@ -85,7 +88,7 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
                     <h3 className="truncate font-semibold">{m.name}</h3>
                     <p className="truncate text-[0.9rem] text-ink-2">@{m.username}</p>
                   </div>
-                  {m.active ? <Badge tone="teal">Aktif</Badge> : <Badge tone="warn">Nonaktif</Badge>}
+                  {m.active ? <Badge tone="teal">{t("Aktif", "Active")}</Badge> : <Badge tone="warn">{t("Nonaktif", "Inactive")}</Badge>}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[0.88rem] text-ink-2">
                   {m.title && (
@@ -99,13 +102,13 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
                     </span>
                   )}
                   <span className="flex items-center gap-1.5">
-                    <ListChecks size={14} /> {st.open} tugas berjalan · {st.done} selesai
+                    <ListChecks size={14} /> {st.open}{t(" tugas berjalan · ", " tasks in progress · ")}{st.done}{t(" selesai", " done")}
                   </span>
                 </div>
                 <div className="mt-4">
                   <div className="flex items-center justify-between text-[0.84rem] font-semibold text-ink-2">
                     <span className="flex items-center gap-1.5">
-                      <ShieldCheck size={14} /> Akses
+                      <ShieldCheck size={14} />{t(" Akses", " Access")}
                     </span>
                     <span className="tabular">
                       {m.perms.length}/{total}
@@ -114,17 +117,17 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {FEATURE_PERMS.filter((f) => f.perms.some((p) => m.perms.includes(p.key))).map((f) => (
                       <span key={f.key} className="chip !min-h-[28px] !px-2.5 !text-[0.8rem]">
-                        {f.label}
+                        {permText(f.label, t.lang)}
                       </span>
                     ))}
-                    {m.perms.length === 0 && <span className="text-[0.85rem] text-ink-3">Belum ada fitur yang dibuka</span>}
+                    {m.perms.length === 0 && <span className="text-[0.85rem] text-ink-3">{t("Belum ada fitur yang dibuka", "No features opened yet")}</span>}
                   </div>
                 </div>
                 <div className="mt-auto flex gap-2 pt-5">
                   <button className="btn btn-soft btn-sm flex-1" onClick={() => setDraft({ id: m.id, name: m.name, username: m.username, password: "", title: m.title, phone: m.phone, perms: m.perms, active: m.active })}>
-                    <Pencil size={15} /> Ubah akses
+                    <Pencil size={15} />{t(" Ubah akses", " Edit access")}
                   </button>
-                  <button className="btn btn-sm btn-icon text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={`Hapus ${m.name}`} title="Hapus akun" onClick={() => remove(m)}>
+                  <button className="btn btn-sm btn-icon text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={t(`Hapus ${m.name}`, `Delete ${m.name}`)} title={t("Hapus akun", "Delete account")} onClick={() => remove(m)}>
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -134,7 +137,7 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
         </div>
       )}
 
-      <Modal open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? `Ubah ${draft.name}` : "Pengguna baru"} desc="Kolom bertanda * wajib diisi." wide="xl">
+      <Modal open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? t(`Ubah ${draft.name}`, `Edit ${draft.name}`) : t("Pengguna baru", "New user")} desc={t("Kolom bertanda * wajib diisi.", "Fields marked * are required.")} wide="xl">
         {draft && (
           <MemberForm
             key={draft.id ?? "new"}
@@ -154,6 +157,7 @@ export function UsersView({ members, stats, shopSlug }: { members: MemberRow[]; 
 }
 
 function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: string; onDone: (msg: string) => void }) {
+  const t = useT();
   const [d, setD] = useState(initial);
   const [show, setShow] = useState(!initial.id);
   const [userTouched, setUserTouched] = useState(!!initial.id);
@@ -185,16 +189,16 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
     const r = await saveMember({ id: d.id, name: d.name, username: d.username, password: d.password || undefined, title: d.title, phone: d.phone, perms: d.perms, active: d.active });
     setBusy(false);
     if (!r.ok) return setErr(r.error);
-    onDone(d.id ? "Perubahan tersimpan" : `Akun @${d.username} dibuat. Berikan username & kata sandinya.`);
+    onDone(d.id ? t("Perubahan tersimpan", "Changes saved") : t(`Akun @${d.username} dibuat. Berikan username & kata sandinya.`, `Account @${d.username} created. Give them the username & password.`));
   };
 
   return (
     <div className="grid gap-6 @container lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <section className="grid content-start gap-4">
         <h3 className="flex items-center gap-2 font-semibold">
-          <KeyRound size={17} className="text-berry" /> Data masuk
+          <KeyRound size={17} className="text-berry" />{t(" Data masuk", " Sign-in details")}
         </h3>
-        <Field label="Nama lengkap" required>
+        <Field label={t("Nama lengkap", "Full name")} required>
           <input
             className="input"
             value={d.name}
@@ -206,7 +210,7 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
             }}
           />
         </Field>
-        <Field label="Username" required hint="Huruf kecil, angka, titik, atau garis bawah. Dipakai untuk masuk.">
+        <Field label={t("Username", "Username")} required hint={t("Huruf kecil, angka, titik, atau garis bawah. Dipakai untuk masuk.", "Lowercase letters, numbers, dots, or underscores. Used to sign in.")}>
           <input
             className="input"
             value={d.username}
@@ -219,17 +223,17 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
             }}
           />
         </Field>
-        <Field label={d.id ? "Kata sandi baru" : "Kata sandi"} required={!d.id} hint={d.id ? "Kosongkan kalau tidak ingin mengganti." : "Minimal 8 karakter."}>
+        <Field label={d.id ? t("Kata sandi baru", "New password") : t("Kata sandi", "Password")} required={!d.id} hint={d.id ? t("Kosongkan kalau tidak ingin mengganti.", "Leave empty if you don't want to change it.") : t("Minimal 8 karakter.", "At least 8 characters.")}>
           <div className="flex gap-2">
-            <input className="input" aria-label={d.id ? "Kata sandi baru" : "Kata sandi"} type={show ? "text" : "password"} value={d.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
-            <button type="button" className="btn btn-soft btn-icon shrink-0" onClick={() => setShow((s) => !s)} aria-label={show ? "Sembunyikan" : "Tampilkan"} title={show ? "Sembunyikan" : "Tampilkan"}>
+            <input className="input" aria-label={d.id ? t("Kata sandi baru", "New password") : t("Kata sandi", "Password")} type={show ? "text" : "password"} value={d.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
+            <button type="button" className="btn btn-soft btn-icon shrink-0" onClick={() => setShow((s) => !s)} aria-label={show ? t("Sembunyikan", "Hide") : t("Tampilkan", "Show")} title={show ? t("Sembunyikan", "Hide") : t("Tampilkan", "Show")}>
               {show ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
             <button
               type="button"
               className="btn btn-soft btn-icon shrink-0"
-              title="Buat kata sandi acak"
-              aria-label="Buat kata sandi acak"
+              title={t("Buat kata sandi acak", "Generate a random password")}
+              aria-label={t("Buat kata sandi acak", "Generate a random password")}
               onClick={() => {
                 set("password", randomPw());
                 setShow(true);
@@ -243,39 +247,39 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
           <button
             type="button"
             className="flex items-center gap-2 rounded-[14px] bg-paper-2 px-3.5 py-2.5 text-left text-[0.88rem] text-ink-2 hover:bg-line/60"
-            onClick={() => navigator.clipboard?.writeText(`Username: ${d.username}\nKata sandi: ${d.password}`)}
+            onClick={() => navigator.clipboard?.writeText(t(`Username: ${d.username}\nKata sandi: ${d.password}`, `Username: ${d.username}\nPassword: ${d.password}`))}
           >
-            <Copy size={15} className="shrink-0" /> Salin username & kata sandi untuk dikirim ke orangnya
+            <Copy size={15} className="shrink-0" />{t(" Salin username & kata sandi untuk dikirim ke orangnya", " Copy the username & password to send to them")}
           </button>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Jabatan" hint="Mis. Pengrajin, Admin.">
-            <input className="input" value={d.title} maxLength={40} onChange={(e) => set("title", e.target.value)} placeholder="Pengrajin" />
+          <Field label={t("Jabatan", "Job title")} hint={t("Mis. Pengrajin, Admin.", "E.g. Maker, Admin.")}>
+            <input className="input" value={d.title} maxLength={40} onChange={(e) => set("title", e.target.value)} placeholder={t("Pengrajin", "Maker")} />
           </Field>
-          <Field label="No. HP">
+          <Field label={t("No. HP", "Phone no.")}>
             <input className="input" inputMode="tel" value={d.phone} maxLength={20} onChange={(e) => set("phone", e.target.value)} placeholder="0812…" />
           </Field>
         </div>
-        <Toggle checked={d.active} onChange={(v) => set("active", v)} label={d.active ? "Akun aktif (bisa masuk)" : "Akun nonaktif (tidak bisa masuk)"} />
+        <Toggle checked={d.active} onChange={(v) => set("active", v)} label={d.active ? t("Akun aktif (bisa masuk)", "Account active (can sign in)") : t("Akun nonaktif (tidak bisa masuk)", "Account inactive (cannot sign in)")} />
       </section>
 
       <section className="grid content-start gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold">
-            <ShieldCheck size={17} className="text-teal" /> Fitur yang boleh dibuka
+            <ShieldCheck size={17} className="text-teal" />{t(" Fitur yang boleh dibuka", " Features they may open")}
           </h3>
           <span className="text-[0.86rem] text-ink-3 tabular">
-            {d.perms.length} dari {ALL_PERMS.length} dicentang
+            {d.perms.length}{t(" dari ", " of ")}{ALL_PERMS.length}{t(" dicentang", " ticked")}
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
-            <button key={p.label} type="button" className="chip" title={p.desc} onClick={() => set("perms", normalizePerms(p.perms))}>
-              {p.label}
+            <button key={p.label[0]} type="button" className="chip" title={t.p(p.desc)} onClick={() => set("perms", normalizePerms(p.perms))}>
+              {t.p(p.label)}
             </button>
           ))}
           <button type="button" className="chip" onClick={() => set("perms", [])}>
-            Kosongkan
+            {t("Kosongkan", "Clear")}
           </button>
         </div>
         <div className="scroll-soft grid max-h-[52dvh] gap-3 overflow-y-auto pr-1">
@@ -283,28 +287,28 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
             const on = f.perms.filter((p) => d.perms.includes(p.key)).length;
             return (
               <fieldset key={f.key} className="rounded-[16px] border border-line p-3">
-                <legend className="sr-only">{f.label}</legend>
+                <legend className="sr-only">{permText(f.label, t.lang)}</legend>
                 <div className="flex items-start justify-between gap-2 px-2 pb-1">
                   <div>
-                    <p className="font-semibold">{f.label}</p>
-                    <p className="text-[0.84rem] text-ink-3">{f.desc}</p>
+                    <p className="font-semibold">{permText(f.label, t.lang)}</p>
+                    <p className="text-[0.84rem] text-ink-3">{permText(f.desc, t.lang)}</p>
                   </div>
                   <button
                     type="button"
                     className="shrink-0 text-[0.84rem] font-semibold text-iris hover:underline"
                     onClick={() => (on === f.perms.length ? f.perms.forEach((p) => toggle(p.key, false)) : set("perms", normalizePerms([...d.perms, ...f.perms.map((p) => p.key)])))}
                   >
-                    {on === f.perms.length ? "Lepas semua" : "Centang semua"}
+                    {on === f.perms.length ? t("Lepas semua", "Untick all") : t("Centang semua", "Tick all")}
                   </button>
                 </div>
                 {f.perms.map((p) => (
-                  <Check2 key={p.key} checked={d.perms.includes(p.key)} onChange={(v) => toggle(p.key, v)} label={p.label} hint={p.hint} />
+                  <Check2 key={p.key} checked={d.perms.includes(p.key)} onChange={(v) => toggle(p.key, v)} label={permText(p.label, t.lang)} hint={p.hint && permText(p.hint, t.lang)} />
                 ))}
               </fieldset>
             );
           })}
           <p className="rounded-[14px] bg-paper-2 px-3.5 py-3 text-[0.86rem] text-ink-2">
-            Ringkasan & Pengaturan akun (ganti kata sandi, ukuran huruf) selalu bisa dibuka. <b>Kelola Pengguna</b> hanya untuk pemilik toko.
+            {t("Ringkasan & Pengaturan akun (ganti kata sandi, ukuran huruf) selalu bisa dibuka. ", "Overview & Account settings (change password, text size) are always available. ")}<b>{t("Kelola Pengguna", "Manage Users")}</b>{t(" hanya untuk pemilik toko.", " is only for the shop owner.")}
           </p>
         </div>
       </section>
@@ -312,7 +316,7 @@ function MemberForm({ initial, shopSlug, onDone }: { initial: Draft; shopSlug: s
       {err && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad lg:col-span-2">{err}</p>}
       <div className="flex justify-end gap-3 lg:col-span-2">
         <button className="btn btn-primary" disabled={busy || d.name.trim().length < 2 || d.username.length < 3 || (!d.id && d.password.length < 8)} onClick={submit}>
-          {busy ? <YarnLoader /> : d.id ? "Simpan perubahan" : "Buat akun"}
+          {busy ? <YarnLoader /> : d.id ? t("Simpan perubahan", "Save changes") : t("Buat akun", "Create account")}
         </button>
       </div>
     </div>

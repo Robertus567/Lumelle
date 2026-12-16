@@ -1,4 +1,5 @@
 "use client";
+import { useLang } from "@/components/common/Lang";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -26,12 +27,9 @@ function pathClear(ax: number, az: number, bx: number, bz: number) {
 }
 
 type State = "walk" | "idle" | "pet" | "held" | "place";
-const LINES = {
-  hover: "Kiko · ketuk untuk elus, tahan untuk gendong",
-  pet: "Kiko senang! ♥",
-  held: "Usap Kiko untuk mengelus · lepas untuk turunkan",
-  heldJoy: "Hehe, geli! ♥",
-  near: "Kiko",
+const LINES_BY = {
+  id: { hover: "Kiko · ketuk untuk elus, tahan untuk gendong", pet: "Kiko senang! ♥", held: "Usap Kiko untuk mengelus · lepas untuk turunkan", heldJoy: "Hehe, geli! ♥", near: "Kiko" },
+  en: { hover: "Kiko · tap to pet, hold to pick up", pet: "Kiko is happy! ♥", held: "Stroke Kiko to pet · let go to put down", heldJoy: "Hehe, that tickles! ♥", near: "Kiko" },
 };
 const SCALE = 1.25;
 const HELD_DIST = 1.55;
@@ -50,6 +48,7 @@ function heartShape() {
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export function Fox({ mode, label, enabled = true }: { mode: "lihat" | "jalan"; label: React.RefObject<HTMLDivElement | null>; enabled?: boolean }) {
+  const LINES = LINES_BY[useLang()];
   const xmas = useXmas();
   const root = useRef<THREE.Group>(null);
   const bodyG = useRef<THREE.Group>(null);

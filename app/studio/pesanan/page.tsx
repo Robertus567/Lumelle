@@ -1,10 +1,11 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { getOrders, getProducts, getMaterials, getRecipes } from "@/lib/data";
 import { schedule, weeklyCapacity } from "@/lib/capacity";
 import { OrdersView } from "@/components/studio/pages/OrdersView";
 
-export const metadata = { title: "Pesanan" };
+export const generateMetadata = titled("Pesanan", "Orders");
 
 export default async function Pesanan() {
   const actor = await requirePage("pesanan.lihat");

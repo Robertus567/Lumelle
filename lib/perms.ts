@@ -108,6 +108,56 @@ export const FEATURE_PERMS: FeatureDef[] = [
   },
 ];
 
+/** Teks bahasa Inggris untuk label, deskripsi, dan petunjuk hak akses. */
+const PERM_EN: Record<string, string> = {
+  "Pesanan": "Orders",
+  "Daftar pesanan dari website, chat, dan catatan manual.": "Orders from your website, chats, and manual notes.",
+  "Melihat daftar pesanan": "View the order list",
+  "Menambah, mengubah, dan memindah tahap pesanan": "Add, edit, and move orders between stages",
+  "Melihat harga pesanan dan menandai lunas": "See order prices and mark them paid",
+  "Tanda lunas otomatis tercatat di Keuangan": "Marking paid is recorded in Finance automatically",
+  "Menghapus pesanan": "Delete orders",
+  "Produk": "Products",
+  "Katalog karya yang tampil di website toko.": "The catalogue of works shown on the shop website.",
+  "Melihat katalog produk": "View the product catalogue",
+  "Menambah dan mengubah produk (termasuk isi otomatis AI)": "Add and edit products (including AI autofill)",
+  "Menghapus produk": "Delete products",
+  "Melihat harga pokok (modal) produk": "See product cost prices",
+  "Harga Adil": "Fair Price",
+  "Kalkulator harga jual dari bahan, waktu kerja, dan untung.": "Selling-price calculator from materials, work time, and profit.",
+  "Memakai kalkulator Harga Adil": "Use the Fair Price calculator",
+  "Menyimpan hasil hitungan ke produk": "Save calculation results to products",
+  "Persediaan": "Inventory",
+  "Stok bahan dan alat kerja.": "Stock of materials and tools.",
+  "Melihat stok bahan dan alat": "View material and tool stock",
+  "Mengurangi atau menambah jumlah stok": "Decrease or increase stock amounts",
+  "Misal setelah memakai 2 meter kain": "For example after using 2 metres of fabric",
+  "Menambah, mengubah, dan menghapus barang": "Add, edit, and delete items",
+  "Mencatat kulakan (otomatis jadi pengeluaran)": "Record restocks (automatically become expenses)",
+  "Keuangan": "Finance",
+  "Uang masuk dan keluar beserta grafiknya.": "Money in and out, with charts.",
+  "Melihat laporan uang masuk dan keluar": "View money in and out reports",
+  "Mencatat dan menghapus transaksi": "Record and delete transactions",
+  "Website Toko": "Shop Website",
+  "Halaman toko online milikmu.": "Your online shop pages.",
+  "Mengubah tampilan website di editor": "Change the website in the editor",
+  "Menerbitkan, menyembunyikan, dan mengganti alamat website": "Publish, hide, and change the website address",
+  "Tim & Tugas": "Team & Tasks",
+  "Pembagian pesanan untuk dikerjakan tim.": "Splitting orders for the team to work on.",
+  "Melihat tugas sendiri dan menandai selesai": "See own tasks and mark them done",
+  "Membagi tugas ke tim dan melihat riwayat kerja semua orang": "Assign tasks to the team and see everyone's work history",
+  "Seperti wakil pemilik": "Like a deputy owner",
+  "Pengaturan": "Settings",
+  "Profil toko dan jam kerja.": "Shop profile and working hours.",
+  "Mengubah profil toko, kontak, dan jam kerja": "Change shop profile, contacts, and working hours"
+};
+
+/** Terjemahkan teks hak akses (label/desc/hint) sesuai bahasa. */
+export function permText(s: string | undefined, lang: "id" | "en"): string {
+  if (!s) return "";
+  return lang === "en" ? PERM_EN[s] ?? s : s;
+}
+
 export const ALL_PERMS: Perm[] = FEATURE_PERMS.flatMap((f) => f.perms.map((p) => p.key));
 
 export const DEFAULT_STAFF_PERMS: Perm[] = [

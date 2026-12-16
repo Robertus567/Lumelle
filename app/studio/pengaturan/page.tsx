@@ -1,9 +1,10 @@
+import { titled } from "@/lib/i18n-server";
 import { requireActor, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { aiUsageToday, aiEnabled } from "@/lib/gemini";
 import { SettingsView } from "@/components/studio/pages/SettingsView";
 
-export const metadata = { title: "Pengaturan" };
+export const generateMetadata = titled("Pengaturan", "Settings");
 
 export default async function Pengaturan() {
   const actor = await requireActor();

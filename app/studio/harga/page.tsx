@@ -1,9 +1,10 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { getProducts, getOptions, getMaterials, getRecipes } from "@/lib/data";
 import { PricingView } from "@/components/studio/pages/PricingView";
 
-export const metadata = { title: "Harga Adil" };
+export const generateMetadata = titled("Harga Adil", "Fair Price");
 
 export default async function Harga({ searchParams }: { searchParams: Promise<{ produk?: string }> }) {
   const actor = await requirePage("harga.pakai");

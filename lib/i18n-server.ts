@@ -12,3 +12,11 @@ export async function getLang(): Promise<Lang> {
 export async function getT() {
   return makeT(await getLang());
 }
+
+/** generateMetadata dwibahasa untuk halaman: export const generateMetadata = titled("Judul", "Title"). */
+export function titled(id: string, en: string, desc?: [string, string]) {
+  return async () => {
+    const lang = await getLang();
+    return { title: lang === "en" ? en : id, ...(desc ? { description: lang === "en" ? desc[1] : desc[0] } : {}) };
+  };
+}

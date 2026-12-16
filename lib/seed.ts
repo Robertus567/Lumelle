@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
-import { defaultSite, makeBlock } from "./blocks";
+import { defaultNav, defaultSite, makeBlock } from "./blocks";
+import type { Lang } from "./i18n";
 import { isoDate } from "./format";
 
 type Query = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
@@ -144,33 +145,40 @@ export async function seedDemo(query: Query, reset = false) {
  */
 export async function seedKaitKasih(
   query: Query,
-  o: { hash: string; email: string; slug: string; published: boolean; suffix: string }
+  o: { hash: string; email: string; slug: string; published: boolean; suffix: string; lang?: Lang }
 ) {
+  const en = o.lang === "en";
+  const L = (idText: string, enText: string) => (en ? enText : idText);
 
-  const rinaSite = [
+  const lang: Lang = en ? "en" : "id";
+  const rinaBlocks = [
     makeBlock("hero", {
-      eyebrow: "Rumah rajut kecil di Tembalang",
-      title: "Rajutan tangan yang dibuat pelan-pelan, untuk dipeluk lama.",
-      subtitle: "Boneka, tas, dan aksesori crochet bertema laut. Semua dirajut sendiri, bisa custom warna dan ukuran.",
-      cta: "Lihat karya",
-    }),
+      eyebrow: L("Rumah rajut kecil di Tembalang", "A little crochet house in Tembalang"),
+      title: L("Rajutan tangan yang dibuat pelan-pelan, untuk dipeluk lama.", "Hand-crocheted slowly, made to be hugged for years."),
+      subtitle: L("Boneka, tas, dan aksesori crochet bertema laut. Semua dirajut sendiri, bisa custom warna dan ukuran.", "Ocean-themed crochet dolls, bags and accessories. All made by hand, with custom colors and sizes."),
+      cta: L("Lihat karya", "See our work"),
+    }, lang),
     makeBlock("about", {
-      title: "Dari sela waktu menidurkan anak",
-      body: "Looma lahir tahun 2019 dari hobi merajut di sela mengurus rumah. Sekarang kami merajut bersama dua tetangga, memakai benang milk cotton yang lembut dan aman untuk anak-anak.",
+      title: L("Dari sela waktu menidurkan anak", "Made between bedtime stories"),
+      body: L("Looma lahir tahun 2019 dari hobi merajut di sela mengurus rumah. Sekarang kami merajut bersama dua tetangga, memakai benang milk cotton yang lembut dan aman untuk anak-anak.", "Looma started in 2019 as a crochet hobby squeezed in between housework. Today we crochet together with two neighbours, using soft milk cotton yarn that is safe for children."),
       since: "2019",
-    }),
-    makeBlock("catalog"),
-    makeBlock("process"),
-    makeBlock("testimonials"),
-    makeBlock("faq"),
-    makeBlock("order"),
-    makeBlock("contact"),
+    }, lang),
+    makeBlock("catalog", undefined, lang),
+    makeBlock("process", undefined, lang),
+    makeBlock("testimonials", undefined, lang),
+    makeBlock("faq", undefined, lang),
+    makeBlock("order", undefined, lang),
+    makeBlock("contact", undefined, lang),
   ];
+  const rinaSite = {
+    nav: makeBlock("navbar", { items: defaultNav(rinaBlocks, lang) }, lang),
+    pages: [{ id: "home", name: L("Beranda", "Home"), path: "", desc: "", blocks: rinaBlocks }],
+  };
 
   const { uid: rinaUid, sid: rina } = await mkShop(query, o.hash, o.email, "Rina Kartika", {
     name: "Looma",
     slug: o.slug,
-    tagline: "Boneka & tas crochet bertema laut, dirajut tangan di Semarang",
+    tagline: L("Boneka & tas crochet bertema laut, dirajut tangan di Semarang", "Ocean-themed crochet dolls & bags, handmade in Semarang"),
     city: "Semarang",
     whatsapp: "081200000000",
     instagram: "looma.demo",
@@ -182,12 +190,12 @@ export async function seedKaitKasih(
     site: rinaSite,
   });
   const products: [string, string, string, string, string, number, number, number, number, boolean][] = [
-    ["Boneka Beruang Madu", "boneka", "Beruang rajut setinggi 25 cm dari benang milk cotton yang lembut. Aman dipeluk anak dan nyaman jadi teman tidur.", "cokelat, krem", "amigurumi, hadiah anak, beruang", 145000, 128000, 8, 2, false],
-    ["Tote Bag Ombak", "tas", "Tas jinjing motif ombak dengan lapisan kain di dalam. Muat laptop 13 inci dan cukup kuat untuk belanja harian.", "biru laut, putih", "tas rajut, tote, motif laut", 185000, 171000, 12, 1, true],
-    ["Gantungan Kunci Gurita", "gantungan", "Gurita mungil 7 cm dengan ring besi anti karat. Cocok untuk suvenir acara dan oleh-oleh.", "oranye, pink, tosca", "suvenir, gantungan kunci, gurita", 25000, 21500, 1.2, 14, false],
-    ["Tatakan Gelas Kerang (isi 4)", "tatakan", "Empat tatakan gelas berbentuk kerang. Menyerap air dengan baik dan mudah dicuci.", "krem, salem", "tatakan, dapur, kerang", 40000, 33000, 2, 6, false],
-    ["Bucket Hat Nelayan", "topi", "Topi bucket rajut dengan pinggiran kaku. Bisa custom ukuran lingkar kepala.", "hijau mint, krem", "topi rajut, bucket hat", 120000, 102000, 7, 0, true],
-    ["Buket Tulip Rajut", "bunga", "Lima tangkai tulip rajut yang tidak layu. Pilihan hadiah wisuda dan ulang tahun.", "merah muda, kuning", "buket, wisuda, hadiah", 95000, 84000, 5, 3, false],
+    [L("Boneka Beruang Madu", "Honey Bear Doll"), "boneka", L("Beruang rajut setinggi 25 cm dari benang milk cotton yang lembut. Aman dipeluk anak dan nyaman jadi teman tidur.", "A 25 cm crochet bear made from soft milk cotton yarn. Safe for kids to hug and a cosy bedtime friend."), L("cokelat, krem", "brown, cream"), L("amigurumi, hadiah anak, beruang", "amigurumi, kids gift, bear"), 145000, 128000, 8, 2, false],
+    [L("Tote Bag Ombak", "Wave Tote Bag"), "tas", L("Tas jinjing motif ombak dengan lapisan kain di dalam. Muat laptop 13 inci dan cukup kuat untuk belanja harian.", "A wave-pattern tote with a fabric lining. Fits a 13-inch laptop and is sturdy enough for daily shopping."), L("biru laut, putih", "navy, white"), L("tas rajut, tote, motif laut", "crochet bag, tote, ocean pattern"), 185000, 171000, 12, 1, true],
+    [L("Gantungan Kunci Gurita", "Octopus Keychain"), "gantungan", L("Gurita mungil 7 cm dengan ring besi anti karat. Cocok untuk suvenir acara dan oleh-oleh.", "A tiny 7 cm octopus with a rust-proof ring. Great as event favours and souvenirs."), L("oranye, pink, tosca", "orange, pink, teal"), L("suvenir, gantungan kunci, gurita", "souvenir, keychain, octopus"), 25000, 21500, 1.2, 14, false],
+    [L("Tatakan Gelas Kerang (isi 4)", "Seashell Coasters (set of 4)"), "tatakan", L("Empat tatakan gelas berbentuk kerang. Menyerap air dengan baik dan mudah dicuci.", "Four seashell-shaped coasters. Absorbent and easy to wash."), L("krem, salem", "cream, salmon"), L("tatakan, dapur, kerang", "coaster, kitchen, seashell"), 40000, 33000, 2, 6, false],
+    [L("Bucket Hat Nelayan", "Fisherman Bucket Hat"), "topi", L("Topi bucket rajut dengan pinggiran kaku. Bisa custom ukuran lingkar kepala.", "A crochet bucket hat with a firm brim. Head size can be customised."), L("hijau mint, krem", "mint green, cream"), L("topi rajut, bucket hat", "crochet hat, bucket hat"), 120000, 102000, 7, 0, true],
+    [L("Buket Tulip Rajut", "Crochet Tulip Bouquet"), "bunga", L("Lima tangkai tulip rajut yang tidak layu. Pilihan hadiah wisuda dan ulang tahun.", "Five crochet tulips that never wilt. A lovely graduation or birthday gift."), L("merah muda, kuning", "pink, yellow"), L("buket, wisuda, hadiah", "bouquet, graduation, gift"), 95000, 84000, 5, 3, false],
   ];
   const pid: string[] = [];
   for (const p of products) {
@@ -200,12 +208,12 @@ export async function seedKaitKasih(
     );
   }
   const orders: [string, string, string, string, number, number, number, number | null, string, string, boolean][] = [
-    ["Sinta", "0812xxxx (WA)", "Boneka Beruang Madu warna krem", "Untuk kado ulang tahun anak, tambahkan pita merah di leher.", 1, 145000, 8, 3, "dikerjakan", "web", true],
-    ["Bagus", "@bagus.ig", "Tote Bag Ombak navy", "Minta lapisan dalam warna kuning.", 1, 185000, 12, 9, "baru", "chat", false],
-    ["Kantor Notaris Wulan", "0813xxxx (WA)", "Gantungan Kunci Gurita", "Suvenir ulang tahun kantor, warna tosca semua.", 20, 460000, 24, 12, "baru", "manual", false],
-    ["Maya", "0857xxxx (WA)", "Buket Tulip Rajut", "Untuk wisuda, 5 tangkai merah muda.", 1, 95000, 5, 1, "siap", "web", true],
-    ["Rudi", "0821xxxx (WA)", "Bucket Hat Nelayan", "Lingkar kepala 58 cm, warna mint.", 1, 120000, 7, -6, "selesai", "web", true],
-    ["Lia", "0819xxxx (WA)", "Tatakan Gelas Kerang", "2 set, warna salem.", 2, 80000, 4, -12, "selesai", "manual", true],
+    ["Sinta", "0812xxxx (WA)", L("Boneka Beruang Madu warna krem", "Honey Bear Doll in cream"), L("Untuk kado ulang tahun anak, tambahkan pita merah di leher.", "A birthday gift for a child, please add a red ribbon around the neck."), 1, 145000, 8, 3, "dikerjakan", "web", true],
+    ["Bagus", "@bagus.ig", L("Tote Bag Ombak navy", "Wave Tote Bag in navy"), L("Minta lapisan dalam warna kuning.", "Would like a yellow inner lining."), 1, 185000, 12, 9, "baru", "chat", false],
+    [L("Kantor Notaris Wulan", "Wulan Notary Office"), "0813xxxx (WA)", L("Gantungan Kunci Gurita", "Octopus Keychain"), L("Suvenir ulang tahun kantor, warna tosca semua.", "Office anniversary souvenirs, all in teal."), 20, 460000, 24, 12, "baru", "manual", false],
+    ["Maya", "0857xxxx (WA)", L("Buket Tulip Rajut", "Crochet Tulip Bouquet"), L("Untuk wisuda, 5 tangkai merah muda.", "For a graduation, 5 pink stems."), 1, 95000, 5, 1, "siap", "web", true],
+    ["Rudi", "0821xxxx (WA)", L("Bucket Hat Nelayan", "Fisherman Bucket Hat"), L("Lingkar kepala 58 cm, warna mint.", "Head size 58 cm, mint color."), 1, 120000, 7, -6, "selesai", "web", true],
+    ["Lia", "0819xxxx (WA)", L("Tatakan Gelas Kerang", "Seashell Coasters"), L("2 set, warna salem.", "2 sets, salmon color."), 2, 80000, 4, -12, "selesai", "manual", true],
   ];
   const oid: string[] = [];
   for (const o of orders) {
@@ -224,17 +232,18 @@ export async function seedKaitKasih(
     }
   }
 
+  const PACK = L("pak", "pack");
   const materials: [string, string, string, number, number, number, string][] = [
-    ["Milk cotton", "Biru laut", "gulung", 6, 3, 15000, "bahan"],
-    ["Milk cotton", "Krem", "gulung", 2, 3, 15000, "bahan"],
-    ["Milk cotton", "Tosca", "gulung", 9, 4, 15000, "bahan"],
-    ["Dakron isian", "Putih", "kg", 0.6, 0.5, 38000, "bahan"],
-    ["Mata boneka 10 mm", "Hitam", "pasang", 30, 10, 1000, "bahan"],
-    ["Ring gantungan kunci", "Perak", "pcs", 8, 20, 700, "bahan"],
-    ["Kotak kemasan kraft", "Cokelat", "pak", 3, 2, 18000, "bahan"],
-    ["Hakpen (jarum rajut) 3 mm", "", "buah", 4, 2, 12000, "alat"],
-    ["Gunting benang", "", "buah", 2, 1, 15000, "alat"],
-    ["Penanda tusukan", "Warna-warni", "set", 1, 1, 10000, "alat"],
+    ["Milk cotton", L("Biru laut", "Navy"), "gulung", 6, 3, 15000, "bahan"],
+    ["Milk cotton", L("Krem", "Cream"), "gulung", 2, 3, 15000, "bahan"],
+    ["Milk cotton", L("Tosca", "Teal"), "gulung", 9, 4, 15000, "bahan"],
+    [L("Dakron isian", "Polyester stuffing"), L("Putih", "White"), "kg", 0.6, 0.5, 38000, "bahan"],
+    [L("Mata boneka 10 mm", "Safety eyes 10 mm"), L("Hitam", "Black"), "pasang", 30, 10, 1000, "bahan"],
+    [L("Ring gantungan kunci", "Keychain ring"), L("Perak", "Silver"), "pcs", 8, 20, 700, "bahan"],
+    [L("Kotak kemasan kraft", "Kraft gift box"), L("Cokelat", "Brown"), PACK, 3, 2, 18000, "bahan"],
+    [L("Hakpen (jarum rajut) 3 mm", "Crochet hook 3 mm"), "", "buah", 4, 2, 12000, "alat"],
+    [L("Gunting benang", "Yarn scissors"), "", "buah", 2, 1, 15000, "alat"],
+    [L("Penanda tusukan", "Stitch markers"), L("Warna-warni", "Assorted colors"), "set", 1, 1, 10000, "alat"],
   ];
   const mid: string[] = [];
   for (const m of materials) {
@@ -257,17 +266,17 @@ export async function seedKaitKasih(
   for (const [pi, rows] of recipes)
     for (const [mi, qty] of rows)
       await query("insert into product_materials (product_id, material_id, qty) values ($1,$2,$3)", [pid[pi], mid[mi], qty]);
-  await query(`insert into shop_options (shop_id, kind, name) values ($1,'satuan','pak'), ($1,'kategori','gantungan tas')`, [rina]);
+  await query(`insert into shop_options (shop_id, kind, name) values ($1,'satuan',$2), ($1,'kategori',$3)`, [rina, PACK, L("gantungan tas", "bag charms")]);
 
   // Riwayat keuangan setahun (fiktif) supaya grafik & filter bisa dicoba.
   const tx: [string, number, string, number, string][] = [
-    ["masuk", 290000, "Bazar UMKM kampus", -18, "Bazar"],
-    ["masuk", 435000, "Titip jual toko oleh-oleh", -25, "Titip jual"],
-    ["keluar", 150000, "Kulakan milk cotton 10 gulung", -20, "Bahan & alat"],
-    ["keluar", 38000, "Dakron 1 kg", -14, "Bahan & alat"],
-    ["keluar", 25000, "Plastik kemasan & label", -9, "Kemasan"],
-    ["keluar", 18000, "Ongkir bahan dari Solo", -5, "Ongkos kirim"],
-    ["masuk", 60000, "DP Tote Bag — Bagus", -1, "Uang muka (DP)"],
+    ["masuk", 290000, L("Bazar UMKM kampus", "Campus small-business bazaar"), -18, "Bazar"],
+    ["masuk", 435000, L("Titip jual toko oleh-oleh", "Consignment at a souvenir shop"), -25, "Titip jual"],
+    ["keluar", 150000, L("Kulakan milk cotton 10 gulung", "Restock milk cotton, 10 skeins"), -20, "Bahan & alat"],
+    ["keluar", 38000, L("Dakron 1 kg", "Polyester stuffing 1 kg"), -14, "Bahan & alat"],
+    ["keluar", 25000, L("Plastik kemasan & label", "Packaging bags & labels"), -9, "Kemasan"],
+    ["keluar", 18000, L("Ongkir bahan dari Solo", "Shipping for materials from Solo"), -5, "Ongkos kirim"],
+    ["masuk", 60000, L("DP Tote Bag — Bagus", "Tote Bag down payment — Bagus"), -1, "Uang muka (DP)"],
   ];
   const seedRand = (n: number) => {
     const x = Math.sin(n * 9301 + 49297) * 233280;
@@ -275,11 +284,11 @@ export async function seedKaitKasih(
   };
   for (let m = 1; m <= 11; m++) {
     const base = -m * 30;
-    tx.push(["masuk", 300000 + Math.round(seedRand(m) * 9) * 50000, "Penjualan bulanan (rekap)", base - 3, "Penjualan"]);
-    tx.push(["masuk", 80000 + Math.round(seedRand(m + 50) * 6) * 20000, "Pesanan custom", base - 12, "Penjualan"]);
-    tx.push(["keluar", 120000 + Math.round(seedRand(m + 99) * 5) * 30000, "Kulakan benang", base - 6, "Bahan & alat"]);
-    tx.push(["keluar", 20000 + Math.round(seedRand(m + 7) * 4) * 5000, "Kemasan & label", base - 15, "Kemasan"]);
-    if (m % 3 === 0) tx.push(["keluar", 150000, "Upah bantu merajut", base - 20, "Gaji & upah"]);
+    tx.push(["masuk", 300000 + Math.round(seedRand(m) * 9) * 50000, L("Penjualan bulanan (rekap)", "Monthly sales (summary)"), base - 3, "Penjualan"]);
+    tx.push(["masuk", 80000 + Math.round(seedRand(m + 50) * 6) * 20000, L("Pesanan custom", "Custom orders"), base - 12, "Penjualan"]);
+    tx.push(["keluar", 120000 + Math.round(seedRand(m + 99) * 5) * 30000, L("Kulakan benang", "Yarn restock"), base - 6, "Bahan & alat"]);
+    tx.push(["keluar", 20000 + Math.round(seedRand(m + 7) * 4) * 5000, L("Kemasan & label", "Packaging & labels"), base - 15, "Kemasan"]);
+    if (m % 3 === 0) tx.push(["keluar", 150000, L("Upah bantu merajut", "Crochet helper wages"), base - 20, "Gaji & upah"]);
   }
   for (const t of tx) {
     await query(`insert into transactions (id, shop_id, kind, amount, note, tx_date, category) values ($1,$2,$3,$4,$5,$6,$7)`, [
@@ -298,8 +307,8 @@ export async function seedKaitKasih(
   const dimas = id();
   await query(
     `insert into members (id, shop_id, name, username, password_hash, title, phone, perms) values
-     ($1,$3,'Sari Wulandari','sari.' || $7::text,$4,'Perajut','081200000011',$5::text::jsonb),
-     ($2,$3,'Dimas Pratama','dimas.' || $7::text,$4,'Admin pesanan','081200000012',$6::text::jsonb)`,
+     ($1,$3,'Sari Wulandari','sari.' || $7::text,$4,$8,'081200000011',$5::text::jsonb),
+     ($2,$3,'Dimas Pratama','dimas.' || $7::text,$4,$9,'081200000012',$6::text::jsonb)`,
     [
       sari,
       dimas,
@@ -308,12 +317,14 @@ export async function seedKaitKasih(
       JSON.stringify(["pesanan.lihat", "produk.lihat", "persediaan.lihat", "persediaan.pakai", "tugas.daftar"]),
       JSON.stringify(["pesanan.lihat", "pesanan.kelola", "pesanan.bayar", "produk.lihat", "produk.kelola", "persediaan.lihat", "persediaan.pakai", "persediaan.kulakan", "tugas.daftar", "tugas.atur", "website.ubah"]),
       o.suffix,
+      L("Perajut", "Crocheter"),
+      L("Admin pesanan", "Order admin"),
     ]
   );
   // oid: 0 Sinta beruang (dikerjakan), 1 Bagus tote (baru), 2 Notaris gurita x20 (baru), 3 Maya tulip (siap), 4 Rudi hat (selesai)
   const tasks: [string, string, number, number, string, string, number | null][] = [
-    [oid[0], sari, 1, 3, "proses", "Pita merah di leher, jangan lupa label nama.", null],
-    [oid[2], sari, 8, 10, "todo", "Warna tosca semua. Ring perak ada di lemari.", null],
+    [oid[0], sari, 1, 3, "proses", L("Pita merah di leher, jangan lupa label nama.", "Red ribbon on the neck, don't forget the name tag."), null],
+    [oid[2], sari, 8, 10, "todo", L("Warna tosca semua. Ring perak ada di lemari.", "All in teal. The silver rings are in the cupboard."), null],
     [oid[2], dimas, 6, 10, "todo", "", null],
     [oid[2], "owner", 6, 10, "proses", "", null],
     [oid[3], sari, 1, 1, "selesai", "", -1],

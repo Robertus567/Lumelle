@@ -1,9 +1,10 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getMembers } from "@/lib/data";
 import { UsersView } from "@/components/studio/pages/UsersView";
 
-export const metadata = { title: "Kelola Pengguna" };
+export const generateMetadata = titled("Kelola Pengguna", "Manage Users");
 
 export default async function Pengguna() {
   const actor = await requirePage("owner");

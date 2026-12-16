@@ -1,10 +1,11 @@
+import { titled } from "@/lib/i18n-server";
 import { requirePage, accessOf } from "@/lib/auth";
 import { can } from "@/lib/perms";
 import { getProducts } from "@/lib/data";
 import { sanitizeDoc } from "@/lib/blocks";
 import { SiteEditor } from "@/components/editor/SiteEditor";
 
-export const metadata = { title: "Editor Website" };
+export const generateMetadata = titled("Editor Website", "Website Editor");
 export const dynamic = "force-dynamic";
 
 export default async function Editor() {

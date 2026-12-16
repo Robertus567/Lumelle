@@ -32,3 +32,19 @@ export function mergeOptions(defaults: string[], custom: string[], used: string[
   }
   return out;
 }
+
+/** Terjemahan pilihan bawaan untuk tampilan bahasa Inggris (pilihan buatan sendiri tetap seperti diketik). */
+const OPTION_EN: Record<string, string> = {
+  semua: "all", boneka: "dolls", tas: "bags", dompet: "wallets", gantungan: "keychains", topi: "hats", syal: "scarves", tatakan: "coasters", bunga: "flowers",
+  aksesori: "accessories", pakaian: "clothing", lainnya: "other", gulung: "skein", gram: "gram", pasang: "pair", meter: "meter", lembar: "sheet", botol: "bottle", buah: "piece",
+  bahan: "material", alat: "tool", kemasan: "packaging", "aksesoris": "accessories",
+  penjualan: "sales", "uang muka (dp)": "down payment", "titip jual": "consignment", bazar: "bazaar", "bahan & alat": "materials & tools",
+  "ongkos kirim": "shipping", "gaji & upah": "salaries & wages", "iklan & promosi": "ads & promotion", "listrik & internet": "electricity & internet",
+  pendapatan: "income", pengeluaran: "expense", "kulakan": "restock",
+};
+export function optLabel(v: string, lang: "id" | "en" = "id") {
+  if (lang !== "en") return v;
+  const en = OPTION_EN[String(v ?? "").toLowerCase()];
+  if (!en) return v;
+  return /^[A-Z]/.test(v) ? en.charAt(0).toUpperCase() + en.slice(1) : en;
+}

@@ -1,11 +1,13 @@
 "use client";
+import { useT } from "@/components/common/Lang";
+import type { Pair } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Leaf, Plus, Trash2, Save, HeartHandshake, Clock, ShoppingBasket, CheckCircle2, Package, PackagePlus, Info } from "lucide-react";
 import { computePricing, type CostItem } from "@/lib/pricing";
 import { parseCostText } from "@/lib/parse";
 import { rupiah } from "@/lib/format";
-import { titleCase } from "@/lib/options";
+import { titleCase , optLabel } from "@/lib/options";
 import { aiReadCosts } from "@/lib/actions/ai";
 import { applyPrice } from "@/lib/actions/studio";
 import { PageHeader, HowTo, Field, AiSource, YarnLoader, Badge, OptionSelect, Segmented, useToast, cx, NumInput } from "@/components/ui";
@@ -16,10 +18,19 @@ type P = { id: string; name: string; price: number; hours: number; category: str
 type M = { id: string; name: string; unit: string; price: number };
 type R = { product_id: string; name: string; unit: string; qty: number; unitPrice: number };
 
-const EXAMPLES = [
-  { label: "Boneka", text: "boneka beruang: benang milk cotton 2 gulung @15rb, dakron 200 gram 8rb, mata boneka 2rb, ngerjain 8 jam, jadi 1" },
-  { label: "Gantungan 10 pcs", text: "gantungan kunci 10 pcs: benang 1 gulung 15rb, ring 10 pcs 7rb, kapas 5rb, total kerja 12 jam" },
-  { label: "Lilin aroma 6 pcs", text: "lilin aroma 6 gelas: soy wax 1 kg 60rb, minyak aroma 25rb, sumbu 6 pcs 6rb, gelas 6 pcs 30rb, kerja 3 jam" },
+const EXAMPLES: { label: Pair; text: Pair }[] = [
+  {
+    label: ["Boneka", "Teddy bear"],
+    text: ["boneka beruang: benang milk cotton 2 gulung @15rb, dakron 200 gram 8rb, mata boneka 2rb, ngerjain 8 jam, jadi 1", "teddy bear: milk cotton yarn 2 skeins @15k, stuffing 200 grams 8k, safety eyes 2k, 8 hours work, makes 1"],
+  },
+  {
+    label: ["Gantungan 10 pcs", "Keychains ×10"],
+    text: ["gantungan kunci 10 pcs: benang 1 gulung 15rb, ring 10 pcs 7rb, kapas 5rb, total kerja 12 jam", "keychains: yarn 1 skein 15k, rings 10 pcs 7k, stuffing 5k, 12 hours total, makes 10"],
+  },
+  {
+    label: ["Lilin aroma 6 pcs", "Scented candles ×6"],
+    text: ["lilin aroma 6 gelas: soy wax 1 kg 60rb, minyak aroma 25rb, sumbu 6 pcs 6rb, gelas 6 pcs 30rb, kerja 3 jam", "scented candles: soy wax 1 kg 60k, fragrance oil 25k, wicks 6 pcs 6k, glass jars 6 pcs 30k, 3 hours, makes 6"],
+  },
 ];
 
 const num = (v: string) => Number(v.replace(",", ".").replace(/[^0-9.]/g, "")) || 0;
@@ -39,6 +50,7 @@ export function PricingView({
   recipes?: R[];
   initialProduct: string;
 }) {
+  const t = useT();
   const access = useAccess();
   const canApply = access.can("harga.terapkan");
   const opts = useOptions("kategori", categories);
@@ -87,7 +99,7 @@ export function PricingView({
       setSrc({ source: res.source, note: res.note });
     } catch {
       apply(parseCostText(text));
-      setSrc({ source: "hemat", note: "AI tidak bisa dihubungi, jadi dibaca dengan aturan sederhana." });
+      setSrc({ source: "hemat", note: t("AI tidak bisa dihubungi, jadi dibaca dengan aturan sederhana.", "AI couldn't be reached, so it was read with simple rules.") });
     }
     setReading(false);
   };
@@ -129,7 +141,7 @@ export function PricingView({
     );
     setSaving(false);
     if (!res.ok) return toast(res.error, "bad");
-    toast(target === "lama" ? "Harga produk diperbarui" : "Produk baru tersimpan di Produk");
+    toast(target === "lama" ? t("Harga produk diperbarui", "Product price updated") : t("Produk baru tersimpan di Produk", "New product saved in Products"));
     if (target === "lama") setCurrent(r.retail);
     else {
       setProductId(res.id);
@@ -141,35 +153,35 @@ export function PricingView({
   };
 
   const statusUi = {
-    rugi: { tone: "bad" as const, text: "Rugi: harga sekarang di bawah modal" },
-    tipis: { tone: "warn" as const, text: "Untung sangat tipis" },
-    sehat: { tone: "ok" as const, text: "Harga sekarang sudah sehat" },
-    belum: { tone: "plain" as const, text: "Pilih produk untuk membandingkan" },
+    rugi: { tone: "bad" as const, text: t("Rugi: harga sekarang di bawah modal", "Loss: the current price is below cost") },
+    tipis: { tone: "warn" as const, text: t("Untung sangat tipis", "Very thin profit") },
+    sehat: { tone: "ok" as const, text: t("Harga sekarang sudah sehat", "The current price is healthy") },
+    belum: { tone: "plain" as const, text: t("Pilih produk untuk membandingkan", "Choose a product to compare") },
   }[r.status];
 
   return (
     <div className="rise">
       <PageHeader
-        eyebrow="Meja hitung"
+        eyebrow={t("Meja hitung", "Calculation desk")}
         accent="#D9841C"
-        title="Harga Adil"
-        desc="Hitung harga jual yang tidak merugikan: biaya bahan, upah tenagamu, dan biaya kecil lain ikut dihitung."
+        title={t("Harga Adil", "Fair Price")}
+        desc={t("Hitung harga jual yang tidak merugikan: biaya bahan, upah tenagamu, dan biaya kecil lain ikut dihitung.", "Work out a selling price that doesn't lose money: materials, your labour, and small extra costs are all counted.")}
       />
       <HowTo
         id="harga"
         steps={[
-          <>Isi <b>bahan yang dipakai</b>. Ketik santai lalu biarkan AI membaca, atau tambah baris sendiri.</>,
-          <>Isi <b>lama pengerjaan</b> dan <b>berapa buah</b> yang jadi dari bahan tersebut.</>,
-          <>Atur <b>upah per jam</b> dan <b>untung</b> yang kamu mau. Hasilnya langsung muncul di kanan.</>,
-          <>Simpan harga ke <b>produk yang sudah ada</b> atau jadikan <b>produk baru</b>.</>,
+          <>{t("Isi ", "Fill in the ")}<b>{t("bahan yang dipakai", "materials used")}</b>{t(". Ketik santai lalu biarkan AI membaca, atau tambah baris sendiri.", ". Type casually and let AI read it, or add rows yourself.")}</>,
+          <>{t("Isi ", "Fill in the ")}<b>{t("lama pengerjaan", "work time")}</b>{t(" dan ", " and ")}<b>{t("berapa buah", "how many pieces")}</b>{t(" yang jadi dari bahan tersebut.", " the materials make.")}</>,
+          <>{t("Atur ", "Set your ")}<b>{t("upah per jam", "hourly wage")}</b>{t(" dan ", " and the ")}<b>{t("untung", "profit")}</b>{t(" yang kamu mau. Hasilnya langsung muncul di kanan.", " you want. The result appears on the right right away.")}</>,
+          canApply && <>{t("Simpan harga ke ", "Save the price to an ")}<b>{t("produk yang sudah ada", "existing product")}</b>{t(" atau jadikan ", " or make it a ")}<b>{t("produk baru", "new product")}</b>.</>,
         ]}
       />
       <section className="card mb-6 p-5 sm:p-6">
         <div className="grid gap-4 @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:items-end">
           <div>
-            <p className="field-label">Mau menghitung apa?</p>
+            <p className="field-label">{t("Mau menghitung apa?", "What do you want to calculate?")}</p>
             <Segmented
-              label="Mulai dari"
+              label={t("Mulai dari", "Start from")}
               value={mode}
               onChange={(m) => {
                 setMode(m);
@@ -183,58 +195,58 @@ export function PricingView({
                 } else setTypeOpen(false);
               }}
               options={[
-                ...(products.length ? [{ value: "produk" as const, label: <><Package size={15} /> Produk yang kujual</> }] : []),
-                { value: "baru" as const, label: <><PackagePlus size={15} /> Produk baru / ide</> },
+                ...(products.length ? [{ value: "produk" as const, label: <><Package size={15} />{t(" Produk yang kujual", " A product I sell")}</> }] : []),
+                { value: "baru" as const, label: <><PackagePlus size={15} />{t(" Produk baru / ide", " New product / idea")}</> },
               ]}
             />
           </div>
           {mode === "produk" && (
-            <Field label="Pilih produk" hint="Bahan, jumlah, harga bahan, dan lama pengerjaan diambil dari data produk. Tinggal periksa dan atur untungnya.">
-              <select className="input" aria-label="Pilih produk untuk dihitung" value={productId} onChange={(e) => pickProduct(e.target.value)}>
-                <option value="">Pilih produk…</option>
+            <Field label={t("Pilih produk", "Choose a product")} hint={t("Bahan, jumlah, harga bahan, dan lama pengerjaan diambil dari data produk. Tinggal periksa dan atur untungnya.", "Materials, quantities, material prices, and work time are taken from the product data. Just check them and set your profit.")}>
+              <select className="input" aria-label={t("Pilih produk untuk dihitung", "Choose a product to calculate")} value={productId} onChange={(e) => pickProduct(e.target.value)}>
+                <option value="">{t("Pilih produk…", "Choose a product…")}</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · sekarang {rupiah(p.price)}
+                    {p.name}{t(" · sekarang ", " · now ")}{rupiah(p.price)}
                   </option>
                 ))}
               </select>
             </Field>
           )}
-          {mode === "baru" && <p className="text-[0.93rem] text-ink-2">Untuk produk yang belum ada di Produk. Ceritakan bahannya di Langkah 1, lalu simpan sebagai produk baru.</p>}
+          {mode === "baru" && <p className="text-[0.93rem] text-ink-2">{t("Untuk produk yang belum ada di Produk. Ceritakan bahannya di Langkah 1, lalu simpan sebagai produk baru.", "For a product that isn't in Products yet. Describe its materials in Step 1, then save it as a new product.")}</p>}
         </div>
         {mode === "produk" && chosen && items.length === 0 && (
           <p className="mt-3 rounded-[12px] bg-warn-soft px-3 py-2.5 text-[0.9rem]">
-            <b>{chosen.name}</b> belum punya daftar bahan. Lengkapi di menu Produk, atau isi bahannya di Langkah 1 di bawah.
+            <b>{chosen.name}</b>{t(" belum punya daftar bahan. Lengkapi di menu Produk, atau isi bahannya di Langkah 1 di bawah.", " has no materials list yet. Complete it in Products, or fill in the materials in Step 1 below.")}
           </p>
         )}
       </section>
       <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]">
         <div className="grid content-start gap-5">
           {/* 1. Bahan */}
-          <StepCard n={1} done={step1} icon={<ShoppingBasket size={19} />} color="#9B2C5E" title="Bahan yang dipakai" desc="Semua bahan untuk membuat produk ini, beserta harganya.">
+          <StepCard n={1} done={step1} icon={<ShoppingBasket size={19} />} color="#9B2C5E" title={t("Bahan yang dipakai", "Materials used")} desc={t("Semua bahan untuk membuat produk ini, beserta harganya.", "All the materials needed to make this product, with their prices.")}>
             {mode === "produk" && !typeOpen ? (
               <button className="btn btn-ghost btn-sm" onClick={() => setTypeOpen(true)}>
-                <Sparkles size={16} /> Tulis ulang bahan dengan cara cepat (opsional)
+                <Sparkles size={16} />{t(" Tulis ulang bahan dengan cara cepat (opsional)", " Rewrite materials the quick way (optional)")}
               </button>
             ) : (
             <>
-            <Field label="Cara cepat: ceritakan seperti chat" hint="Tulis nama bahan, jumlah, dan harga. Boleh pakai “rb” untuk ribu.">
-              <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={800} placeholder="benang 2 gulung @15rb, dakron 8rb, mata 2rb, ngerjain 8 jam, jadi 1 boneka" />
+            <Field label={t("Cara cepat: ceritakan seperti chat", "Quick way: describe it like a chat")} hint={t("Tulis nama bahan, jumlah, dan harga. Boleh pakai “rb” untuk ribu.", "Write the material name, quantity, and price. You can use “k” for thousand.")}>
+              <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={800} placeholder={t("benang 2 gulung @15rb, dakron 8rb, mata 2rb, ngerjain 8 jam, jadi 1 boneka", "yarn 2 skeins @15k, stuffing 8k, eyes 2k, 8 hours work, makes 1 doll")} />
             </Field>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <span className="text-[0.86rem] text-ink-3">Coba contoh:</span>
+              <span className="text-[0.86rem] text-ink-3">{t("Coba contoh:", "Try an example:")}</span>
               {EXAMPLES.map((e) => (
-                <button key={e.label} className="chip" onClick={() => setText(e.text)}>
-                  {e.label}
+                <button key={e.label[0]} className="chip" onClick={() => setText(t.p(e.text))}>
+                  {t.p(e.label)}
                 </button>
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <button className="btn btn-cool btn-sm" disabled={!text.trim() || reading} onClick={readAi}>
-                {reading ? <YarnLoader size={18} /> : <Sparkles size={16} />} {reading ? "AI sedang membaca…" : "Baca dengan AI"}
+                {reading ? <YarnLoader size={18} /> : <Sparkles size={16} />} {reading ? t("AI sedang membaca…", "AI is reading…") : t("Baca dengan AI", "Read with AI")}
               </button>
               <button className="btn btn-ghost btn-sm" disabled={!text.trim()} onClick={readLocal}>
-                <Leaf size={16} /> Baca tanpa AI
+                <Leaf size={16} />{t(" Baca tanpa AI", " Read without AI")}
               </button>
             </div>
             {src && <div className="mt-3"><AiSource source={src.source} note={src.note} /></div>}
@@ -242,7 +254,7 @@ export function PricingView({
             )}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <p className="font-semibold">Rincian bahan {items.length > 0 && <span className="text-ink-3">({items.length})</span>}</p>
+              <p className="font-semibold">{t("Rincian bahan ", "Material details ")}{items.length > 0 && <span className="text-ink-3">({items.length})</span>}</p>
               <div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto">
                 {materials.length > 0 && (
                   <select
@@ -252,9 +264,9 @@ export function PricingView({
                       const m = materials.find((x) => x.id === e.target.value);
                       if (m) setItems((x) => [...x, { name: m.name, qty: 1, unit: m.unit, price: m.price, unitPrice: m.price }]);
                     }}
-                    aria-label="Ambil dari persediaan"
+                    aria-label={t("Ambil dari persediaan", "Take from inventory")}
                   >
-                    <option value="">+ Ambil dari persediaan</option>
+                    <option value="">{t("+ Ambil dari persediaan", "+ Take from inventory")}</option>
                     {materials.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name} ({rupiah(m.price)}/{m.unit})
@@ -263,26 +275,26 @@ export function PricingView({
                   </select>
                 )}
                 <button className="btn btn-soft btn-sm" onClick={() => setItems((x) => [...x, { name: "", qty: 1, unit: "pcs", price: 0 }])}>
-                  <Plus size={16} /> Tambah baris
+                  <Plus size={16} />{t(" Tambah baris", " Add row")}
                 </button>
               </div>
             </div>
             {items.length === 0 ? (
               <p className="mt-3 rounded-[14px] border border-dashed border-line-2 px-4 py-5 text-center text-[0.93rem] text-ink-3">
-                Belum ada bahan. Isi dengan cara cepat di atas, atau tekan <b>Tambah baris</b>.
+                {t("Belum ada bahan. Isi dengan cara cepat di atas, atau tekan ", "No materials yet. Use the quick way above, or press ")}<b>{t("Tambah baris", "Add row")}</b>.
               </p>
             ) : (
               <div className="mt-3 grid gap-2.5">
                 <div className="hidden grid-cols-[minmax(0,1fr)_168px_132px_40px] gap-2 px-1 text-[0.82rem] font-semibold text-ink-3 @xl:grid">
-                  <span>Nama bahan</span>
-                  <span>Jumlah</span>
-                  <span>Total harga (Rp)</span>
+                  <span>{t("Nama bahan", "Material name")}</span>
+                  <span>{t("Jumlah", "Quantity")}</span>
+                  <span>{t("Total harga (Rp)", "Total price (Rp)")}</span>
                   <span />
                 </div>
                 {items.map((it, i) => (
                   <div key={i} className="grid grid-cols-[minmax(0,1fr)_40px] gap-2 rounded-[14px] bg-paper-2/60 p-2 @xl:grid-cols-[minmax(0,1fr)_168px_132px_40px] @xl:bg-transparent @xl:p-0">
-                    <input className="input !min-h-[44px]" aria-label="Nama bahan" placeholder="mis. kain katun" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />
-                    <button className="grid h-11 w-10 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad @xl:order-last" aria-label="Hapus baris" onClick={() => setItems((x) => x.filter((_, j) => j !== i))}>
+                    <input className="input !min-h-[44px]" aria-label={t("Nama bahan", "Material name")} placeholder={t("mis. kain katun", "e.g. cotton fabric")} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} />
+                    <button className="grid h-11 w-10 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad @xl:order-last" aria-label={t("Hapus baris", "Delete row")} onClick={() => setItems((x) => x.filter((_, j) => j !== i))}>
                       <Trash2 size={17} />
                     </button>
                     <div className="col-span-2 grid grid-cols-2 gap-2 @xl:contents">
@@ -290,21 +302,21 @@ export function PricingView({
                       <span className="flex min-h-[44px] min-w-0 items-center overflow-hidden rounded-[14px] border border-line-2 bg-card focus-within:border-iris focus-within:ring-2 focus-within:ring-iris/20">
                         <NumInput
                           decimal
-                          aria-label="Jumlah"
+                          aria-label={t("Jumlah", "Quantity")}
                           placeholder="0"
                           value={it.qty || null}
                           onChange={(n) => setItem(i, { qty: n ?? 0 })}
                           className="!min-h-0 w-0 min-w-[44px] flex-1 !rounded-none !border-0 !bg-transparent !pr-1 !shadow-none !ring-0 !outline-none"
                         />
                         <input
-                          aria-label="Satuan"
+                          aria-label={t("Satuan", "Unit")}
                           value={it.unit}
                           onChange={(e) => setItem(i, { unit: e.target.value.slice(0, 16) })}
                           placeholder="satuan"
                           className="h-full w-[76px] shrink-0 border-l border-line bg-paper-2/70 px-2 py-2.5 text-[0.85rem] text-ink-2 outline-none"
                         />
                       </span>
-                      <NumInput aria-label="Total harga" placeholder="0" value={it.price || null} onChange={(n) => setItem(i, { price: n ?? 0 })} className="!min-h-[44px]" />
+                      <NumInput aria-label={t("Total harga", "Total price")} placeholder="0" value={it.price || null} onChange={(n) => setItem(i, { price: n ?? 0 })} className="!min-h-[44px]" />
                     </div>
                     {it.unitPrice ? (
                       <p className="col-span-2 -mt-1 px-1 text-[0.8rem] text-ink-3 @xl:col-span-4">
@@ -314,29 +326,29 @@ export function PricingView({
                   </div>
                 ))}
                 <p className="text-right text-[0.92rem] text-ink-2">
-                  Total bahan: <b className="tabular">{rupiah(items.reduce((s, x) => s + (x.price || 0), 0))}</b>
+                  {t("Total bahan: ", "Total materials: ")}<b className="tabular">{rupiah(items.reduce((s, x) => s + (x.price || 0), 0))}</b>
                 </p>
               </div>
             )}
           </StepCard>
 
           {/* 2. Waktu & jumlah */}
-          <StepCard n={2} done={step2} icon={<Clock size={19} />} color="#1E7C74" title="Waktu & jumlah jadi" desc="Supaya biaya bahan dan tenaga bisa dibagi per buah.">
+          <StepCard n={2} done={step2} icon={<Clock size={19} />} color="#1E7C74" title={t("Waktu & jumlah jadi", "Time & pieces made")} desc={t("Supaya biaya bahan dan tenaga bisa dibagi per buah.", "So the material and labour costs can be split per piece.")}>
             <div className="grid gap-5 @xl:grid-cols-2">
-              <Field label="Berapa buah yang jadi dari bahan di atas?" hint="Contoh: bahan di atas cukup untuk 10 gantungan → isi 10.">
+              <Field label={t("Berapa buah yang jadi dari bahan di atas?", "How many pieces do the materials above make?")} hint={t("Contoh: bahan di atas cukup untuk 10 gantungan → isi 10.", "Example: the materials above are enough for 10 keychains → enter 10.")}>
                 <NumInput value={units} onChange={(n) => n !== null && n >= 1 && setUnits(n)} fallback={1} placeholder="1" />
               </Field>
-              <Field label="Lama pengerjaan satu buah (jam)" hint="Perkiraan saja. 30 menit = 0.5 jam.">
-                <NumInput decimal value={hoursPerUnit || null} placeholder="mis. 3" onChange={(n) => setHours(n ?? 0)} />
+              <Field label={t("Lama pengerjaan satu buah (jam)", "Time to make one piece (hours)")} hint={t("Perkiraan saja. 30 menit = 0.5 jam.", "An estimate is fine. 30 minutes = 0.5 hours.")}>
+                <NumInput decimal value={hoursPerUnit || null} placeholder={t("mis. 3", "e.g. 3")} onChange={(n) => setHours(n ?? 0)} />
               </Field>
             </div>
           </StepCard>
 
           {/* 3. Upah & untung */}
-          <StepCard n={3} done icon={<HeartHandshake size={19} />} color="#5B4BB5" title="Upahmu & keuntungan" desc="Tenagamu juga harus dibayar, bukan cuma bahannya.">
+          <StepCard n={3} done icon={<HeartHandshake size={19} />} color="#5B4BB5" title={t("Upahmu & keuntungan", "Your wage & profit")} desc={t("Tenagamu juga harus dibayar, bukan cuma bahannya.", "Your labour needs to be paid too, not just the materials.")}>
             <Slider
-              label="Upah per jam kerja"
-              hint="Berapa yang pantas untuk 1 jam kerjamu? Bawaan diambil dari Pengaturan toko."
+              label={t("Upah per jam kerja", "Wage per working hour")}
+              hint={t("Berapa yang pantas untuk 1 jam kerjamu? Bawaan diambil dari Pengaturan toko.", "What is 1 hour of your work worth? The default comes from shop Settings.")}
               value={hourlyWage}
               min={5000}
               max={50000}
@@ -347,8 +359,8 @@ export function PricingView({
             />
             <div className="mt-5 grid gap-5 @xl:grid-cols-2">
               <Slider
-                label="Biaya kecil lain"
-                hint="Listrik, kemasan, ongkos alat yang aus. Biasanya 5–10%."
+                label={t("Biaya kecil lain", "Small extra costs")}
+                hint={t("Listrik, kemasan, ongkos alat yang aus. Biasanya 5–10%.", "Electricity, packaging, tool wear. Usually 5–10%.")}
                 value={overhead}
                 min={0}
                 max={25}
@@ -358,8 +370,8 @@ export function PricingView({
                 accent="#1E7C74"
               />
               <Slider
-                label="Keuntungan usaha"
-                hint="Tambahan di atas modal untuk tabungan & pengembangan usaha."
+                label={t("Keuntungan usaha", "Business profit")}
+                hint={t("Tambahan di atas modal untuk tabungan & pengembangan usaha.", "An extra on top of cost for savings & growing the business.")}
                 value={margin}
                 min={0}
                 max={80}
@@ -376,66 +388,66 @@ export function PricingView({
         <aside className="grid content-start gap-5 self-start @5xl:sticky @5xl:top-4">
           <section className="card overflow-hidden">
             <div className="bg-grad-dusk px-6 py-5 text-white">
-              <p className="text-[0.82rem] font-semibold tracking-[0.14em] text-white/80 uppercase">Saran harga jual</p>
+              <p className="text-[0.82rem] font-semibold tracking-[0.14em] text-white/80 uppercase">{t("Saran harga jual", "Suggested selling price")}</p>
               <p className="mt-1 font-display text-[2.6rem] leading-none tabular">{rupiah(r.retail)}</p>
-              <p className="mt-2 text-[0.9rem] text-white/85">per buah · harga grosir/titip {rupiah(r.wholesale)}</p>
+              <p className="mt-2 text-[0.9rem] text-white/85">{t("per buah · harga grosir/titip ", "per piece · wholesale/consignment price ")}{rupiah(r.wholesale)}</p>
             </div>
             <div className="p-6">
               <p className="mb-3 flex items-center gap-2 text-[0.9rem] font-semibold text-ink-2">
-                <Info size={15} /> Dari mana angka ini?
+                <Info size={15} />{t(" Dari mana angka ini?", " Where does this number come from?")}
               </p>
               <dl className="grid gap-2.5 text-[0.98rem]">
-                <Row label="Bahan per buah" value={rupiah(r.materialPerUnit)} dot="#9B2C5E" />
-                <Row label={`Upahmu (${hoursPerUnit || 0} jam × ${rupiah(hourlyWage)})`} value={rupiah(r.laborPerUnit)} dot="#5B4BB5" />
-                <Row label={`Biaya kecil lain (${overhead}%)`} value={rupiah(r.overheadPerUnit)} dot="#1E7C74" />
+                <Row label={t("Bahan per buah", "Materials per piece")} value={rupiah(r.materialPerUnit)} dot="#9B2C5E" />
+                <Row label={t(`Upahmu (${hoursPerUnit || 0} jam × ${rupiah(hourlyWage)})`, `Your wage (${hoursPerUnit || 0} h × ${rupiah(hourlyWage)})`)} value={rupiah(r.laborPerUnit)} dot="#5B4BB5" />
+                <Row label={t(`Biaya kecil lain (${overhead}%)`, `Small extra costs (${overhead}%)`)} value={rupiah(r.overheadPerUnit)} dot="#1E7C74" />
               </dl>
               <div className="my-4 h-px bg-line" />
               <div className="flex items-end justify-between gap-3">
-                <span className="font-semibold">Modal per buah</span>
+                <span className="font-semibold">{t("Modal per buah", "Cost per piece")}</span>
                 <span className="text-[1.35rem] font-bold tabular">{rupiah(r.hpp)}</span>
               </div>
               <div className="mt-1.5 flex items-end justify-between gap-3 text-ink-2">
-                <span>Untung {margin}%</span>
+                <span>{t("Untung ", "Profit ")}{margin}%</span>
                 <span className="font-semibold text-teal tabular">+{rupiah(r.marginValue)}</span>
               </div>
               {r.hpp > 0 && r.retail - r.hpp - r.marginValue > 0 && (
                 <div className="mt-1.5 flex items-end justify-between gap-3 text-ink-2">
-                  <span>Pembulatan ke {rupiah(r.roundStep)} terdekat</span>
+                  <span>{t("Pembulatan ke ", "Rounded to the nearest ")}{rupiah(r.roundStep)}{t(" terdekat", " ")}</span>
                   <span className="tabular">+{rupiah(r.retail - r.hpp - r.marginValue)}</span>
                 </div>
               )}
               {r.hpp > 0 && (
                 <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
-                  <span className="font-semibold">Harga jual</span>
+                  <span className="font-semibold">{t("Harga jual", "Selling price")}</span>
                   <span className="text-[1.2rem] font-bold text-berry tabular">{rupiah(r.retail)}</span>
                 </div>
               )}
-              {r.hpp === 0 && <p className="mt-4 rounded-[12px] bg-paper-2 px-3 py-2.5 text-[0.9rem] text-ink-2">Isi langkah 1 dan 2 dulu, angkanya akan muncul di sini.</p>}
+              {r.hpp === 0 && <p className="mt-4 rounded-[12px] bg-paper-2 px-3 py-2.5 text-[0.9rem] text-ink-2">{t("Isi langkah 1 dan 2 dulu, angkanya akan muncul di sini.", "Fill in steps 1 and 2 first, the numbers will appear here.")}</p>}
             </div>
           </section>
 
           <section className="card p-6">
-            <h2 className="text-[1.12rem] font-semibold">Simpan harga ini</h2>
+            <h2 className="text-[1.12rem] font-semibold">{t("Simpan harga ini", "Save this price")}</h2>
             {!canApply ? (
-              <p className="mt-2 text-[0.93rem] text-ink-2">Kamu bisa menghitung, tapi menyimpan harga ke produk perlu izin dari pemilik toko.</p>
+              <p className="mt-2 text-[0.93rem] text-ink-2">{t("Kamu bisa menghitung, tapi menyimpan harga ke produk perlu izin dari pemilik toko.", "You can calculate, but saving a price to a product needs permission from the shop owner.")}</p>
             ) : (
               <div className="mt-4 grid gap-4">
                 {mode === "baru" && (
                 <Segmented
-                  label="Simpan ke"
+                  label={t("Simpan ke", "Save to")}
                   className="w-full [&>button]:flex-1"
                   value={target}
                   onChange={setTarget}
                   options={[
-                    { value: "lama", label: <><Package size={15} /> Produk yang ada</> },
-                    { value: "baru", label: <><PackagePlus size={15} /> Produk baru</> },
+                    { value: "lama", label: <><Package size={15} />{t(" Produk yang ada", " Existing product")}</> },
+                    { value: "baru", label: <><PackagePlus size={15} />{t(" Produk baru", " New product")}</> },
                   ]}
                 />
                 )}
                 {target === "lama" ? (
                   <>
                     {mode === "baru" && (
-                    <Field label="Pilih produk">
+                    <Field label={t("Pilih produk", "Choose a product")}>
                       <select
                         className="input"
                         value={productId}
@@ -448,26 +460,26 @@ export function PricingView({
                           }
                         }}
                       >
-                        <option value="">Pilih produk…</option>
+                        <option value="">{t("Pilih produk…", "Choose a product…")}</option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} — {titleCase(p.category)}
+                            {p.name} — {titleCase(optLabel(p.category, t.lang))}
                           </option>
                         ))}
                       </select>
                     </Field>
                     )}
-                    {mode === "produk" && !productId && <p className="text-[0.93rem] text-ink-2">Pilih produk di bagian atas halaman dulu.</p>}
+                    {mode === "produk" && !productId && <p className="text-[0.93rem] text-ink-2">{t("Pilih produk di bagian atas halaman dulu.", "Choose a product at the top of the page first.")}</p>}
                     {productId && (
                       <div className={cx("rounded-[16px] p-4", r.status === "rugi" ? "bg-bad-soft" : r.status === "tipis" ? "bg-warn-soft" : r.status === "sehat" ? "bg-ok-soft" : "bg-paper-2")}>
                         {chosen && <p className="mb-1 font-semibold">{chosen.name}</p>}
                         <p className="text-[0.92rem] text-ink-2">
-                          Harga sekarang: <b className="text-ink tabular">{rupiah(current)}</b>
+                          {t("Harga sekarang: ", "Current price: ")}<b className="text-ink tabular">{rupiah(current)}</b>
                         </p>
                         <div className="mt-2"><Badge tone={statusUi.tone}>{statusUi.text}</Badge></div>
                         {r.currentGap !== null && (
                           <p className="mt-2 text-[0.92rem]">
-                            Selisih dengan modal: <b className="tabular">{r.currentGap >= 0 ? "+" : ""}{rupiah(r.currentGap)}</b> per buah
+                            {t("Selisih dengan modal: ", "Difference from cost: ")}<b className="tabular">{r.currentGap >= 0 ? "+" : ""}{rupiah(r.currentGap)}</b>{t(" per buah", " per piece")}
                           </p>
                         )}
                       </div>
@@ -475,18 +487,18 @@ export function PricingView({
                   </>
                 ) : (
                   <>
-                    <Field label="Nama produk baru" required>
-                      <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder="mis. Gantungan Kunci Stroberi" />
+                    <Field label={t("Nama produk baru", "New product name")} required>
+                      <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder={t("mis. Gantungan Kunci Stroberi", "e.g. Strawberry Keychain")} />
                     </Field>
-                    <Field label="Kategori" hint="Bisa tambah kategori sendiri dari daftar.">
-                      <OptionSelect value={newCat} onChange={setNewCat} options={opts.options} onAdd={opts.onAdd} onDelete={access.can("produk.kelola") ? opts.onDelete : undefined} format={titleCase} addLabel="Tambah kategori baru" />
+                    <Field label={t("Kategori", "Category")} hint={t("Bisa tambah kategori sendiri dari daftar.", "You can add your own category from the list.")}>
+                      <OptionSelect value={newCat} onChange={setNewCat} options={opts.options} onAdd={opts.onAdd} onDelete={access.can("produk.kelola") ? opts.onDelete : undefined} format={titleCase} addLabel={t("Tambah kategori baru", "Add a new category")} />
                     </Field>
                   </>
                 )}
                 <button className="btn btn-primary" disabled={saving || r.hpp === 0 || (target === "lama" ? !productId : newName.trim().length < 2)} onClick={save}>
-                  {saving ? <YarnLoader /> : <Save size={18} />} {target === "lama" ? `Pakai ${rupiah(r.retail)}` : `Simpan sebagai produk baru`}
+                  {saving ? <YarnLoader /> : <Save size={18} />} {target === "lama" ? t(`Pakai ${rupiah(r.retail)}`, `Use ${rupiah(r.retail)}`) : t(`Simpan sebagai produk baru`, `Save as a new product`)}
                 </button>
-                <p className="text-[0.84rem] text-ink-3">Yang disimpan: harga jual, modal per buah, dan lama pengerjaan. Foto & deskripsi bisa dilengkapi di Produk.</p>
+                <p className="text-[0.84rem] text-ink-3">{t("Yang disimpan: harga jual, modal per buah, dan lama pengerjaan. Foto & deskripsi bisa dilengkapi di Produk.", "Saved: selling price, cost per piece, and work time. Photo & description can be completed in Products.")}</p>
               </div>
             )}
           </section>
@@ -497,6 +509,7 @@ export function PricingView({
 }
 
 function StepCard({ n, done, icon, color, title, desc, children }: { n: number; done: boolean; icon: React.ReactNode; color: string; title: string; desc: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <section className="card overflow-hidden">
       <header className="flex items-start gap-3.5 border-b border-line px-5 py-4 sm:px-6" style={{ background: `linear-gradient(90deg, ${color}14, transparent 70%)` }}>
@@ -505,12 +518,12 @@ function StepCard({ n, done, icon, color, title, desc, children }: { n: number; 
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[0.78rem] font-bold tracking-[0.14em] uppercase" style={{ color }}>
-            Langkah {n}
+            {t("Langkah ", "Step ")}{n}
           </p>
           <h2 className="text-[1.15rem] leading-tight font-semibold">{title}</h2>
           <p className="mt-0.5 text-[0.92rem] text-ink-2">{desc}</p>
         </div>
-        {done && <CheckCircle2 size={22} className="mt-1 shrink-0 text-teal" aria-label="Sudah diisi" />}
+        {done && <CheckCircle2 size={22} className="mt-1 shrink-0 text-teal" aria-label={t("Sudah diisi", "Filled in")} />}
       </header>
       <div className="p-5 sm:p-6">{children}</div>
     </section>

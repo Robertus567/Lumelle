@@ -1,8 +1,10 @@
 "use server";
+import { getT } from "@/lib/i18n-server";
+import { trMsg } from "../msg";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { one, q, newId } from "../db";
-import { guard, DENIED, getActor } from "../auth";
+import { guard, denied, getActor } from "../auth";
 import { sanitizeDoc, THEMES, type Block, type SiteDoc } from "../blocks";
 import { slugify, isoDate, toDate } from "../format";
 import { cleanOption, type OptionKind } from "../options";
@@ -25,10 +27,11 @@ const str = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
 /* ---------- Pengaturan toko ---------- */
 
 export async function updateShop(fd: FormData): Promise<Res> {
+  const t = await getT();
   const a = await guard("pengaturan.toko");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const name = str(fd.get("name"), 60);
-  if (name.length < 3) return { ok: false, error: "Nama toko minimal 3 huruf." };
+  if (name.length < 3) return { ok: false, error: t("Nama toko minimal 3 huruf.", "Shop name must be at least 3 characters.") };
   const hpd = Math.min(14, Math.max(0.5, num(fd.get("hours_per_day"), 4)));
   const dpw = Math.min(7, Math.max(1, int(fd.get("days_per_week"), 5)));
   await q(
@@ -51,7 +54,7 @@ export async function updateShop(fd: FormData): Promise<Res> {
 
 export async function setEasyMode(on: boolean): Promise<Res> {
   const a = await getActor();
-  if (!a) return DENIED;
+  if (!a) return denied();
   if (a.role === "owner") await q("update shops set easy_mode=$2 where id=$1", [a.shop.id, on]);
   return { ok: true };
 }
@@ -59,12 +62,13 @@ export async function setEasyMode(on: boolean): Promise<Res> {
 /* ---------- Pilihan buatan pengguna: kategori produk & satuan ---------- */
 
 export async function addOption(kind: OptionKind, name: string): Promise<Res<{ name: string }>> {
+  const t = await getT();
   const a = kind === "kategori" ? (await guard("produk.kelola")) ?? (await guard("harga.terapkan")) : await guard("persediaan.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const clean = cleanOption(name);
-  if (clean.length < 2) return { ok: false, error: "Nama minimal 2 huruf." };
+  if (clean.length < 2) return { ok: false, error: t("Nama minimal 2 huruf.", "Name must be at least 2 characters.") };
   const count = await one<{ n: number }>("select count(*)::int as n from shop_options where shop_id=$1 and kind=$2", [a.shop.id, kind]);
-  if ((count?.n ?? 0) >= 60) return { ok: false, error: "Maksimal 60 pilihan buatan sendiri." };
+  if ((count?.n ?? 0) >= 60) return { ok: false, error: t("Maksimal 60 pilihan buatan sendiri.", "At most 60 custom options.") };
   await q("insert into shop_options (shop_id, kind, name) values ($1,$2,$3) on conflict do nothing", [a.shop.id, kind, clean]);
   done();
   return { ok: true, name: clean };
@@ -72,7 +76,7 @@ export async function addOption(kind: OptionKind, name: string): Promise<Res<{ n
 
 export async function deleteOption(kind: OptionKind, name: string): Promise<Res> {
   const a = kind === "kategori" ? await guard("produk.kelola") : await guard("persediaan.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   await q("delete from shop_options where shop_id=$1 and kind=$2 and name=$3", [a.shop.id, kind, cleanOption(name)]);
   done();
   return { ok: true };
@@ -81,12 +85,13 @@ export async function deleteOption(kind: OptionKind, name: string): Promise<Res>
 /* ---------- Gambar (dikompres di browser sebelum dikirim) ---------- */
 
 export async function uploadImage(dataUrl: string): Promise<Res<{ id: string }>> {
+  const t = await getT();
   // foto produk/website, atau foto bukti tugas selesai
   const a = (await guard("produk.kelola")) ?? (await guard("website.ubah")) ?? (await guard("tugas.daftar")) ?? (await guard("tugas.atur"));
-  if (!a) return DENIED;
+  if (!a) return denied();
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!m) return { ok: false, error: "Format gambar tidak didukung." };
-  if (m[2].length > 600_000) return { ok: false, error: "Gambar terlalu besar. Maksimal sekitar 450 KB setelah dikompres." };
+  if (!m) return { ok: false, error: t("Format gambar tidak didukung.", "Image format not supported.") };
+  if (m[2].length > 600_000) return { ok: false, error: t("Gambar terlalu besar. Maksimal sekitar 450 KB setelah dikompres.", "Image is too large. At most about 450 KB after compression.") };
   const id = newId();
   await q("insert into images (id, shop_id, mime, data) values ($1,$2,$3,$4)", [id, a.shop.id, m[1], m[2]]);
   return { ok: true, id };
@@ -150,22 +155,23 @@ async function saveRecipe(shopId: string, productId: string, rows: NonNullable<z
 }
 
 export async function saveProduct(input: z.input<typeof ProductSchema>): Promise<Res<{ id: string }>> {
+  const t = await getT();
   const a = await guard("produk.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const p = ProductSchema.safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+  if (!p.success) return { ok: false, error: trMsg(p.error.issues[0].message, t.lang) };
   const d = p.data;
   const category = cleanOption(d.category) || "lainnya";
   if (d.image_id && !(await one("select 1 from images where id=$1 and shop_id=$2", [d.image_id, a.shop.id]))) d.image_id = null;
   const canCost = a.role === "owner" || a.perms.includes("produk.modal");
   const mats = d.materials;
-  if (!d.id && (!mats || !mats.length)) return { ok: false, error: "Tambahkan minimal satu bahan yang dipakai untuk produk ini." };
-  if (mats?.some((m) => !m.new && !m.material_id)) return { ok: false, error: "Ada baris bahan yang belum dipilih." };
+  if (!d.id && (!mats || !mats.length)) return { ok: false, error: t("Tambahkan minimal satu bahan yang dipakai untuk produk ini.", "Add at least one material used for this product.") };
+  if (mats?.some((m) => !m.new && !m.material_id)) return { ok: false, error: t("Ada baris bahan yang belum dipilih.", "Some material rows haven't been chosen yet.") };
   const canStock = a.role === "owner" || a.perms.includes("persediaan.kelola");
-  if (mats?.some((m) => m.new) && !canStock) return { ok: false, error: "Kamu belum punya akses menambah bahan baru ke Persediaan. Pilih bahan yang sudah ada." };
+  if (mats?.some((m) => m.new) && !canStock) return { ok: false, error: t("Kamu belum punya akses menambah bahan baru ke Persediaan. Pilih bahan yang sudah ada.", "You don't have access to add new materials to Inventory yet. Choose an existing material.") };
   if (d.id) {
     const prev = await one<{ hpp: number }>("select hpp from products where id=$1 and shop_id=$2", [d.id, a.shop.id]);
-    if (!prev) return { ok: false, error: "Produk tidak ditemukan. Mungkin sudah dihapus." };
+    if (!prev) return { ok: false, error: t("Produk tidak ditemukan. Mungkin sudah dihapus.", "Product not found. It may have been deleted.") };
     const hpp = canCost && d.hpp !== undefined ? d.hpp : prev.hpp;
     await q(
       `update products set name=$3, category=$4, description=$5, colors=$6, tags=$7, price=$8, hpp=$9, hours=$10, stock=$11, made_to_order=$12, visible=$13, image_id=$14
@@ -189,7 +195,7 @@ export async function saveProduct(input: z.input<typeof ProductSchema>): Promise
 
 export async function deleteProduct(id: string): Promise<Res> {
   const a = await guard("produk.hapus");
-  if (!a) return DENIED;
+  if (!a) return denied();
   await q("delete from products where id=$1 and shop_id=$2", [id, a.shop.id]);
   done();
   return { ok: true };
@@ -204,8 +210,9 @@ export async function applyPrice(input: {
   hpp: number;
   hoursPerUnit: number;
 }): Promise<Res<{ id: string }>> {
+  const t = await getT();
   const a = await guard("harga.terapkan");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const price = Math.max(0, Math.round(input.price));
   const hpp = Math.max(0, Math.round(input.hpp));
   const hours = Math.max(0, Math.min(500, input.hoursPerUnit || 0));
@@ -217,12 +224,12 @@ export async function applyPrice(input: {
       hpp,
       hours,
     ]);
-    if (!r.length) return { ok: false, error: "Produk tidak ditemukan." };
+    if (!r.length) return { ok: false, error: t("Produk tidak ditemukan.", "Product not found.") };
     done();
     return { ok: true, id: input.productId };
   }
   const name = str(input.newName, 80);
-  if (name.length < 2) return { ok: false, error: "Tulis nama produk baru (minimal 2 huruf)." };
+  if (name.length < 2) return { ok: false, error: t("Tulis nama produk baru (minimal 2 huruf).", "Enter a new product name (at least 2 characters).") };
   const id = newId();
   await q(
     `insert into products (id, shop_id, name, category, price, hpp, hours, stock, made_to_order, visible) values ($1,$2,$3,$4,$5,$6,$7,0,true,true)`,
@@ -347,10 +354,11 @@ async function syncOrderIncome(shopId: string, orderId: string) {
 }
 
 export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res<{ id: string }>> {
+  const t = await getT();
   const a = await guard("pesanan.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const p = OrderSchema.safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+  if (!p.success) return { ok: false, error: trMsg(p.error.issues[0].message, t.lang) };
   const d = p.data;
   const due = d.due_date && toDate(d.due_date) ? d.due_date.slice(0, 10) : null;
   const canMoney = a.role === "owner" || a.perms.includes("pesanan.bayar");
@@ -360,11 +368,11 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
       "select price_total, stock_used, quantity, product_id from orders where id=$1 and shop_id=$2",
       [d.id, a.shop.id]
     );
-    if (!prev) return { ok: false, error: "Pesanan tidak ditemukan." };
+    if (!prev) return { ok: false, error: t("Pesanan tidak ditemukan.", "Order not found.") };
     // bagian pemilik yang belum dimulai menyesuaikan otomatis; yang dibagi ke tim tidak boleh melebihi jumlah baru
     const shared = await one<{ n: number }>("select coalesce(sum(quantity),0)::int as n from tasks where order_id=$1 and not (assignee_id='owner' and status='todo')", [d.id]);
     if ((shared?.n ?? 0) > d.quantity)
-      return { ok: false, error: `Pesanan ini sudah dibagi ${shared!.n} pcs ke tim. Kurangi pembagian tugasnya di Tim & Tugas dulu sebelum menurunkan jumlah.` };
+      return { ok: false, error: t(`Pesanan ini sudah dibagi ${shared!.n} pcs ke tim. Kurangi pembagian tugasnya di Tim & Tugas dulu sebelum menurunkan jumlah.`, `This order has already been split ${shared!.n} pcs to the team. Reduce the task split in Team & Tasks before lowering the quantity.`) };
     const changed = prev.quantity !== d.quantity || prev.product_id !== productId;
     const price = canMoney && d.price_total !== undefined ? d.price_total : changed && productId ? await autoPrice(a.shop.id, productId, d.quantity) : prev.price_total;
     // pesanan selesai yang diubah: stok lama dikembalikan, lalu dipotong ulang sesuai isi baru
@@ -391,11 +399,12 @@ export async function saveOrder(input: z.input<typeof OrderSchema>): Promise<Res
 }
 
 export async function setOrderStatus(id: string, status: OrderStatus): Promise<Res> {
+  const t = await getT();
   const a = await guard("pesanan.kelola");
-  if (!a) return DENIED;
-  if (!["baru", "dikerjakan", "siap", "selesai"].includes(status)) return { ok: false, error: "Status tidak dikenal." };
+  if (!a) return denied();
+  if (!["baru", "dikerjakan", "siap", "selesai"].includes(status)) return { ok: false, error: t("Status tidak dikenal.", "Unknown status.") };
   const prev = await one<{ stock_used: boolean }>("select stock_used from orders where id=$1 and shop_id=$2", [id, a.shop.id]);
-  if (!prev) return { ok: false, error: "Pesanan tidak ditemukan." };
+  if (!prev) return { ok: false, error: t("Pesanan tidak ditemukan.", "Order not found.") };
   await q("update orders set status=$3 where id=$1 and shop_id=$2", [id, a.shop.id, status]);
   // selesai = barang keluar: potong stok produk/bahan; dibatalkan dari selesai = kembalikan persis
   if (status === "selesai" && !prev.stock_used) await takeOrderStock(a.shop.id, id);
@@ -406,10 +415,11 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<R
 
 /** Tandai lunas -> otomatis tercatat sebagai pemasukan di Keuangan. */
 export async function setOrderPaid(id: string, paid: boolean): Promise<Res> {
+  const t = await getT();
   const a = await guard("pesanan.bayar");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const order = await one<{ id: string }>("select id from orders where id=$1 and shop_id=$2", [id, a.shop.id]);
-  if (!order) return { ok: false, error: "Pesanan tidak ditemukan." };
+  if (!order) return { ok: false, error: t("Pesanan tidak ditemukan.", "Order not found.") };
   await q("update orders set paid=$3 where id=$1 and shop_id=$2", [id, a.shop.id, paid]);
   await syncOrderIncome(a.shop.id, id);
   done();
@@ -418,7 +428,7 @@ export async function setOrderPaid(id: string, paid: boolean): Promise<Res> {
 
 export async function deleteOrder(id: string): Promise<Res> {
   const a = await guard("pesanan.hapus");
-  if (!a) return DENIED;
+  if (!a) return denied();
   await q("delete from transactions where order_id=$1 and shop_id=$2", [id, a.shop.id]);
   await q("delete from orders where id=$1 and shop_id=$2", [id, a.shop.id]);
   done();
@@ -428,14 +438,15 @@ export async function deleteOrder(id: string): Promise<Res> {
 /* ---------- Persediaan (bahan & alat) ---------- */
 
 export async function saveMaterial(fd: FormData): Promise<Res> {
+  const t = await getT();
   const a = await guard("persediaan.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const name = str(fd.get("name"), 60);
-  if (name.length < 2) return { ok: false, error: "Nama barang wajib diisi (minimal 2 huruf)." };
+  if (name.length < 2) return { ok: false, error: t("Nama barang wajib diisi (minimal 2 huruf).", "Item name is required (at least 2 characters).") };
   const qty = num(fd.get("qty"), NaN);
   const minQty = num(fd.get("min_qty"), NaN);
-  if (!Number.isFinite(qty) || qty < 0) return { ok: false, error: "Jumlah sekarang harus angka 0 atau lebih." };
-  if (!Number.isFinite(minQty) || minQty < 0) return { ok: false, error: "Batas aman harus angka 0 atau lebih." };
+  if (!Number.isFinite(qty) || qty < 0) return { ok: false, error: t("Jumlah sekarang harus angka 0 atau lebih.", "Current amount must be a number 0 or more.") };
+  if (!Number.isFinite(minQty) || minQty < 0) return { ok: false, error: t("Batas aman harus angka 0 atau lebih.", "Safe level must be a number 0 or more.") };
   const vals = [
     name,
     str(fd.get("color"), 40),
@@ -451,7 +462,7 @@ export async function saveMaterial(fd: FormData): Promise<Res> {
       "update materials set name=$3, color=$4, unit=$5, qty=$6, min_qty=$7, price_per_unit=$8, kind=$9 where id=$1 and shop_id=$2 returning id",
       [id, a.shop.id, ...vals]
     );
-    if (!r.length) return { ok: false, error: "Barang tidak ditemukan." };
+    if (!r.length) return { ok: false, error: t("Barang tidak ditemukan.", "Item not found.") };
   } else {
     await q(
       "insert into materials (id, shop_id, name, color, unit, qty, min_qty, price_per_unit, kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
@@ -464,14 +475,15 @@ export async function saveMaterial(fd: FormData): Promise<Res> {
 
 /** Ubah jumlah stok. buy=true berarti kulakan: otomatis tercatat sebagai pengeluaran. */
 export async function adjustMaterial(id: string, delta: number, buy: boolean, cost?: number): Promise<Res> {
+  const t = await getT();
   const a = buy ? await guard("persediaan.kulakan") : await guard("persediaan.pakai");
-  if (!a) return DENIED;
-  if (!Number.isFinite(delta) || delta === 0) return { ok: false, error: "Jumlah perubahan belum diisi." };
+  if (!a) return denied();
+  if (!Number.isFinite(delta) || delta === 0) return { ok: false, error: t("Jumlah perubahan belum diisi.", "The change amount hasn't been filled in.") };
   const m = await one<{ qty: number; price_per_unit: number; name: string; color: string; unit: string }>(
     "select qty, price_per_unit, name, color, unit from materials where id=$1 and shop_id=$2",
     [id, a.shop.id]
   );
-  if (!m) return { ok: false, error: "Barang tidak ditemukan." };
+  if (!m) return { ok: false, error: t("Barang tidak ditemukan.", "Item not found.") };
   const next = Math.max(0, Math.round((Number(m.qty) + delta) * 100) / 100);
   await q("update materials set qty=$3 where id=$1 and shop_id=$2", [id, a.shop.id, next]);
   if (buy && delta > 0) {
@@ -483,7 +495,7 @@ export async function adjustMaterial(id: string, delta: number, buy: boolean, co
         newId(),
         a.shop.id,
         amount,
-        `Kulakan ${m.name}${m.color ? " " + m.color : ""} ${delta} ${m.unit}`.slice(0, 120),
+        t(`Kulakan ${m.name}${m.color ? " " + m.color : ""} ${delta} ${m.unit}`, `Restock ${m.name}${m.color ? " " + m.color : ""} ${delta} ${m.unit}`).slice(0, 120),
       ]);
     }
   }
@@ -493,7 +505,7 @@ export async function adjustMaterial(id: string, delta: number, buy: boolean, co
 
 export async function deleteMaterial(id: string): Promise<Res> {
   const a = await guard("persediaan.kelola");
-  if (!a) return DENIED;
+  if (!a) return denied();
   await q("delete from materials where id=$1 and shop_id=$2", [id, a.shop.id]);
   done();
   return { ok: true };
@@ -502,19 +514,20 @@ export async function deleteMaterial(id: string): Promise<Res> {
 /* ---------- Keuangan ---------- */
 
 export async function addTransaction(fd: FormData): Promise<Res> {
+  const t = await getT();
   const a = await guard("keuangan.catat");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const kind = fd.get("kind") === "keluar" ? "keluar" : "masuk";
   const amount = int(fd.get("amount"));
-  if (amount <= 0) return { ok: false, error: "Nominal harus lebih dari 0." };
-  if (amount > 1_000_000_000) return { ok: false, error: "Nominal terlalu besar." };
+  if (amount <= 0) return { ok: false, error: t("Nominal harus lebih dari 0.", "Amount must be more than 0.") };
+  if (amount > 1_000_000_000) return { ok: false, error: t("Nominal terlalu besar.", "Amount is too large.") };
   const date = str(fd.get("tx_date"), 10);
-  if (toDate(date) && date > isoDate(new Date())) return { ok: false, error: "Tanggal catatan tidak boleh di masa depan." };
+  if (toDate(date) && date > isoDate(new Date())) return { ok: false, error: t("Tanggal catatan tidak boleh di masa depan.", "Record date can't be in the future.") };
   const id = str(fd.get("id"), 60);
   const vals = [
     kind,
     amount,
-    str(fd.get("note"), 120) || (kind === "masuk" ? "Pemasukan" : "Pengeluaran"),
+    str(fd.get("note"), 120) || (kind === "masuk" ? t("Pemasukan", "Income") : t("Pengeluaran", "Expense")),
     toDate(date) ? date : isoDate(new Date()),
     str(fd.get("category"), 40) || (kind === "masuk" ? "Lainnya" : "Lainnya"),
   ];
@@ -524,7 +537,7 @@ export async function addTransaction(fd: FormData): Promise<Res> {
       a.shop.id,
       ...vals,
     ]);
-    if (!r.length) return { ok: false, error: "Catatan ini otomatis dari pesanan. Ubah lewat pesanannya." };
+    if (!r.length) return { ok: false, error: t("Catatan ini otomatis dari pesanan. Ubah lewat pesanannya.", "This record comes from an order automatically. Edit it through the order.") };
   } else {
     await q("insert into transactions (id, shop_id, kind, amount, note, tx_date, category) values ($1,$2,$3,$4,$5,$6,$7)", [newId(), a.shop.id, ...vals]);
   }
@@ -534,7 +547,7 @@ export async function addTransaction(fd: FormData): Promise<Res> {
 
 export async function deleteTransaction(id: string): Promise<Res> {
   const a = await guard("keuangan.catat");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const t = await one<{ order_id: string | null }>("select order_id from transactions where id=$1 and shop_id=$2", [id, a.shop.id]);
   if (t?.order_id) await q("update orders set paid=false where id=$1 and shop_id=$2", [t.order_id, a.shop.id]);
   await q("delete from transactions where id=$1 and shop_id=$2", [id, a.shop.id]);
@@ -547,7 +560,7 @@ export async function deleteTransaction(id: string): Promise<Res> {
 /** Simpan isi website (semua halaman + Menu Atas). Menerima juga format lama (daftar widget). */
 export async function saveSite(doc: SiteDoc | Block[], theme: string): Promise<Res> {
   const a = await guard("website.ubah");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const clean = sanitizeDoc(doc);
   const th = theme in THEMES ? theme : "hangat";
   await q("update shops set site=$2::text::jsonb, theme=$3 where id=$1", [a.shop.id, JSON.stringify(clean), th]);
@@ -559,13 +572,14 @@ export async function saveSite(doc: SiteDoc | Block[], theme: string): Promise<R
 const RESERVED = new Set(["studio", "admin", "masuk", "daftar", "api", "jelajah", "s", "login", "lumelle", "editor", "tentang", "faq"]);
 
 export async function publishSite(publish: boolean, slugInput: string): Promise<Res<{ slug: string }>> {
+  const t = await getT();
   const a = await guard("website.terbit");
-  if (!a) return DENIED;
+  if (!a) return denied();
   const slug = slugify(slugInput);
-  if (slug.length < 3) return { ok: false, error: "Alamat minimal 3 huruf (a–z, angka, tanda minus)." };
-  if (RESERVED.has(slug)) return { ok: false, error: "Alamat itu dipakai sistem. Coba yang lain." };
+  if (slug.length < 3) return { ok: false, error: t("Alamat minimal 3 huruf (a–z, angka, tanda minus).", "Address must be at least 3 characters (a–z, numbers, hyphen).") };
+  if (RESERVED.has(slug)) return { ok: false, error: t("Alamat itu dipakai sistem. Coba yang lain.", "That address is used by the system. Try another.") };
   if (await one("select 1 from shops where slug=$1 and id<>$2", [slug, a.shop.id])) {
-    return { ok: false, error: "Alamat itu sudah dipakai toko lain." };
+    return { ok: false, error: t("Alamat itu sudah dipakai toko lain.", "That address is already used by another shop.") };
   }
   await q("update shops set published=$2, slug=$3 where id=$1", [a.shop.id, publish, slug]);
   revalidatePath(`/s/${a.shop.slug}`);

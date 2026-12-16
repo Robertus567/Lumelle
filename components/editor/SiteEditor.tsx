@@ -1,4 +1,5 @@
 "use client";
+import { useT, LangToggle } from "@/components/common/Lang";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,6 +62,8 @@ import {
   Pencil,
   type LucideIcon,
 } from "lucide-react";
+import { bt } from "@/lib/blocks-en";
+import type { Pair } from "@/lib/i18n";
 import { BLOCK_DEFS, BLOCK_GROUPS, BLOCK_ORDER, THEMES, MAX_PAGES, RESERVED_PATHS, makeBlock, newPage, newId, readJson, siteMap, toPath, type Block, type BlockType, type NavItem, type SiteDoc, type SitePage, type ThemeId } from "@/lib/blocks";
 import { saveSite, publishSite } from "@/lib/actions/studio";
 import { aiWriteProfile } from "@/lib/actions/ai";
@@ -90,9 +93,9 @@ const ICONS: Record<BlockType, LucideIcon> = {
 const GROUP_COLOR: Record<string, string> = { Pembuka: "#9B2C5E", Cerita: "#5B4BB5", Jualan: "#D9841C", Info: "#1E7C74" };
 
 const DEVICES = {
-  desktop: { w: 1280, label: "Laptop", icon: Monitor },
-  tablet: { w: 820, label: "Tablet", icon: Tablet },
-  hp: { w: 390, label: "HP", icon: Smartphone },
+  desktop: { w: 1280, label: ["Laptop", "Laptop"] as Pair, icon: Monitor },
+  tablet: { w: 820, label: ["Tablet", "Tablet"] as Pair, icon: Tablet },
+  hp: { w: 390, label: ["HP", "Phone"] as Pair, icon: Smartphone },
 } as const;
 type Device = keyof typeof DEVICES;
 type Tab = "tambah" | "susunan" | "ubah" | "tema";
@@ -121,6 +124,7 @@ export function SiteEditor(props: { shop: SiteShop; published: boolean; canPubli
 }
 
 function EditorInner({ shop, published: initialPublished, canPublish, initialDoc, products }: { shop: SiteShop; published: boolean; canPublish: boolean; initialDoc: SiteDoc; products: SiteProduct[] }) {
+  const t = useT();
   const [doc, setDoc] = useState<SiteDoc>(initialDoc);
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -204,8 +208,8 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
       return;
     }
     setSave("dirty");
-    const t = setTimeout(() => void saveNow(doc, theme), 1200);
-    return () => clearTimeout(t);
+    const tm = setTimeout(() => void saveNow(doc, theme), 1200);
+    return () => clearTimeout(tm);
   }, [doc, theme, saveNow]);
 
   /* ---------- Halaman yang sedang diedit -> dokumen ---------- */
@@ -248,27 +252,27 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
     const editing = pageModal.page;
     if (editing) {
       setDoc((d) => ({ ...d, pages: d.pages.map((p) => (p.id === editing.id ? { ...p, ...info, path: d.pages[0].id === p.id ? "" : info.path } : p)) }));
-      toast("Info halaman disimpan");
+      toast(t("Info halaman disimpan", "Page info saved"));
     } else {
-      const pg = newPage(info.name, info.path, info.desc);
+      const pg = newPage(info.name, info.path, info.desc, t.lang);
       setDoc((d) => {
         const items = readJson<NavItem>(d.nav.props.items);
         const nav = addToNav && items.length < 8 ? { ...d.nav, props: { ...d.nav.props, items: JSON.stringify([...items, { id: newId(), l: info.name.slice(0, 30), t: `p:${pg.id}` }]) } } : d.nav;
         return { nav, pages: [...d.pages, pg] };
       });
-      toast("Halaman dibuat");
+      toast(t("Halaman dibuat", "Page created"));
       play("success");
     }
     setPageModal({ open: false, page: null });
   };
   const deletePage = async (pg: SitePage) => {
-    if (!(await ask(`Hapus halaman "${pg.name}" beserta ${pg.blocks.length} widget di dalamnya? Menu dan tombol yang menuju halaman ini ikut dilepas.`, "Hapus halaman"))) return;
+    if (!(await ask(t(`Hapus halaman "${pg.name}" beserta ${pg.blocks.length} widget di dalamnya? Menu dan tombol yang menuju halaman ini ikut dilepas.`, `Delete the page "${pg.name}" with its ${pg.blocks.length} widget(s)? Menus and buttons pointing to this page will be removed too.`), t("Hapus halaman", "Delete page")))) return;
     setDoc((d) => {
       const gone = new Set([`p:${pg.id}`, ...pg.blocks.map((b) => `b:${b.id}`)]);
       const items = readJson<NavItem>(d.nav.props.items).filter((x) => !gone.has(x.t));
       return { nav: { ...d.nav, props: { ...d.nav.props, items: JSON.stringify(items) } }, pages: d.pages.filter((p) => p.id !== pg.id) };
     });
-    toast("Halaman dihapus");
+    toast(t("Halaman dihapus", "Page deleted"));
   };
   const movePage = (id: string, dir: number) =>
     setDoc((d) => {
@@ -288,11 +292,11 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
   /* ---------- Pintasan keyboard ---------- */
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      const typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
+      const el = e.target as HTMLElement;
+      const typing = el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        void saveNow(docRef.current, theme).then((ok) => ok && toast("Tersimpan"));
+        void saveNow(docRef.current, theme).then((ok) => ok && toast(t("Tersimpan", "Saved")));
       } else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -310,7 +314,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
   const scrollToBlock = (id: string) => requestAnimationFrame(() => scrollCanvas(document.querySelector(`[data-block-id="${id}"]`), "start"));
 
   const insert = (type: BlockType, at?: number) => {
-    const b = makeBlock(type);
+    const b = makeBlock(type, undefined, t.lang);
     commit((x) => {
       const sel = selected ? x.findIndex((y) => y.id === selected) : -1;
       const i = at ?? (sel >= 0 ? sel + 1 : x.length);
@@ -340,7 +344,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
   const remove = async (id: string) => {
     const b = blocks.find((x) => x.id === id);
     if (!b || b.type === "navbar") return;
-    if (!(await ask(`Hapus widget "${BLOCK_DEFS[b.type].label}" dari halaman? Kamu masih bisa mengurungkannya dengan tombol Urungkan.`))) return;
+    if (!(await ask(t(`Hapus widget "${BLOCK_DEFS[b.type].label}" dari halaman? Kamu masih bisa mengurungkannya dengan tombol Urungkan.`, `Remove the "${bt(BLOCK_DEFS[b.type].label, "en")}" widget from the page? You can still undo it with the Undo button.`)))) return;
     commit((x) => x.filter((y) => y.id !== id));
     if (selected === id) setSelected(null);
   };
@@ -508,12 +512,12 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
       selected={sel}
       focusField={focusField}
       theme={theme}
-      onTheme={(t) => {
-        setTheme(t);
+      onTheme={(th) => {
+        setTheme(th);
         play("toggle");
       }}
-      onAdd={(t) => {
-        insert(t);
+      onAdd={(ty) => {
+        insert(ty);
         setSheet(false);
       }}
       onSelect={(id) => {
@@ -549,19 +553,19 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
     <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink">
       {/* Bilah atas */}
       <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2 border-b border-line bg-white/90 px-2.5 backdrop-blur sm:gap-3 sm:px-4">
-        <Link href="/studio/website" className="btn btn-ghost btn-sm !px-2.5" title="Kembali ke studio">
-          <ArrowLeft size={18} /> <span className="hidden md:inline">Studio</span>
+        <Link href="/studio/website" className="btn btn-ghost btn-sm !px-2.5" title={t("Kembali ke studio", "Back to studio")}>
+          <ArrowLeft size={18} /> <span className="hidden md:inline">{t("Studio", "Studio")}</span>
         </Link>
         <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
           <Logo size={28} withText={false} />
           <div className="min-w-0">
             <p className="truncate text-[0.95rem] leading-tight font-semibold">{shop.name}</p>
-            <p className="text-[0.76rem] leading-tight text-ink-3">Editor website</p>
+            <p className="text-[0.76rem] leading-tight text-ink-3">{t("Editor website", "Website editor")}</p>
           </div>
         </div>
         <div className="flex min-w-0 items-center gap-1">
-          <button className={cx("btn btn-sm !px-2.5", page ? "btn-ghost" : "btn-soft")} onClick={closePage} title="Daftar halaman">
-            <Files size={16} /> <span className="hidden sm:inline">Halaman</span>
+          <button className={cx("btn btn-sm !px-2.5", page ? "btn-ghost" : "btn-soft")} onClick={closePage} title={t("Daftar halaman", "Page list")}>
+            <Files size={16} /> <span className="hidden sm:inline">{t("Halaman", "Pages")}</span>
           </button>
           {page && (
             <>
@@ -569,7 +573,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
               <select
                 className="input !min-h-[36px] w-[130px] min-w-0 !py-1 text-[0.88rem] font-semibold sm:w-[170px]"
                 value={page.id}
-                aria-label="Pindah halaman"
+                aria-label={t("Pindah halaman", "Switch page")}
                 onChange={(e) => openPage(e.target.value)}
               >
                 {doc.pages.map((p) => (
@@ -581,7 +585,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
             </>
           )}
         </div>
-        <div className={cx("mx-auto items-center rounded-[12px] border border-line bg-paper-2 p-1", page ? "flex" : "invisible flex")} role="radiogroup" aria-label="Ukuran layar">
+        <div className={cx("mx-auto items-center rounded-[12px] border border-line bg-paper-2 p-1", page ? "flex" : "invisible flex")} role="radiogroup" aria-label={t("Ukuran layar", "Screen size")}>
           {(Object.keys(DEVICES) as Device[]).map((d) => {
             const D = DEVICES[d];
             return (
@@ -590,49 +594,50 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
                 role="radio"
                 aria-checked={device === d}
                 onClick={() => setDevice(d)}
-                title={`Lihat sebagai ${D.label}`}
+                title={t(`Lihat sebagai ${D.label[0]}`, `View as ${D.label[1]}`)}
                 className={cx("flex h-9 items-center gap-1.5 rounded-[9px] px-2.5 text-[0.86rem] font-semibold transition-colors", device === d ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
               >
-                <D.icon size={16} /> <span className="hidden xl:inline">{D.label}</span>
+                <D.icon size={16} /> <span className="hidden xl:inline">{t.p(D.label)}</span>
               </button>
             );
           })}
         </div>
         <div className={cx("items-center gap-1", page ? "flex" : "hidden")}>
-          <button className="btn btn-ghost btn-sm btn-icon" onClick={undo} disabled={!past.current.length} title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
+          <button className="btn btn-ghost btn-sm btn-icon" onClick={undo} disabled={!past.current.length} title={t("Urungkan (Ctrl+Z)", "Undo (Ctrl+Z)")} aria-label={t("Urungkan", "Undo")}>
             <Undo2 size={17} />
           </button>
-          <button className="btn btn-ghost btn-sm btn-icon" onClick={redo} disabled={!future.current.length} title="Ulangi (Ctrl+Y)" aria-label="Ulangi">
+          <button className="btn btn-ghost btn-sm btn-icon" onClick={redo} disabled={!future.current.length} title={t("Ulangi (Ctrl+Y)", "Redo (Ctrl+Y)")} aria-label={t("Ulangi", "Redo")}>
             <Redo2 size={17} />
           </button>
         </div>
         <span className="hidden min-w-[104px] items-center gap-1.5 text-[0.84rem] font-semibold text-ink-2 lg:flex" aria-live="polite">
           {save === "saving" || save === "dirty" ? (
             <>
-              <YarnLoader size={15} className="text-iris" /> Menyimpan…
+              <YarnLoader size={15} className="text-iris" />{t(" Menyimpan…", " Saving…")}
             </>
           ) : save === "saved" ? (
             <>
-              <Check size={15} className="text-ok" /> Tersimpan
+              <Check size={15} className="text-ok" />{t(" Tersimpan", " Saved")}
             </>
           ) : save === "error" ? (
             <>
-              <CloudOff size={15} className="text-bad" /> Gagal simpan
+              <CloudOff size={15} className="text-bad" />{t(" Gagal simpan", " Save failed")}
             </>
           ) : null}
         </span>
+        <LangToggle compact className="hidden sm:grid" />
         <SoundToggle className="hidden lg:grid" />
         {published && (
           <a href={`/s/${slug}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm hidden lg:inline-flex">
-            <ExternalLink size={16} /> Lihat
+            <ExternalLink size={16} />{t(" Lihat", " View")}
           </a>
         )}
         {canPublish ? (
           <button className={cx("btn btn-sm", published ? "btn-soft" : "btn-primary")} onClick={() => setPublishOpen(true)}>
-            <Globe size={16} /> <span className="hidden sm:inline">{published ? "Terbit" : "Terbitkan"}</span>
+            <Globe size={16} /> <span className="hidden sm:inline">{published ? t("Terbit", "Published") : t("Terbitkan", "Publish")}</span>
           </button>
         ) : (
-          <Badge tone={published ? "teal" : "plain"}>{published ? "Terbit" : "Draf"}</Badge>
+          <Badge tone={published ? "teal" : "plain"}>{published ? t("Terbit", "Published") : t("Draf", "Draft")}</Badge>
         )}
       </header>
 
@@ -692,21 +697,21 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
                     <div className="grid min-h-[70vh] place-items-center p-10 text-center">
                       <div className={cx("rounded-[24px] border-2 border-dashed p-12", dropIndex !== null ? "border-iris bg-iris-soft/40" : "border-line-2")}>
                         <MousePointer2 size={34} className="mx-auto text-iris" />
-                        <p className="mt-3 text-[1.3rem] font-semibold">Halaman masih kosong</p>
-                        <p className="mt-1 text-ink-2">Seret widget dari kiri ke sini, atau klik salah satu widget.</p>
+                        <p className="mt-3 text-[1.3rem] font-semibold">{t("Halaman masih kosong", "The page is still empty")}</p>
+                        <p className="mt-1 text-ink-2">{t("Seret widget dari kiri ke sini, atau klik salah satu widget.", "Drag a widget here from the left, or click one of the widgets.")}</p>
                         <button className="btn btn-primary mt-5" onClick={() => insert("hero", 0)}>
-                          <Plus size={17} /> Mulai dengan Sampul
+                          <Plus size={17} />{t(" Mulai dengan Sampul", " Start with a Cover")}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <SiteRenderer shop={previewShop} blocks={blocks} products={products} preview renderBlock={renderBlock} map={map} pagePath={page?.path ?? ""} />
+                    <SiteRenderer lang={t.lang} shop={previewShop} blocks={blocks} products={products} preview renderBlock={renderBlock} map={map} pagePath={page?.path ?? ""} />
                   )}
                 </div>
               </div>
               {drag && (
                 <p className="mt-3 text-center text-[0.86rem] font-semibold text-iris-deep">
-                  Lepaskan di tempat garis ungu. Dekatkan ke tepi atas/bawah untuk menggulir.
+                  {t("Lepaskan di tempat garis ungu. Dekatkan ke tepi atas/bawah untuk menggulir.", "Drop it at the purple line. Move near the top/bottom edge to scroll.")}
                 </p>
               )}
             </div>
@@ -717,11 +722,11 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
           {drag && (
             <div className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[0.92rem] font-semibold text-white shadow-[var(--shadow-3)]">
               {(() => {
-                const t = drag.kind === "new" ? drag.type : blocks.find((b) => b.id === drag.id)?.type ?? "text";
-                const I = ICONS[t];
+                const ty = drag.kind === "new" ? drag.type : blocks.find((b) => b.id === drag.id)?.type ?? "text";
+                const I = ICONS[ty];
                 return (
                   <>
-                    <I size={16} /> {BLOCK_DEFS[t].label}
+                    <I size={16} /> {bt(BLOCK_DEFS[ty].label, t.lang)}
                   </>
                 );
               })()}
@@ -731,17 +736,17 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
 
         {/* HP & tablet: bilah bawah + laci */}
         <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-          {TABS.map((t) => (
+          {TABS.map((tb) => (
             <button
-              key={t.key}
+              key={tb.key}
               onClick={() => {
-                setTab(t.key);
+                setTab(tb.key);
                 setSheet(true);
               }}
-              className={cx("flex flex-1 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[0.74rem] font-semibold", sheet && tab === t.key ? "text-iris" : "text-ink-2")}
+              className={cx("flex flex-1 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[0.74rem] font-semibold", sheet && tab === tb.key ? "text-iris" : "text-ink-2")}
             >
-              <t.icon size={20} />
-              {t.label}
+              <tb.icon size={20} />
+              {t.p(tb.label)}
             </button>
           ))}
         </nav>
@@ -751,7 +756,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
             <div className="absolute inset-x-0 bottom-0 flex h-[min(72dvh,640px)] flex-col overflow-hidden rounded-t-[22px] bg-white shadow-[var(--shadow-3)]">
               <div className="flex items-center justify-between border-b border-line px-4 py-2">
                 <span className="mx-auto h-1.5 w-10 rounded-full bg-line-2" />
-                <button className="btn btn-ghost btn-sm btn-icon absolute right-2" onClick={() => setSheet(false)} aria-label="Tutup">
+                <button className="btn btn-ghost btn-sm btn-icon absolute right-2" onClick={() => setSheet(false)} aria-label={t("Tutup", "Close")}>
                   <X size={18} />
                 </button>
               </div>
@@ -774,7 +779,7 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
           setSlug(r.slug);
           setPublished(pub);
           setPublishOpen(false);
-          toast(pub ? "Website terbit! Bagikan link-nya ke pembeli." : "Website disembunyikan");
+          toast(pub ? t("Website terbit! Bagikan link-nya ke pembeli.", "Website published! Share the link with buyers.") : t("Website disembunyikan", "Website hidden"));
           return null;
         }}
       />
@@ -796,12 +801,12 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
               }
               return b;
             });
-            if (!hero) next.unshift(makeBlock("hero", { eyebrow: c.eyebrow, title: c.title, subtitle: c.subtitle }));
-            if (!about) next.splice(1, 0, makeBlock("about", { title: c.about_title, body: c.about_body }));
+            if (!hero) next.unshift(makeBlock("hero", { eyebrow: c.eyebrow, title: c.title, subtitle: c.subtitle }, t.lang));
+            if (!about) next.splice(1, 0, makeBlock("about", { title: c.about_title, body: c.about_body }, t.lang));
             return next;
           });
           setAiOpen(false);
-          toast("Teks dari AI dipasang. Kamu tetap bisa mengeditnya.");
+          toast(t("Teks dari AI dipasang. Kamu tetap bisa mengeditnya.", "AI text applied. You can still edit it."));
         }}
       />
       {confirmNode}
@@ -809,11 +814,11 @@ function EditorInner({ shop, published: initialPublished, canPublish, initialDoc
   );
 }
 
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-  { key: "tambah", label: "Widget", icon: Plus },
-  { key: "susunan", label: "Susunan", icon: Layers },
-  { key: "ubah", label: "Ubah isi", icon: PenLine },
-  { key: "tema", label: "Tema", icon: Palette },
+const TABS: { key: Tab; label: Pair; icon: LucideIcon }[] = [
+  { key: "tambah", label: ["Widget", "Widgets"], icon: Plus },
+  { key: "susunan", label: ["Susunan", "Layout"], icon: Layers },
+  { key: "ubah", label: ["Ubah isi", "Edit content"], icon: PenLine },
+  { key: "tema", label: ["Tema", "Theme"], icon: Palette },
 ];
 
 /* ================= Blok di kanvas ================= */
@@ -851,6 +856,7 @@ function CanvasBlock({
   onDelete: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef } = useDraggable({ id: `blk:${block.id}` });
   const fixed = block.type === "navbar";
   const minIndex = 1;
@@ -879,28 +885,28 @@ function CanvasBlock({
         onClick={(e) => e.stopPropagation()}
       >
         {!fixed && (
-          <button {...listeners} {...attributes} className={cx(btn, "cursor-grab touch-none active:cursor-grabbing")} aria-label="Seret untuk memindah" title="Seret untuk memindah">
+          <button {...listeners} {...attributes} className={cx(btn, "cursor-grab touch-none active:cursor-grabbing")} aria-label={t("Seret untuk memindah", "Drag to move")} title={t("Seret untuk memindah", "Drag to move")}>
             <GripVertical size={16} />
           </button>
         )}
         <span className="flex items-center gap-1.5 pr-2 text-[0.84rem] font-semibold">
-          <Icon size={14} /> {def.label}
+          <Icon size={14} /> {bt(def.label, t.lang)}
         </span>
-        <button onClick={onEdit} className={btn} aria-label="Ubah isi" title="Ubah isi">
+        <button onClick={onEdit} className={btn} aria-label={t("Ubah isi", "Edit content")} title={t("Ubah isi", "Edit content")}>
           <PenLine size={15} />
         </button>
         {!fixed && (
           <>
-            <button onClick={onUp} disabled={index <= minIndex} className={btn} aria-label="Naikkan" title="Naikkan">
+            <button onClick={onUp} disabled={index <= minIndex} className={btn} aria-label={t("Naikkan", "Move up")} title={t("Naikkan", "Move up")}>
               <ArrowUp size={15} />
             </button>
-            <button onClick={onDown} disabled={index === total - 1} className={btn} aria-label="Turunkan" title="Turunkan">
+            <button onClick={onDown} disabled={index === total - 1} className={btn} aria-label={t("Turunkan", "Move down")} title={t("Turunkan", "Move down")}>
               <ArrowDown size={15} />
             </button>
-            <button onClick={onCopy} className={btn} aria-label="Gandakan" title="Gandakan">
+            <button onClick={onCopy} className={btn} aria-label={t("Gandakan", "Duplicate")} title={t("Gandakan", "Duplicate")}>
               <Copy size={14} />
             </button>
-            <button onClick={onDelete} className={cx(btn, "hover:!bg-[#B4372E]")} aria-label="Hapus widget" title="Hapus">
+            <button onClick={onDelete} className={cx(btn, "hover:!bg-[#B4372E]")} aria-label={t("Hapus widget", "Delete widget")} title={t("Hapus", "Delete")}>
               <Trash2 size={14} />
             </button>
           </>
@@ -962,19 +968,20 @@ function Sidebar({
   onProp: (blockId: string, key: string, value: string) => void;
   onAi: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="hidden grid-cols-4 gap-1 border-b border-line p-2 lg:grid" role="tablist">
-        {TABS.map((t) => (
+        {TABS.map((tb) => (
           <button
-            key={t.key}
+            key={tb.key}
             role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cx("flex flex-col items-center gap-1 rounded-[10px] py-2 text-[0.76rem] font-semibold transition-colors", tab === t.key ? "bg-iris-soft text-iris-deep" : "text-ink-2 hover:bg-paper-2")}
+            aria-selected={tab === tb.key}
+            onClick={() => setTab(tb.key)}
+            className={cx("flex flex-col items-center gap-1 rounded-[10px] py-2 text-[0.76rem] font-semibold transition-colors", tab === tb.key ? "bg-iris-soft text-iris-deep" : "text-ink-2 hover:bg-paper-2")}
           >
-            <t.icon size={18} />
-            {t.label}
+            <tb.icon size={18} />
+            {t.p(tb.label)}
           </button>
         ))}
       </div>
@@ -982,17 +989,17 @@ function Sidebar({
         {tab === "tambah" && (
           <>
             <p className="mb-3 text-[0.88rem] text-ink-2">
-              <b>Seret</b> widget ke halaman di kanan, atau <b>klik</b> untuk menambah di bawah widget yang dipilih.
+              <b>{t("Seret", "Drag")}</b>{t(" widget ke halaman di kanan, atau ", " a widget to the page on the right, or ")}<b>{t("klik", "click")}</b>{t(" untuk menambah di bawah widget yang dipilih.", " to add it below the selected widget.")}
             </p>
             {BLOCK_GROUPS.map((g) => (
               <div key={g} className="mb-4">
                 <p className="mb-2 flex items-center gap-2 text-[0.76rem] font-bold tracking-[0.14em] uppercase" style={{ color: GROUP_COLOR[g] }}>
                   <span className="h-1.5 w-4 rounded-full" style={{ background: GROUP_COLOR[g] }} />
-                  {g}
+                  {bt(g, t.lang)}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {BLOCK_ORDER.filter((t) => BLOCK_DEFS[t].group === g).map((t) => (
-                    <WidgetCard key={t} type={t} onAdd={() => onAdd(t)} />
+                  {BLOCK_ORDER.filter((ty) => BLOCK_DEFS[ty].group === g).map((ty) => (
+                    <WidgetCard key={ty} type={ty} onAdd={() => onAdd(ty)} />
                   ))}
                 </div>
               </div>
@@ -1004,9 +1011,9 @@ function Sidebar({
         {tab === "ubah" && <Inspector block={selected} pages={pages} shop={shop} products={products} focusField={focusField} onProp={onProp} onAi={onAi} onGoAdd={() => setTab("tambah")} />}
         {tab === "tema" && (
           <div className="grid gap-3">
-            <p className="text-[0.88rem] text-ink-2">Tema mengubah warna dan jenis huruf seluruh website.</p>
+            <p className="text-[0.88rem] text-ink-2">{t("Tema mengubah warna dan jenis huruf seluruh website.", "The theme changes the colours and fonts of the whole website.")}</p>
             {(Object.keys(THEMES) as ThemeId[]).map((id) => {
-              const t = THEMES[id];
+              const th = THEMES[id];
               return (
                 <button
                   key={id}
@@ -1014,13 +1021,13 @@ function Sidebar({
                   className={cx("flex items-center gap-3 rounded-[16px] border-2 p-3 text-left transition-colors", theme === id ? "border-iris bg-iris-soft/40" : "border-line hover:border-line-2")}
                 >
                   <span className="flex shrink-0 overflow-hidden rounded-[10px] shadow-inner">
-                    {t.swatch.map((c) => (
+                    {th.swatch.map((c) => (
                       <span key={c} className="h-11 w-5" style={{ background: c }} />
                     ))}
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-semibold">{t.name}</span>
-                    <span className="block text-[0.82rem] text-ink-3">{t.desc}</span>
+                    <span className="block font-semibold">{bt(th.name, t.lang)}</span>
+                    <span className="block text-[0.82rem] text-ink-3">{bt(th.desc, t.lang)}</span>
                   </span>
                   {theme === id && <Check size={18} className="ml-auto shrink-0 text-iris" />}
                 </button>
@@ -1035,22 +1042,23 @@ function Sidebar({
 
 /** Salin widget (beserta isinya) dari halaman lain ke halaman yang sedang diubah. */
 function CopyFromPage({ pages, onCopy }: { pages: SitePage[]; onCopy: (b: Block) => void }) {
+  const t = useT();
   const [pick, setPick] = useState("");
   const all = pages.flatMap((p) => p.blocks.map((b) => ({ b, p })));
   if (!all.length) return null;
   const chosen = all.find((x) => x.b.id === pick);
   return (
     <div className="mt-2 rounded-[14px] border border-line bg-paper-2/60 p-3">
-      <p className="text-[0.9rem] font-semibold">Salin bagian dari halaman lain</p>
-      <p className="mt-0.5 text-[0.82rem] text-ink-2">Pakai widget yang sudah kamu isi di halaman lain, lengkap dengan isinya.</p>
-      <select className="input mt-2 !min-h-[40px] w-full text-[0.9rem]" aria-label="Bagian yang disalin" value={pick} onChange={(e) => setPick(e.target.value)}>
-        <option value="">Pilih bagian…</option>
+      <p className="text-[0.9rem] font-semibold">{t("Salin bagian dari halaman lain", "Copy a section from another page")}</p>
+      <p className="mt-0.5 text-[0.82rem] text-ink-2">{t("Pakai widget yang sudah kamu isi di halaman lain, lengkap dengan isinya.", "Reuse a widget you've already filled in on another page, with all its content.")}</p>
+      <select className="input mt-2 !min-h-[40px] w-full text-[0.9rem]" aria-label={t("Bagian yang disalin", "Section to copy")} value={pick} onChange={(e) => setPick(e.target.value)}>
+        <option value="">{t("Pilih bagian…", "Choose a section…")}</option>
         {pages.map((p) =>
           p.blocks.length ? (
             <optgroup key={p.id} label={p.name}>
               {p.blocks.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {BLOCK_DEFS[b.type].label}
+                  {bt(BLOCK_DEFS[b.type].label, t.lang)}
                   {b.props.title ? ` · ${b.props.title.slice(0, 26)}` : ""}
                 </option>
               ))}
@@ -1066,13 +1074,14 @@ function CopyFromPage({ pages, onCopy }: { pages: SitePage[]; onCopy: (b: Block)
           setPick("");
         }}
       >
-        <Copy size={15} /> Salin ke halaman ini
+        <Copy size={15} />{t(" Salin ke halaman ini", " Copy to this page")}
       </button>
     </div>
   );
 }
 
 function WidgetCard({ type, onAdd }: { type: BlockType; onAdd: () => void }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `new:${type}` });
   const def = BLOCK_DEFS[type];
   const Icon = ICONS[type];
@@ -1083,7 +1092,7 @@ function WidgetCard({ type, onAdd }: { type: BlockType; onAdd: () => void }) {
       {...listeners}
       {...attributes}
       onClick={onAdd}
-      title={def.desc}
+      title={bt(def.desc, t.lang)}
       className={cx(
         "group flex touch-none flex-col items-start gap-2 rounded-[14px] border border-line bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]",
         isDragging && "opacity-40"
@@ -1092,8 +1101,8 @@ function WidgetCard({ type, onAdd }: { type: BlockType; onAdd: () => void }) {
       <span className="grid h-9 w-9 place-items-center rounded-[10px] text-white" style={{ background: color }}>
         <Icon size={17} />
       </span>
-      <span className="text-[0.88rem] leading-tight font-semibold">{def.label}</span>
-      <span className="line-clamp-2 text-[0.74rem] leading-snug text-ink-3">{def.desc}</span>
+      <span className="text-[0.88rem] leading-tight font-semibold">{bt(def.label, t.lang)}</span>
+      <span className="line-clamp-2 text-[0.74rem] leading-snug text-ink-3">{bt(def.desc, t.lang)}</span>
     </button>
   );
 }
@@ -1113,11 +1122,12 @@ function Layers2({
   onCopy: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useT();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  if (!blocks.length) return <p className="text-[0.9rem] text-ink-2">Belum ada widget. Tambahkan dari tab Widget.</p>;
+  if (!blocks.length) return <p className="text-[0.9rem] text-ink-2">{t("Belum ada widget. Tambahkan dari tab Widget.", "No widgets yet. Add some from the Widgets tab.")}</p>;
   return (
     <>
-      <p className="mb-3 text-[0.88rem] text-ink-2">Urutan dari atas ke bawah. Seret pegangan ⋮⋮ untuk memindah.</p>
+      <p className="mb-3 text-[0.88rem] text-ink-2">{t("Urutan dari atas ke bawah. Seret pegangan ⋮⋮ untuk memindah.", "Order from top to bottom. Drag the ⋮⋮ handle to move.")}</p>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -1141,6 +1151,7 @@ function Layers2({
 }
 
 function LayerRow({ block, n, selected, onSelect, onCopy, onDelete }: { block: Block; n: number; selected: boolean; onSelect: () => void; onCopy: () => void; onDelete: () => void }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const def = BLOCK_DEFS[block.type];
   const Icon = ICONS[block.type];
@@ -1154,7 +1165,7 @@ function LayerRow({ block, n, selected, onSelect, onCopy, onDelete }: { block: B
         isDragging && "relative z-10 shadow-[var(--shadow-3)]"
       )}
     >
-      <button {...listeners} {...attributes} className="grid h-9 w-7 cursor-grab touch-none place-items-center rounded-[8px] text-ink-3 hover:bg-paper-2 active:cursor-grabbing" aria-label={`Seret ${def.label}`}>
+      <button {...listeners} {...attributes} className="grid h-9 w-7 cursor-grab touch-none place-items-center rounded-[8px] text-ink-3 hover:bg-paper-2 active:cursor-grabbing" aria-label={t(`Seret ${def.label}`, `Drag ${bt(def.label, "en")}`)}>
         <GripVertical size={16} />
       </button>
       <button onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
@@ -1163,15 +1174,15 @@ function LayerRow({ block, n, selected, onSelect, onCopy, onDelete }: { block: B
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[0.9rem] font-semibold">
-            {n}. {def.label}
+            {n}. {bt(def.label, t.lang)}
           </span>
-          <span className="block truncate text-[0.76rem] text-ink-3">{snippet(block) || def.desc}</span>
+          <span className="block truncate text-[0.76rem] text-ink-3">{snippet(block) || bt(def.desc, t.lang)}</span>
         </span>
       </button>
-      <button onClick={onCopy} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink-3 hover:bg-paper-2" aria-label="Gandakan" title="Gandakan">
+      <button onClick={onCopy} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink-3 hover:bg-paper-2" aria-label={t("Gandakan", "Duplicate")} title={t("Gandakan", "Duplicate")}>
         <Copy size={14} />
       </button>
-      <button onClick={onDelete} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label="Hapus" title="Hapus">
+      <button onClick={onDelete} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={t("Hapus", "Delete")} title={t("Hapus", "Delete")}>
         <Trash2 size={14} />
       </button>
     </li>
@@ -1197,17 +1208,18 @@ function Inspector({
   onAi: () => void;
   onGoAdd: () => void;
 }) {
+  const t = useT();
   if (!block)
     return (
       <div className="grid place-items-center gap-3 py-10 text-center text-ink-2">
         <MousePointer2 size={28} className="text-iris" />
         <p>
-          Klik salah satu widget di halaman untuk mengubah isinya.
+          {t("Klik salah satu widget di halaman untuk mengubah isinya.", "Click a widget on the page to edit its content.")}
           <br />
-          <span className="text-[0.88rem] text-ink-3">Kamu juga bisa langsung mengetik di atas teksnya.</span>
+          <span className="text-[0.88rem] text-ink-3">{t("Kamu juga bisa langsung mengetik di atas teksnya.", "You can also type directly on its text.")}</span>
         </p>
         <button className="btn btn-soft btn-sm" onClick={onGoAdd}>
-          <Plus size={15} /> Tambah widget
+          <Plus size={15} />{t(" Tambah widget", " Add widget")}
         </button>
       </div>
     );
@@ -1226,14 +1238,14 @@ function Inspector({
           <Icon size={18} />
         </span>
         <div>
-          <p className="font-semibold">{def.label}</p>
-          <p className="text-[0.82rem] text-ink-3">{def.desc}</p>
+          <p className="font-semibold">{bt(def.label, t.lang)}</p>
+          <p className="text-[0.82rem] text-ink-3">{bt(def.desc, t.lang)}</p>
         </div>
       </div>
-      <p className="rounded-[12px] bg-paper-2 px-3 py-2 text-[0.82rem] text-ink-2">Ubah di sini atau ketik langsung di halaman. Keduanya selalu sama.</p>
+      <p className="rounded-[12px] bg-paper-2 px-3 py-2 text-[0.82rem] text-ink-2">{t("Ubah di sini atau ketik langsung di halaman. Keduanya selalu sama.", "Edit here or type directly on the page. Both always stay in sync.")}</p>
       {(block.type === "hero" || block.type === "about") && (
         <button className="btn btn-cool btn-sm" onClick={onAi}>
-          <Sparkles size={15} /> Tulis sampul & cerita dengan AI
+          <Sparkles size={15} />{t(" Tulis sampul & cerita dengan AI", " Write cover & story with AI")}
         </button>
       )}
       {def.fields.map((f) => {
@@ -1246,16 +1258,16 @@ function Inspector({
             return (
               <div key={f.key} className="rounded-[14px] border border-line bg-paper-2/60 p-3 text-[0.86rem] text-ink-2">
                 <p>
-                  Kartu diambil otomatis dari <b>{products.length} produk</b> yang ditampilkan di menu Produk: nama, harga, foto, dan deskripsinya selalu sama.
+                  {t("Kartu diambil otomatis dari ", "Cards are taken automatically from the ")}<b>{products.length}{t(" produk", " products")}</b>{t(" yang ditampilkan di menu Produk: nama, harga, foto, dan deskripsinya selalu sama.", " shown in the Products menu: names, prices, photos, and descriptions always match.")}
                 </p>
                 <p className="mt-1.5">
-                  Pilih <b>Atur sendiri</b> di atas untuk mengubah, menambah, atau mengurutkan kartu sendiri.
+                  {t("Pilih ", "Choose ")}<b>{t("Atur sendiri", "Set up myself")}</b>{t(" di atas untuk mengubah, menambah, atau mengurutkan kartu sendiri.", " above to edit, add, or reorder the cards yourself.")}
                 </p>
               </div>
             );
           return (
             <div key={f.key} className="block min-w-0">
-              <span className="field-label">{f.label}</span>
+              <span className="field-label">{bt(f.label, t.lang)}</span>
               {block.type === "navbar" ? (
                 <NavEditor value={v} pages={pages} onChange={set} />
               ) : block.type === "contact" ? (
@@ -1274,23 +1286,23 @@ function Inspector({
           if (block.props.media === "none") return null;
           return (
             <div key={f.key} className="block min-w-0">
-              <span className="field-label">{f.label}</span>
+              <span className="field-label">{bt(f.label, t.lang)}</span>
               <ProductPicks value={v} products={products} onChange={set} />
-              {f.hint && <span className="field-hint block">{f.hint}</span>}
+              {f.hint && <span className="field-hint block">{bt(f.hint, t.lang)}</span>}
             </div>
           );
         }
         if (f.kind === "link")
           return (
             <div key={f.key} className="block">
-              <span className="field-label">{f.label}</span>
-              <LinkPicker value={v} pages={pages} self={block.id} label={f.label} onChange={set} />
-              {f.hint && <span className="field-hint block">{f.hint}</span>}
+              <span className="field-label">{bt(f.label, t.lang)}</span>
+              <LinkPicker value={v} pages={pages} self={block.id} label={bt(f.label, t.lang)} onChange={set} />
+              {f.hint && <span className="field-hint block">{bt(f.hint, t.lang)}</span>}
             </div>
           );
         return (
           <label key={f.key} className="block">
-            <span className={cx("field-label", active && "!text-iris")}>{f.label}</span>
+            <span className={cx("field-label", active && "!text-iris")}>{bt(f.label, t.lang)}</span>
             {f.kind === "select" ? (
               <select
                 className="input w-full min-w-0"
@@ -1304,7 +1316,7 @@ function Inspector({
               >
                 {f.options?.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {bt(o.label, t.lang)}
                   </option>
                 ))}
               </select>
@@ -1319,12 +1331,12 @@ function Inspector({
             ) : (
               <input className={cx("input", active && "!border-iris")} value={v} maxLength={140} onFocus={() => reveal(f.key)} onChange={(e) => onProp(block.id, f.key, e.target.value.replace(/\n/g, " "))} />
             )}
-            {f.hint && <span className="field-hint block">{f.hint}</span>}
+            {f.hint && <span className="field-hint block">{bt(f.hint, t.lang)}</span>}
           </label>
         );
       })}
-      {block.type === "gallery" && <p className="text-[0.84rem] text-ink-3">Foto diambil otomatis dari menu Produk (yang ditampilkan).</p>}
-      {block.type === "order" && <p className="text-[0.84rem] text-ink-3">Pesanan dari formulir ini otomatis masuk ke menu Pesanan.</p>}
+      {block.type === "gallery" && <p className="text-[0.84rem] text-ink-3">{t("Foto diambil otomatis dari menu Produk (yang ditampilkan).", "Photos are taken automatically from the Products menu (those shown).")}</p>}
+      {block.type === "order" && <p className="text-[0.84rem] text-ink-3">{t("Pesanan dari formulir ini otomatis masuk ke menu Pesanan.", "Orders from this form go straight to the Orders menu.")}</p>}
     </div>
   );
 }
@@ -1332,6 +1344,7 @@ function Inspector({
 /* ================= Terbitkan ================= */
 
 function PublishModal({ open, onClose, slug: initialSlug, published, onDone }: { open: boolean; onClose: () => void; slug: string; published: boolean; onDone: (pub: boolean, slug: string) => Promise<string | null> }) {
+  const t = useT();
   const [slug, setSlug] = useState(initialSlug);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -1352,23 +1365,23 @@ function PublishModal({ open, onClose, slug: initialSlug, published, onDone }: {
     else router.refresh();
   };
   return (
-    <Modal open={open} onClose={onClose} title={published ? "Website sudah terbit" : "Terbitkan website"} desc="Pilih alamat website tokomu, lalu bagikan link-nya ke pembeli.">
+    <Modal open={open} onClose={onClose} title={published ? t("Website sudah terbit", "Website is published") : t("Terbitkan website", "Publish website")} desc={t("Pilih alamat website tokomu, lalu bagikan link-nya ke pembeli.", "Choose your shop website address, then share the link with buyers.")}>
       <div className="grid gap-4">
-        <Field label="Alamat website" hint="Huruf kecil, angka, dan tanda minus.">
+        <Field label={t("Alamat website", "Website address")} hint={t("Huruf kecil, angka, dan tanda minus.", "Lowercase letters, numbers, and hyphens.")}>
           <div className="flex items-center overflow-hidden rounded-[14px] border-[1.5px] border-line bg-white focus-within:border-iris">
             <span className="pl-3.5 text-[0.9rem] whitespace-nowrap text-ink-3">{origin.replace(/^https?:\/\//, "")}/s/</span>
-            <input className="min-h-[46px] w-full bg-transparent pr-3 font-semibold outline-none" value={slug} maxLength={40} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} aria-label="Alamat website" />
+            <input className="min-h-[46px] w-full bg-transparent pr-3 font-semibold outline-none" value={slug} maxLength={40} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} aria-label={t("Alamat website", "Website address")} />
           </div>
         </Field>
         {err && <p role="alert" className="rounded-[14px] bg-bad-soft px-4 py-3 font-medium text-bad">{err}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {published && (
             <button className="btn btn-ghost" disabled={busy} onClick={() => go(false)}>
-              Sembunyikan website
+              {t("Sembunyikan website", "Hide website")}
             </button>
           )}
           <button className="btn btn-primary" disabled={busy || slug.length < 3} onClick={() => go(true)}>
-            {busy ? <YarnLoader /> : <Globe size={17} />} {published ? "Simpan & tetap terbit" : "Terbitkan sekarang"}
+            {busy ? <YarnLoader /> : <Globe size={17} />} {published ? t("Simpan & tetap terbit", "Save & stay published") : t("Terbitkan sekarang", "Publish now")}
           </button>
         </div>
       </div>
@@ -1381,27 +1394,28 @@ function PublishModal({ open, onClose, slug: initialSlug, published, onDone }: {
 type ProfileCopy = Awaited<ReturnType<typeof aiWriteProfile>>["data"];
 
 function ProfileAi({ open, onClose, onApply }: { open: boolean; onClose: () => void; onApply: (c: ProfileCopy) => void }) {
+  const t = useT();
   const [a, setA] = useState({ since: "", special: "", buyers: "", tone: "hangat" });
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Awaited<ReturnType<typeof aiWriteProfile>> | null>(null);
   const [err, setErr] = useState("");
   return (
-    <Modal open={open} onClose={onClose} title="Tulis profil toko dengan AI" desc="Jawab pertanyaan singkat ini. AI menuliskan teks sampul dan cerita toko, lalu kamu bisa mengeditnya.">
+    <Modal open={open} onClose={onClose} title={t("Tulis profil toko dengan AI", "Write your shop profile with AI")} desc={t("Jawab pertanyaan singkat ini. AI menuliskan teks sampul dan cerita toko, lalu kamu bisa mengeditnya.", "Answer these short questions. AI writes the cover text and shop story, and then you can edit it.")}>
       <div className="grid gap-4">
-        <Field label="Sejak kapan mulai berkarya?">
-          <input className="input" value={a.since} onChange={(e) => setA({ ...a, since: e.target.value })} placeholder="2019, waktu hamil anak pertama" maxLength={60} />
+        <Field label={t("Sejak kapan mulai berkarya?", "When did you start making?")}>
+          <input className="input" value={a.since} onChange={(e) => setA({ ...a, since: e.target.value })} placeholder={t("2019, waktu hamil anak pertama", "2019, while expecting my first child")} maxLength={60} />
         </Field>
-        <Field label="Apa yang spesial dari karyamu?">
-          <textarea className="input" rows={2} value={a.special} onChange={(e) => setA({ ...a, special: e.target.value })} placeholder="Motif khas daerah, bahan alami yang aman untuk anak" maxLength={300} />
+        <Field label={t("Apa yang spesial dari karyamu?", "What's special about your work?")}>
+          <textarea className="input" rows={2} value={a.special} onChange={(e) => setA({ ...a, special: e.target.value })} placeholder={t("Motif khas daerah, bahan alami yang aman untuk anak", "Regional motifs, natural materials safe for kids")} maxLength={300} />
         </Field>
-        <Field label="Siapa yang biasanya membeli?">
-          <input className="input" value={a.buyers} onChange={(e) => setA({ ...a, buyers: e.target.value })} placeholder="Kado ulang tahun anak, suvenir acara" maxLength={200} />
+        <Field label={t("Siapa yang biasanya membeli?", "Who usually buys?")}>
+          <input className="input" value={a.buyers} onChange={(e) => setA({ ...a, buyers: e.target.value })} placeholder={t("Kado ulang tahun anak, suvenir acara", "Kids' birthday gifts, event souvenirs")} maxLength={200} />
         </Field>
-        <Field label="Gaya bahasa">
+        <Field label={t("Gaya bahasa", "Tone of voice")}>
           <select className="input" value={a.tone} onChange={(e) => setA({ ...a, tone: e.target.value })}>
-            <option value="hangat">Hangat & bersahabat</option>
-            <option value="ceria">Ceria & santai</option>
-            <option value="elegan">Elegan & tenang</option>
+            <option value="hangat">{t("Hangat & bersahabat", "Warm & friendly")}</option>
+            <option value="ceria">{t("Ceria & santai", "Cheerful & relaxed")}</option>
+            <option value="elegan">{t("Elegan & tenang", "Elegant & calm")}</option>
           </select>
         </Field>
       </div>
@@ -1427,16 +1441,16 @@ function ProfileAi({ open, onClose, onApply }: { open: boolean; onClose: () => v
             try {
               setRes(await aiWriteProfile(a));
             } catch {
-              setErr("Asisten sedang tidak bisa dihubungi. Coba lagi sebentar.");
+              setErr(t("Asisten sedang tidak bisa dihubungi. Coba lagi sebentar.", "The assistant can't be reached right now. Try again in a moment."));
             }
             setBusy(false);
           }}
         >
-          {busy ? <YarnLoader /> : <Sparkles size={17} />} {res ? "Tulis ulang" : "Tulis"}
+          {busy ? <YarnLoader /> : <Sparkles size={17} />} {res ? t("Tulis ulang", "Rewrite") : t("Tulis", "Write")}
         </button>
         {res && (
           <button className="btn btn-primary" onClick={() => onApply(res.data)}>
-            Pakai teks ini
+            {t("Pakai teks ini", "Use this text")}
           </button>
         )}
       </div>
@@ -1467,18 +1481,19 @@ function PagesView({
   onDelete: (p: SitePage) => void;
   onMove: (id: string, d: number) => void;
 }) {
+  const t = useT();
   const url = (path: string) => `/s/${slug}${path ? `/${path}` : ""}`;
   return (
     <main className="scroll-soft min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[0.78rem] font-bold tracking-[0.14em] text-iris uppercase">Langkah 1</p>
-            <h1 className="mt-1 text-[1.7rem] leading-tight font-semibold sm:text-[2rem]">Halaman website</h1>
-            <p className="mt-1.5 max-w-xl text-ink-2">Pilih halaman yang mau diubah, lalu susun widget di dalamnya. Menu Atas dan tema berlaku untuk semua halaman.</p>
+            <p className="text-[0.78rem] font-bold tracking-[0.14em] text-iris uppercase">{t("Langkah 1", "Step 1")}</p>
+            <h1 className="mt-1 text-[1.7rem] leading-tight font-semibold sm:text-[2rem]">{t("Halaman website", "Website pages")}</h1>
+            <p className="mt-1.5 max-w-xl text-ink-2">{t("Pilih halaman yang mau diubah, lalu susun widget di dalamnya. Menu Atas dan tema berlaku untuk semua halaman.", "Choose the page you want to edit, then arrange widgets in it. The Top Menu and theme apply to all pages.")}</p>
           </div>
           <button className="btn btn-primary shrink-0 self-start sm:self-auto" onClick={onNew} disabled={pages.length >= MAX_PAGES}>
-            <Plus size={17} /> Halaman baru
+            <Plus size={17} />{t(" Halaman baru", " New page")}
           </button>
         </div>
 
@@ -1492,37 +1507,37 @@ function PagesView({
                   <div className="min-w-0 flex-1">
                     <p className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-[1.08rem] font-semibold">{p.name}</span>
-                      {home && <Badge tone="iris">Beranda</Badge>}
+                      {home && <Badge tone="iris">{t("Beranda", "Home")}</Badge>}
                     </p>
                     <p className="truncate font-mono text-[0.8rem] text-ink-3">{url(p.path)}</p>
                   </div>
                   {!home && (
                     <div className="flex shrink-0 items-center">
-                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i <= 1} onClick={() => onMove(p.id, -1)} aria-label={`Naikkan ${p.name}`} title="Naikkan">
+                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i <= 1} onClick={() => onMove(p.id, -1)} aria-label={t(`Naikkan ${p.name}`, `Move ${p.name} up`)} title={t("Naikkan", "Move up")}>
                         <ArrowUp size={15} />
                       </button>
-                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i === pages.length - 1} onClick={() => onMove(p.id, 1)} aria-label={`Turunkan ${p.name}`} title="Turunkan">
+                      <button className="btn btn-ghost btn-sm btn-icon" disabled={i === pages.length - 1} onClick={() => onMove(p.id, 1)} aria-label={t(`Turunkan ${p.name}`, `Move ${p.name} down`)} title={t("Turunkan", "Move down")}>
                         <ArrowDown size={15} />
                       </button>
                     </div>
                   )}
                 </div>
-                <p className={cx("mt-3 line-clamp-2 text-[0.9rem]", p.desc ? "text-ink-2" : "text-ink-3 italic")}>{p.desc || "Belum ada deskripsi halaman."}</p>
-                <p className="mt-2 text-[0.8rem] text-ink-3">{p.blocks.length} widget</p>
+                <p className={cx("mt-3 line-clamp-2 text-[0.9rem]", p.desc ? "text-ink-2" : "text-ink-3 italic")}>{p.desc || t("Belum ada deskripsi halaman.", "No page description yet.")}</p>
+                <p className="mt-2 text-[0.8rem] text-ink-3">{p.blocks.length}{t(" widget", " widgets")}</p>
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                   <button className="btn btn-primary btn-sm" onClick={() => onOpen(p.id)}>
-                    <PenLine size={15} /> Edit isi
+                    <PenLine size={15} />{t(" Ubah isi", " Edit content")}
                   </button>
                   <button className="btn btn-soft btn-sm" onClick={() => onEdit(p)}>
-                    <Pencil size={14} /> Nama & alamat
+                    <Pencil size={14} />{t(" Nama & alamat", " Name & address")}
                   </button>
                   {published && (
-                    <a className="btn btn-ghost btn-sm" href={url(p.path)} target="_blank" rel="noreferrer" aria-label={`Lihat ${p.name}`}>
+                    <a className="btn btn-ghost btn-sm" href={url(p.path)} target="_blank" rel="noreferrer" aria-label={t(`Lihat ${p.name}`, `View ${p.name}`)}>
                       <ExternalLink size={14} />
                     </a>
                   )}
                   {!home && (
-                    <button className="btn btn-ghost btn-sm ml-auto text-bad hover:!bg-bad-soft" onClick={() => onDelete(p)} aria-label={`Hapus ${p.name}`}>
+                    <button className="btn btn-ghost btn-sm ml-auto text-bad hover:!bg-bad-soft" onClick={() => onDelete(p)} aria-label={t(`Hapus ${p.name}`, `Delete ${p.name}`)}>
                       <Trash2 size={15} />
                     </button>
                   )}
@@ -1537,24 +1552,24 @@ function PagesView({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-[1.08rem] font-semibold">Semua produk</span>
-                  <Badge>Otomatis</Badge>
+                  <span className="truncate text-[1.08rem] font-semibold">{t("Semua produk", "All products")}</span>
+                  <Badge>{t("Otomatis", "Automatic")}</Badge>
                 </p>
                 <p className="truncate font-mono text-[0.8rem] text-ink-3">{url("produk")}</p>
               </div>
             </div>
-            <p className="mt-3 text-[0.9rem] text-ink-2">Berisi semua kartu dari widget Katalog. Tidak perlu diatur: isinya mengikuti Katalog.</p>
+            <p className="mt-3 text-[0.9rem] text-ink-2">{t("Berisi semua kartu dari widget Katalog. Tidak perlu diatur: isinya mengikuti Katalog.", "Contains every card from the Catalogue widget. Nothing to set up: it follows the Catalogue.")}</p>
             {published && (
               <div className="mt-4 border-t border-line pt-3">
                 <a className="btn btn-ghost btn-sm" href={url("produk")} target="_blank" rel="noreferrer">
-                  <ExternalLink size={14} /> Lihat
+                  <ExternalLink size={14} />{t(" Lihat", " View")}
                 </a>
               </div>
             )}
           </li>
         </ul>
         <p className="mt-4 text-[0.84rem] text-ink-3">
-          {pages.length} dari maksimal {MAX_PAGES} halaman.
+          {pages.length}{t(" dari maksimal ", " of max ")}{MAX_PAGES}{t(" halaman.", " pages.")}
         </p>
       </div>
     </main>
@@ -1578,6 +1593,7 @@ function PageModal({
   onClose: () => void;
   onSave: (info: PageInfo, addToNav: boolean) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [desc, setDesc] = useState("");
@@ -1596,18 +1612,18 @@ function PageModal({
   const submit = () => {
     const n = name.trim();
     const pth = home ? "" : toPath(path);
-    if (n.length < 2) return setErr("Nama halaman minimal 2 huruf.");
-    if (!home && !pth) return setErr("Alamat halaman wajib diisi (huruf kecil, angka, tanda minus).");
-    if (!home && RESERVED_PATHS.has(pth)) return setErr(`Alamat “${pth}” dipakai sistem. Pilih alamat lain.`);
-    if (!home && taken.includes(pth)) return setErr("Alamat itu sudah dipakai halaman lain.");
+    if (n.length < 2) return setErr(t("Nama halaman minimal 2 huruf.", "Page name must be at least 2 characters."));
+    if (!home && !pth) return setErr(t("Alamat halaman wajib diisi (huruf kecil, angka, tanda minus).", "Page address is required (lowercase letters, numbers, hyphens)."));
+    if (!home && RESERVED_PATHS.has(pth)) return setErr(t(`Alamat “${pth}” dipakai sistem. Pilih alamat lain.`, `The address “${pth}” is used by the system. Choose another address.`));
+    if (!home && taken.includes(pth)) return setErr(t("Alamat itu sudah dipakai halaman lain.", "That address is already used by another page."));
     onSave({ name: n.slice(0, 40), path: pth, desc: desc.trim().slice(0, 200) }, !page && nav);
   };
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={page ? `Ubah halaman “${page.name}”` : "Halaman baru"}
-      desc={page ? "Nama tampil di daftar dan menu, alamat dipakai di link, deskripsi tampil di hasil pencarian Google." : "Halaman baru dimulai dengan satu widget teks. Kamu bisa menambah widget apa pun setelahnya."}
+      title={page ? t(`Ubah halaman “${page.name}”`, `Edit page “${page.name}”`) : t("Halaman baru", "New page")}
+      desc={page ? t("Nama tampil di daftar dan menu, alamat dipakai di link, deskripsi tampil di hasil pencarian Google.", "The name shows in the list and menu, the address is used in the link, the description shows in Google search results.") : t("Halaman baru dimulai dengan satu widget teks. Kamu bisa menambah widget apa pun setelahnya.", "A new page starts with one text widget. You can add any widget afterwards.")}
     >
       <form
         className="grid gap-4"
@@ -1616,13 +1632,13 @@ function PageModal({
           submit();
         }}
       >
-        <Field label="Nama halaman" required>
+        <Field label={t("Nama halaman", "Page name")} required>
           <input
             className="input"
             value={name}
             maxLength={40}
             autoFocus
-            placeholder="Contoh: Cara Pesan"
+            placeholder={t("Contoh: Cara Pesan", "Example: How to Order")}
             onChange={(e) => {
               setName(e.target.value);
               if (!touched && !home) setPath(toPath(e.target.value));
@@ -1630,14 +1646,14 @@ function PageModal({
           />
         </Field>
         {!home && (
-          <Field label="Alamat halaman" hint="Huruf kecil, angka, dan tanda minus." required>
+          <Field label={t("Alamat halaman", "Page address")} hint={t("Huruf kecil, angka, dan tanda minus.", "Lowercase letters, numbers, and hyphens.")} required>
             <div className="flex min-w-0 items-center overflow-hidden rounded-[14px] border-[1.5px] border-line bg-white focus-within:border-iris">
               <span className="shrink-0 truncate pl-3 text-[0.86rem] text-ink-3 sm:max-w-none">/s/{slug}/</span>
               <input
                 className="min-h-[46px] w-full min-w-0 bg-transparent pr-3 font-semibold outline-none"
                 value={path}
                 maxLength={40}
-                aria-label="Alamat halaman"
+                aria-label={t("Alamat halaman", "Page address")}
                 onChange={(e) => {
                   setTouched(true);
                   setPath(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
@@ -1646,13 +1662,13 @@ function PageModal({
             </div>
           </Field>
         )}
-        <Field label="Deskripsi halaman" hint="1–2 kalimat tentang isi halaman ini.">
-          <textarea className="input min-h-[84px]" value={desc} maxLength={200} placeholder="Contoh: Langkah memesan, ongkos kirim, dan waktu pengerjaan." onChange={(e) => setDesc(e.target.value)} />
+        <Field label={t("Deskripsi halaman", "Page description")} hint={t("1–2 kalimat tentang isi halaman ini.", "1–2 sentences about this page's content.")}>
+          <textarea className="input min-h-[84px]" value={desc} maxLength={200} placeholder={t("Contoh: Langkah memesan, ongkos kirim, dan waktu pengerjaan.", "Example: How to order, shipping costs, and making time.")} onChange={(e) => setDesc(e.target.value)} />
         </Field>
         {!page && (
           <label className="flex items-center gap-2.5 text-[0.95rem] font-medium">
             <input type="checkbox" className="h-5 w-5 accent-[var(--color-iris)]" checked={nav} onChange={(e) => setNav(e.target.checked)} />
-            Tambahkan ke Menu Atas
+            {t("Tambahkan ke Menu Atas", "Add to the Top Menu")}
           </label>
         )}
         {err && (
@@ -1662,10 +1678,10 @@ function PageModal({
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Batal
+            {t("Batal", "Cancel")}
           </button>
           <button className="btn btn-primary">
-            <Check size={16} /> {page ? "Simpan" : "Buat halaman"}
+            <Check size={16} /> {page ? t("Simpan", "Save") : t("Buat halaman", "Create page")}
           </button>
         </div>
       </form>

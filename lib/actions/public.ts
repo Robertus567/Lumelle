@@ -1,4 +1,6 @@
 "use server";
+import { getT } from "@/lib/i18n-server";
+import { trMsg } from "../msg";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { one, q, newId } from "../db";
@@ -37,37 +39,38 @@ export async function submitPublicOrder(prev: PublicOrderState, fd: FormData): P
 type Prod = { id: string; name: string; hours: number; price: number };
 
 async function submit(fd: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const t = await getT();
   const p = Schema.safeParse(Object.fromEntries(fd));
   if (!p.success) {
     const issue = p.error.issues[0];
-    return { error: issue.message === "spam" ? "Permintaan ditolak." : issue.message };
+    return { error: issue.message === "spam" ? t("Permintaan ditolak.", "Request rejected.") : trMsg(issue.message, t.lang) };
   }
   const d = p.data;
   let raw: unknown;
   try {
     raw = JSON.parse(d.items);
   } catch {
-    return { error: "Daftar barang tidak terbaca. Muat ulang halaman lalu coba lagi." };
+    return { error: t("Daftar barang tidak terbaca. Muat ulang halaman lalu coba lagi.", "The item list couldn't be read. Reload the page and try again.") };
   }
-  if (!Array.isArray(raw) || raw.length === 0) return { error: "Pilih produk atau tulis barang yang ingin dipesan." };
-  if (raw.length > 10) return { error: "Maksimal 10 barang dalam satu pesanan." };
+  if (!Array.isArray(raw) || raw.length === 0) return { error: t("Pilih produk atau tulis barang yang ingin dipesan.", "Choose a product or write the item you want to order.") };
+  if (raw.length > 10) return { error: t("Maksimal 10 barang dalam satu pesanan.", "At most 10 items in one order.") };
   const items: z.infer<typeof Item>[] = [];
   for (const [i, x] of raw.entries()) {
     const r = Item.safeParse(x);
-    if (!r.success) return { error: `Barang ${i + 1}: ${r.error.issues[0].message}` };
+    if (!r.success) return { error: t(`Barang ${i + 1}: `, `Item ${i + 1}: `) + trMsg(r.error.issues[0].message, t.lang) };
     items.push(r.data);
   }
   const due = d.due && toDate(d.due) ? d.due.slice(0, 10) : null;
-  if (due && due < todayWIB()) return { error: "Tanggal butuh tidak boleh sebelum hari ini." };
+  if (due && due < todayWIB()) return { error: t("Tanggal butuh tidak boleh sebelum hari ini.", "The needed date can't be before today.") };
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "local").split(",")[0].trim();
   const now = Date.now();
   const list = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (list.length >= 5) return { error: "Terlalu banyak permintaan. Coba lagi beberapa menit lagi." };
+  if (list.length >= 5) return { error: t("Terlalu banyak permintaan. Coba lagi beberapa menit lagi.", "Too many requests. Try again in a few minutes.") };
 
   const shop = await one<{ id: string }>("select id from shops where slug=$1 and published=true", [d.slug]);
-  if (!shop) return { error: "Toko tidak ditemukan." };
+  if (!shop) return { error: t("Toko tidak ditemukan.", "Shop not found.") };
   // produk dipilih dari daftar (id) atau ditulis sendiri (dicocokkan dengan nama produk bila sama)
   const rows: { title: string; qty: number; product: Prod | null }[] = [];
   for (const [i, it] of items.entries()) {
@@ -77,7 +80,7 @@ async function submit(fd: FormData): Promise<{ ok?: boolean; error?: string }> {
         ? await one<Prod>("select id, name, hours, price from products where shop_id=$1 and lower(name)=lower($2) and visible=true limit 1", [shop.id, it.product])
         : null;
     const title = product?.name ?? it.product;
-    if (title.length < 2) return { error: items.length > 1 ? `Barang ${i + 1}: pilih produk atau tulis barangnya (minimal 2 huruf).` : "Pilih produk atau tulis barang yang ingin dipesan." };
+    if (title.length < 2) return { error: items.length > 1 ? t(`Barang ${i + 1}: pilih produk atau tulis barangnya (minimal 2 huruf).`, `Item ${i + 1}: choose a product or write the item (at least 2 characters).`) : t("Pilih produk atau tulis barang yang ingin dipesan.", "Choose a product or write the item you want to order.") };
     rows.push({ title, qty: it.quantity, product });
   }
   hits.set(ip, [...list, now]);

@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBox } from "@react-three/drei";
 import { themeOf } from "@/lib/blocks";
+import { texLang } from "@/lib/i18n";
 import type { MallShop } from "@/lib/types";
 import { useCanvasTex, fitText, readable } from "./tex";
 import { Shopkeeper } from "./Shopkeeper";
@@ -138,12 +139,13 @@ export function Storefront({ shop, position, look }: { shop: MallShop; position:
       g.fillStyle = accent;
       g.fillRect(0, 0, 256, 70);
       g.fillStyle = readable(accent);
-      fitText(g, "Segera", 128, 38, 220, 40);
+      const en = texLang() === "en";
+      fitText(g, en ? "Opening" : "Segera", 128, 38, 220, 40);
       g.fillStyle = "#2A2235";
-      fitText(g, "buka", 128, 140, 220, 74);
+      fitText(g, en ? "soon" : "buka", 128, 140, 220, 74);
       g.font = "26px Figtree, system-ui, sans-serif";
-      g.fillText("websitenya sedang", 128, 220);
-      g.fillText("disiapkan ♥", 128, 254);
+      g.fillText(en ? "the website is" : "websitenya sedang", 128, 220);
+      g.fillText(en ? "being prepared ♥" : "disiapkan ♥", 128, 254);
     },
     [accent]
   );

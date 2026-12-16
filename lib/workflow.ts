@@ -67,3 +67,45 @@ export async function onNewOrders(shopId: string, orders: { id: string; title: s
     link: "/studio/tugas",
   });
 }
+
+const fmtQty = (n: number) => String(Math.round(Number(n) * 100) / 100).replace(".", ",");
+
+/**
+ * Bahan/alat yang stoknya sudah di batas aman atau kurang → notifikasi ke pemilik dan anggota tim
+ * yang boleh melihat Persediaan. Satu bahan paling banyak sekali per 24 jam per penerima, supaya tidak berisik.
+ * Dipanggil setelah stok berkurang (pesanan selesai, pemakaian, ubah stok) dan saat lonceng dibuka.
+ */
+export async function lowStockSweep(shopId: string) {
+  const low = await q<{ id: string; name: string; color: string; unit: string; qty: number; min_qty: number }>(
+    "select id, name, color, unit, qty::float as qty, min_qty::float as min_qty from materials where shop_id=$1 and min_qty > 0 and qty <= min_qty order by qty / nullif(min_qty, 0) limit 30",
+    [shopId]
+  ).catch(() => []);
+  if (!low.length) return;
+  const members = await q<{ id: string }>(
+    "select id from members where shop_id=$1 and (perms ? 'persediaan.lihat' or perms ? 'persediaan.kelola' or perms ? 'persediaan.pakai' or perms ? 'persediaan.kulakan')",
+    [shopId]
+  ).catch(() => []);
+  const recipients = ["owner", ...members.map((m) => m.id)];
+  const recent = await q<{ recipient: string; link: string }>(
+    "select recipient, link from notifications where shop_id=$1 and kind='stock' and created_at > now() - interval '24 hours'",
+    [shopId]
+  ).catch(() => []);
+  const sent = new Set(recent.map((r) => `${r.recipient}|${r.link}`));
+  for (const m of low) {
+    const link = `/studio/persediaan?bahan=${m.id}`;
+    const label = m.color ? `${m.name} ${m.color}` : m.name;
+    const out = m.qty <= 0;
+    for (const rc of recipients) {
+      if (sent.has(`${rc}|${link}`)) continue;
+      await notify(shopId, rc, {
+        kind: "stock",
+        title: out ? [`${label} habis`, `${label} is out of stock`] : [`${label} hampir habis`, `${label} is running low`],
+        body: [
+          `Sisa ${fmtQty(m.qty)} ${m.unit}, batas aman ${fmtQty(m.min_qty)} ${m.unit}. Kulakan di Persediaan supaya pesanan tidak tertunda.`,
+          `${fmtQty(m.qty)} ${m.unit} left, safe level ${fmtQty(m.min_qty)} ${m.unit}. Restock in Inventory so orders aren't delayed.`,
+        ],
+        link,
+      });
+    }
+  }
+}

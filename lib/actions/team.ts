@@ -6,7 +6,7 @@ import { one, q, newId } from "../db";
 import { guard, getActor, denied, type Actor } from "../auth";
 import { normalizePerms } from "../perms";
 import { toDate } from "../format";
-import { notify, syncOwnerTask } from "../workflow";
+import { notify, syncOwnerTask, lowStockSweep } from "../workflow";
 import { getLang } from "../i18n-server";
 
 type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -278,6 +278,12 @@ export type Notif = { id: string; kind: string; title: string; body: string; lin
 export async function getMyNotifications(): Promise<{ ok: true; items: Notif[]; unread: number } | { ok: false; error: string }> {
   const a = await getActor();
   if (!a) return denied();
+  // stok yang sudah menipis sebelum ada notifikasi tetap diberitahukan (dicek paling sering tiap 5 menit per toko)
+  const sweeps = ((globalThis as unknown as { __lumelleSweep?: Map<string, number> }).__lumelleSweep ??= new Map());
+  if (Date.now() - (sweeps.get(a.shop.id) ?? 0) > 5 * 60_000) {
+    sweeps.set(a.shop.id, Date.now());
+    await lowStockSweep(a.shop.id);
+  }
   const items = await q<Notif>(
     `select id, kind, case when $3 = 'en' and title_en <> '' then title_en else title end as title,
             case when $3 = 'en' and title_en <> '' then body_en else body end as body, link, read, to_char(created_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') as created_at

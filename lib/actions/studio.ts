@@ -9,7 +9,7 @@ import { sanitizeDoc, THEMES, type Block, type SiteDoc } from "../blocks";
 import { slugify, isoDate, toDate } from "../format";
 import { cleanOption, type OptionKind } from "../options";
 import type { OrderStatus } from "../types";
-import { onNewOrders, syncOwnerTask, notify } from "../workflow";
+import { onNewOrders, syncOwnerTask, notify, lowStockSweep } from "../workflow";
 
 type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -338,6 +338,7 @@ async function takeOrderStock(shopId: string, orderId: string) {
     }
   }
   await q("update orders set stock_used=true, stock_log=$3::text::jsonb where id=$1 and shop_id=$2", [orderId, shopId, JSON.stringify(log)]);
+  if (Object.keys(log.m).length) await lowStockSweep(shopId);
 }
 
 async function returnOrderStock(shopId: string, orderId: string) {
@@ -503,6 +504,7 @@ export async function saveMaterial(fd: FormData): Promise<Res> {
       [id, a.shop.id, ...vals]
     );
     if (!r.length) return { ok: false, error: t("Barang tidak ditemukan.", "Item not found.") };
+    await lowStockSweep(a.shop.id);
   } else {
     await q(
       "insert into materials (id, shop_id, name, color, unit, qty, min_qty, price_per_unit, kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
@@ -526,6 +528,7 @@ export async function adjustMaterial(id: string, delta: number, buy: boolean, co
   if (!m) return { ok: false, error: t("Barang tidak ditemukan.", "Item not found.") };
   const next = Math.max(0, Math.round((Number(m.qty) + delta) * 100) / 100);
   await q("update materials set qty=$3 where id=$1 and shop_id=$2", [id, a.shop.id, next]);
+  if (delta < 0) await lowStockSweep(a.shop.id);
   if (buy && delta > 0) {
     const amount = Math.round(cost !== undefined && cost >= 0 ? cost : delta * m.price_per_unit);
     // harga per satuan ikut harga kulakan terakhir, supaya hitungan modal tetap terbaru

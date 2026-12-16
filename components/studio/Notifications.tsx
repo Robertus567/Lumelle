@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ShoppingBag, ListChecks, CheckCircle2, X } from "lucide-react";
+import { Bell, CheckCheck, ShoppingBag, ListChecks, CheckCircle2, PackageX, X } from "lucide-react";
 import { getMyNotifications, markNotificationsRead, type Notif } from "@/lib/actions/team";
 import { useT } from "@/components/common/Lang";
 import { cx } from "@/components/ui";
@@ -18,7 +18,7 @@ function ago(iso: string, t: ReturnType<typeof useT>) {
   return t(`${days} hari lalu`, `${days} d ago`);
 }
 
-const ICON: Record<string, typeof Bell> = { order: ShoppingBag, task: ListChecks, done: CheckCircle2 };
+const ICON: Record<string, typeof Bell> = { order: ShoppingBag, task: ListChecks, done: CheckCircle2, stock: PackageX };
 
 /** Lonceng notifikasi per pengguna (pemilik atau anggota tim). Diperbarui tiap 30 detik. */
 export function NotificationBell({ className }: { className?: string }) {
@@ -145,7 +145,7 @@ export function NotificationBell({ className }: { className?: string }) {
                     return (
                       <li key={n.id}>
                         <button onClick={() => go(n)} className={cx("flex w-full gap-3 border-b border-line/70 px-4 py-3 text-left transition-colors hover:bg-paper-2/70", !n.read && "bg-iris-soft/40")}>
-                          <span className={cx("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", n.kind === "order" ? "bg-marigold-soft text-marigold" : n.kind === "done" ? "bg-teal-soft text-teal" : "bg-iris-soft text-iris-deep")}>
+                          <span className={cx("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full", n.kind === "order" ? "bg-marigold-soft text-marigold" : n.kind === "stock" ? "bg-bad-soft text-bad" : n.kind === "done" ? "bg-teal-soft text-teal" : "bg-iris-soft text-iris-deep")}>
                             <Icon size={16} />
                           </span>
                           <span className="min-w-0 flex-1">

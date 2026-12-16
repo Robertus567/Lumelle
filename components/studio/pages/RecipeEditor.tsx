@@ -29,6 +29,28 @@ export function newMatMissing(n: NewMat) {
 }
 const MISS: Record<string, [string, string]> = { name: ["nama", "name"], unit: ["satuan", "unit"], stock: ["jumlah sekarang", "current stock"] };
 
+const UNIT_ALIAS: Record<string, string> = {
+  m: "meter", mtr: "meter", meter: "meter", cm: "cm", yard: "yard", yd: "yard",
+  g: "gram", gr: "gram", gram: "gram", kg: "kg", ons: "ons",
+  pcs: "pcs", pc: "pcs", buah: "buah", bh: "buah", biji: "buah", helai: "helai", lembar: "lembar", lbr: "lembar",
+  gulung: "gulung", glg: "gulung", roll: "gulung", set: "set", pasang: "pasang", psg: "pasang", botol: "botol", ml: "ml", liter: "liter", l: "liter",
+};
+
+/**
+ * Orang sering menulis takaran di nama bahan, mis. "Kain Minky Putih 0,25 M".
+ * Pisahkan jadi nama bersih + jumlah dipakai + satuan supaya isiannya rapi.
+ */
+export function splitNameQty(name: string): { name: string; qty: number; unit: string } | null {
+  const m = name.trim().match(/^(.*?\S)\s+(\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)?\.?$/);
+  if (!m) return null;
+  // Hanya bila satuannya ikut ditulis, supaya "Benang No 3" tidak salah dipisah.
+  const unit = m[3] ? UNIT_ALIAS[m[3].toLowerCase()] : "";
+  if (!unit) return null;
+  const qty = Number(m[2].replace(",", "."));
+  if (!(qty > 0) || m[1].trim().length < 2) return null;
+  return { name: m[1].trim(), qty, unit };
+}
+
 export function lineOk(l: Line) {
   if (!l.qty || l.qty <= 0) return false;
   if (l.material_id === NEW) return !!l.nw && newMatMissing(l.nw).length === 0;
@@ -62,6 +84,17 @@ export function RecipeEditor({
   const t = useT();
   const upd = (key: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
   const updNew = (l: Line, p: Partial<NewMat>) => upd(l.key, { nw: { ...(l.nw as NewMat), ...p } });
+  /** Pindahkan takaran yang tertulis di nama bahan ke kolom "Dipakai / 1 produk". */
+  const tidyName = (l: Line, extra: Partial<Line> = {}) => {
+    const sp = l.nw ? splitNameQty(l.nw.name) : null;
+    if (!sp || !l.nw) return upd(l.key, extra);
+    upd(l.key, {
+      ...extra,
+      qty: l.qty && l.qty > 0 ? l.qty : sp.qty,
+      nw: { ...l.nw, name: sp.name, unit: l.nw.unit || sp.unit },
+    });
+    if (sp.unit && !l.nw.unit && !units.options.some((o) => o.name === sp.unit)) units.onAdd?.(sp.unit);
+  };
   const taken = new Set(lines.map((l) => l.material_id));
 
   return (
@@ -92,12 +125,18 @@ export function RecipeEditor({
                       {matLabel(m)}{t(" · stok ", " · stock ")}{m.qty} {m.unit}
                     </option>
                   ))}
-                  {canNew && <option value={NEW}>{t("＋ Bahan baru (belum ada di Persediaan)", "＋ New material (not in Inventory yet)")}</option>}
+                  {canNew && (
+                    <option value={NEW}>
+                      {isNew && l.nw && l.nw.name.trim().length >= 2
+                        ? `${titleCase(matLabel({ name: l.nw.name.trim(), color: l.nw.color.trim() }))}${t(" · baru", " · new")}`
+                        : t("＋ Bahan baru (belum ada di Persediaan)", "＋ New material (not in Inventory yet)")}
+                    </option>
+                  )}
                 </select>
               </label>
               <label className="grid gap-1">
                 <span className="text-[0.8rem] font-semibold text-ink-2" title={t("Banyaknya bahan ini yang habis untuk membuat 1 produk", "How much of this material is used up to make 1 product")}>{t("Dipakai / 1 produk", "Used / 1 product")}</span>
-                <span className="flex min-h-[46px] items-center rounded-[14px] border border-line-2 bg-card focus-within:border-iris focus-within:ring-2 focus-within:ring-iris/20">
+                <span className={cx("flex min-h-[46px] items-center rounded-[14px] border bg-card focus-within:border-iris focus-within:ring-2 focus-within:ring-iris/20", l.material_id && !(l.qty && l.qty > 0) ? "border-marigold" : "border-line-2")}>
                   <NumInput
                     decimal
                     aria-label={t(`Jumlah bahan ${i + 1} per buah`, `Quantity of material ${i + 1} per piece`)}
@@ -119,6 +158,11 @@ export function RecipeEditor({
                 <Trash2 size={17} />
               </button>
             </div>
+            {l.material_id && !(l.qty && l.qty > 0) && (
+              <p className="mt-1.5 text-[0.8rem] font-medium text-ink-2">
+                {t(`Isi "Dipakai / 1 produk": berapa ${unit || "banyak"} bahan ini habis untuk membuat 1 produk.`, `Fill in "Used / 1 product": how ${unit ? `many ${unit}` : "much"} of this material goes into 1 product.`)}
+              </p>
+            )}
             {l.qty ? (
               <p className="mt-1.5 text-[0.8rem] text-ink-3">
                 {t("1 produk memakai ", "1 product uses ")}{l.qty} {unit || t("satuan", "unit")}
@@ -136,7 +180,7 @@ export function RecipeEditor({
                 <button
                   type="button"
                   className="flex w-full items-center gap-2 text-left text-[0.88rem] font-semibold text-iris"
-                  onClick={() => upd(l.key, { open: !l.open })}
+                  onClick={() => (l.open ? tidyName(l, { open: false }) : upd(l.key, { open: true }))}
                   aria-expanded={!!l.open}
                 >
                   <PackagePlus size={16} />
@@ -153,13 +197,13 @@ export function RecipeEditor({
                 {!l.open && !miss.length && (
                   <p className="mt-1 pl-6 text-[0.82rem] text-ink-2">
                     {t("Stok ", "Stock ")}{l.nw.stock} {l.nw.unit}
-                    {l.nw.price ? ` · ${rupiah(l.nw.price)}/${l.nw.unit}` : ""}{t(" · batas aman ", " · safe level ")}{l.nw.min ?? 0} {l.nw.unit}
+                    {l.nw.price ? ` · ${rupiah(l.nw.price)}/${l.nw.unit}` : ""}{t(" · batas aman ", " · safe level ")}{l.nw.min ?? Math.round((l.qty ?? 0) * 3 * 100) / 100} {l.nw.unit}
                   </p>
                 )}
                 {l.open && (
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label={t("Nama bahan", "Material name")} required>
-                      <input className="input" value={l.nw.name} onChange={(e) => updNew(l, { name: e.target.value })} maxLength={60} placeholder={t("Kain yelvo", "Velboa fabric")} />
+                      <input className="input" value={l.nw.name} onChange={(e) => updNew(l, { name: e.target.value })} onBlur={() => tidyName(l)} maxLength={60} placeholder={t("Kain yelvo", "Velboa fabric")} />
                     </Field>
                     <Field label={t("Warna", "Colour")} hint={t("Boleh kosong.", "Optional.")}>
                       <input className="input" value={l.nw.color} onChange={(e) => updNew(l, { color: e.target.value })} maxLength={40} placeholder="krem" />
@@ -177,7 +221,7 @@ export function RecipeEditor({
                       <NumInput decimal value={l.nw.min} onChange={(n) => updNew(l, { min: n })} placeholder={l.qty ? String(Math.round(l.qty * 3 * 100) / 100) : "1"} />
                     </Field>
                     <div className="flex justify-end sm:col-span-2">
-                      <button type="button" className="btn btn-soft btn-sm" disabled={miss.length > 0} onClick={() => upd(l.key, { open: false })}>
+                      <button type="button" className="btn btn-soft btn-sm" disabled={miss.length > 0} onClick={() => tidyName(l, { open: false })}>
                         <Check size={15} /> {miss.length ? t(`Isi ${miss.map((k) => MISS[k][0]).join(", ")}`, `Fill in ${miss.map((k) => MISS[k][1]).join(", ")}`) : t("Selesai, lipat", "Done, collapse")}
                       </button>
                     </div>

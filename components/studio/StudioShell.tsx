@@ -141,7 +141,7 @@ export function StudioShell({
       <ToastProvider>
         <StudioMusic />
         {view === "3d" ? (
-          <Shell3D shop={shop} access={access} station={station} items={items} locked={locked} badges={badges} notes={notes} onView={changeView} onTravel={startTravel} traveling={travel}>
+          <Shell3D demo={demo} shop={shop} access={access} station={station} items={items} locked={locked} badges={badges} notes={notes} onView={changeView} onTravel={startTravel} traveling={travel}>
             {children}
           </Shell3D>
         ) : (
@@ -149,7 +149,7 @@ export function StudioShell({
             {children}
           </Shell2D>
         )}
-        {demo && <DemoBar staff={access.role !== "owner"} top={view === "3d"} />}
+        {demo && view !== "3d" && <DemoBar staff={access.role !== "owner"} />}
         {travel && <TravelOverlay onClose={() => setTravel(false)} editorHref={editorHref} />}
       </ToastProvider>
     </AccessProvider>
@@ -160,36 +160,7 @@ export function StudioShell({
 function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
   const t = useT();
   const [min, setMin] = useState(false);
-  const [topPx, setTopPx] = useState<number | null>(null);
   useEffect(() => setMin(sessionStorage.getItem("lumelle_demobar") === "min" || top === true), [top]);
-  // Di ruang 3D penanda diletakkan tepat di bawah kontrol kanan atas (tingginya diukur),
-  // jadi tidak pernah menimpa tombol di ukuran layar apa pun.
-  useEffect(() => {
-    if (!top) return;
-    let ro: ResizeObserver | null = null;
-    let raf = 0;
-    const measure = () => {
-      const el = document.querySelector<HTMLElement>("[data-room-top]");
-      if (!el) return;
-      if (!ro) {
-        ro = new ResizeObserver(measure);
-        ro.observe(el);
-      }
-      const r = el.getBoundingClientRect();
-      setTopPx(r.height > 0 ? Math.round(r.bottom + 8) : null);
-    };
-    const tick = () => {
-      measure();
-      if (!ro) raf = requestAnimationFrame(tick);
-    };
-    tick();
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [top]);
   // Beri ruang di bawah halaman supaya penanda tidak menutupi isi paling bawah.
   useEffect(() => {
     document.body.style.paddingBottom = top ? "" : min ? "64px" : "92px";
@@ -204,10 +175,13 @@ function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
   return (
     <div
       className={cx(
-        "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3",
-        top ? "demo-top top-[76px] justify-end pr-3" : min ? "bottom-3 justify-end pr-3 sm:bottom-4 sm:pr-5" : "bottom-3 sm:bottom-4 md:justify-start md:pl-6"
+        top
+          ? // Di ruang 3D penanda menempel di bawah toolbar kanan atas (ikut bergerak bersamanya),
+            // jadi tidak pernah menimpa tombol apa pun di ukuran layar mana pun.
+            "demo-top pointer-events-none absolute top-full right-0 mt-2 flex w-max max-w-[calc(100vw-24px)] justify-end"
+          : "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3",
+        top ? "" : min ? "bottom-3 justify-end pr-3 sm:bottom-4 sm:pr-5" : "bottom-3 sm:bottom-4 md:justify-start md:pl-6"
       )}
-      style={top && topPx !== null ? { top: topPx } : undefined}
     >
       {min ? (
         <button
@@ -570,6 +544,7 @@ function Shell2D({
 
 /* ================= Tampilan 3D ================= */
 function Shell3D({
+  demo,
   shop,
   access,
   station,
@@ -582,6 +557,7 @@ function Shell3D({
   traveling,
   children,
 }: {
+  demo?: boolean;
   shop: ShellShop;
   access: ClientAccess;
   station: StationKey;
@@ -810,6 +786,7 @@ function Shell3D({
               <HelpCircle size={18} />
             </button>
           </div>
+          {demo && <DemoBar staff={access.role !== "owner"} top />}
         </div>
       )}
 

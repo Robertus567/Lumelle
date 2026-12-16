@@ -160,7 +160,36 @@ export function StudioShell({
 function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
   const t = useT();
   const [min, setMin] = useState(false);
+  const [topPx, setTopPx] = useState<number | null>(null);
   useEffect(() => setMin(sessionStorage.getItem("lumelle_demobar") === "min" || top === true), [top]);
+  // Di ruang 3D penanda diletakkan tepat di bawah kontrol kanan atas (tingginya diukur),
+  // jadi tidak pernah menimpa tombol di ukuran layar apa pun.
+  useEffect(() => {
+    if (!top) return;
+    let ro: ResizeObserver | null = null;
+    let raf = 0;
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>("[data-room-top]");
+      if (!el) return;
+      if (!ro) {
+        ro = new ResizeObserver(measure);
+        ro.observe(el);
+      }
+      const r = el.getBoundingClientRect();
+      setTopPx(r.height > 0 ? Math.round(r.bottom + 8) : null);
+    };
+    const tick = () => {
+      measure();
+      if (!ro) raf = requestAnimationFrame(tick);
+    };
+    tick();
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [top]);
   // Beri ruang di bawah halaman supaya penanda tidak menutupi isi paling bawah.
   useEffect(() => {
     document.body.style.paddingBottom = top ? "" : min ? "64px" : "92px";
@@ -176,8 +205,9 @@ function DemoBar({ staff, top }: { staff: boolean; top?: boolean }) {
     <div
       className={cx(
         "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3",
-        top ? "demo-top top-[64px] md:top-[76px] md:justify-end md:pr-3" : min ? "bottom-3 justify-end pr-3 sm:bottom-4 sm:pr-5" : "bottom-3 sm:bottom-4 md:justify-start md:pl-6"
+        top ? "demo-top top-[76px] justify-end pr-3" : min ? "bottom-3 justify-end pr-3 sm:bottom-4 sm:pr-5" : "bottom-3 sm:bottom-4 md:justify-start md:pl-6"
       )}
+      style={top && topPx !== null ? { top: topPx } : undefined}
     >
       {min ? (
         <button
@@ -744,16 +774,18 @@ function Shell3D({
 
       {/* Kontrol kanan atas */}
       {!open && (
-        <div className={cx("absolute z-30 flex items-center gap-2", mobile ? "top-3 right-3 left-3 justify-between" : "top-3 right-3")}>
+        <div data-room-top className={cx("absolute z-30 flex items-center gap-2", mobile ? "top-3 right-3 left-3 justify-between" : "top-3 right-3")}>
           {mobile && (
-            <button className="btn btn-ghost btn-sm border-white/70 bg-white/85 shadow-[var(--shadow-2)] backdrop-blur-xl" onClick={() => setMenu(true)}>
-              <Menu size={18} />{t(" Menu", " Menu")}
+            <button className="btn btn-ghost btn-sm shrink-0 border-white/70 bg-white/85 shadow-[var(--shadow-2)] backdrop-blur-xl max-[389px]:px-2.5" onClick={() => setMenu(true)} aria-label={t("Menu", "Menu")}>
+              <Menu size={18} />
+              <span className="max-[389px]:hidden">{t("Menu", "Menu")}</span>
             </button>
           )}
-          <div className="flex items-center gap-1.5 rounded-[18px] border border-white/70 bg-white/80 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-1 rounded-[18px] border border-white/70 bg-white/80 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl sm:gap-1.5">
             <Segmented
               label={t("Mode ruangan", "Room mode")}
               size="sm"
+              className="shrink-0 flex-nowrap!"
               value={mode}
               onChange={(m) => {
                 play("toggle");
@@ -782,7 +814,7 @@ function Shell3D({
       )}
 
       {/* Jam waktu nyata (hanya saat mode waktu nyata) */}
-      {!open && !showCard && <SkyClock className={cx("absolute z-20", phoneLand ? "top-[58px] left-3" : mobile ? "top-[62px] left-3" : "top-4 left-[100px]")} />}
+      {!open && !showCard && <SkyClock className={cx("absolute z-20", mobile ? "top-[78px] left-3" : "top-4 left-[100px]")} />}
 
       {/* HP miring: navigasi fitur di bawah layar */}
       {phoneLand && !open && !showCard && (

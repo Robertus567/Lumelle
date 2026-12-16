@@ -360,6 +360,8 @@ ruang 3D, dan template website dibuat sendiri, tanpa aset pihak ketiga.
 
 ## Tim
 
+**Tim Marco Mau Menang** · Universitas Katolik Widya Mandala Surabaya
+
 | Nama | NRP |
 | --- | --- |
 | Jap Robertus Kurniawan Setiabudi | 5803024004 |

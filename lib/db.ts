@@ -19,12 +19,24 @@ async function connect(): Promise<Db> {
       prepare: false,
       max: 3,
       idle_timeout: 20,
-      connect_timeout: 15,
+      connect_timeout: 10,
       ssl: url.includes("localhost") ? false : "require",
       connection: { TimeZone: "Asia/Jakarta" },
     });
-    const query: Query = async (text, params = []) =>
-      (await sql.unsafe(text, params as never[])) as unknown as Row[];
+    // Neon gratis "tidur" setelah lama tidak dipakai; sambungan pertama kadang gagal saat database bangun.
+    // Hanya kegagalan MENYAMBUNG yang dicoba ulang (query belum sempat jalan, jadi aman diulang).
+    const CONNECT_ERR = /CONNECT_TIMEOUT|ECONNREFUSED|EAI_AGAIN/;
+    const query: Query = async (text, params = []) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return (await sql.unsafe(text, params as never[])) as unknown as Row[];
+        } catch (e) {
+          const code = String((e as { code?: string })?.code ?? (e as Error)?.message ?? "");
+          if (attempt >= 2 || !CONNECT_ERR.test(code)) throw e;
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        }
+      }
+    };
     return { query, kind: "postgres" };
   }
   const { PGlite } = await import("@electric-sql/pglite");

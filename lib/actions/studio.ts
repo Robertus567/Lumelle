@@ -209,6 +209,10 @@ export async function applyPrice(input: {
   price: number;
   hpp: number;
   hoursPerUnit: number;
+  /** bahan per 1 buah dari Harga Adil: disimpan sebagai resep produk */
+  recipe?: { material_id?: string; name: string; unit: string; qty: number; unit_price: number }[];
+  /** upah per jam baru untuk dijadikan upah default toko */
+  wage?: number;
 }): Promise<Res<{ id: string }>> {
   const t = await getT();
   const a = await guard("harga.terapkan");
@@ -216,6 +220,40 @@ export async function applyPrice(input: {
   const price = Math.max(0, Math.round(input.price));
   const hpp = Math.max(0, Math.round(input.hpp));
   const hours = Math.max(0, Math.min(500, input.hoursPerUnit || 0));
+  const isOwner = a.role === "owner";
+  const canStock = isOwner || a.perms.includes("persediaan.kelola");
+  const canProduct = isOwner || a.perms.includes("produk.kelola");
+  if (input.wage !== undefined && (isOwner || a.perms.includes("pengaturan.toko"))) {
+    const w = Math.round(Number(input.wage));
+    if (Number.isFinite(w) && w >= 1000 && w <= 1_000_000) await q("update shops set hourly_wage=$2 where id=$1", [a.shop.id, w]);
+  }
+  /** Ubah daftar bahan Harga Adil jadi resep: pakai bahan yang ada (id atau nama sama), sisanya dibuat di Persediaan. */
+  const syncRecipe = async (productId: string) => {
+    const list = (Array.isArray(input.recipe) ? input.recipe : []).slice(0, 30).filter((x) => x && Number(x.qty) > 0 && String(x.name ?? "").trim().length >= 2);
+    if (!list.length || !canProduct) return;
+    const mats = await q<{ id: string; name: string; color: string }>("select id, name, color from materials where shop_id=$1", [a.shop.id]);
+    const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+    const rows: { material_id?: string; qty: number; new?: { name: string; color: string; unit: string; price_per_unit: number; qty: number; min_qty: number } }[] = [];
+    for (const x of list) {
+      const qty = Math.min(100_000, Math.round(Number(x.qty) * 1000) / 1000);
+      const byId = x.material_id ? mats.find((m) => m.id === x.material_id) : undefined;
+      const byName = byId ?? mats.find((m) => key(`${m.name} ${m.color}`) === key(x.name) || key(m.name) === key(x.name));
+      if (byName) rows.push({ material_id: byName.id, qty });
+      else if (canStock)
+        rows.push({
+          qty,
+          new: {
+            name: str(x.name, 60),
+            color: "",
+            unit: cleanOption(String(x.unit ?? "")) || "pcs",
+            price_per_unit: Math.max(0, Math.min(100_000_000, Math.round(Number(x.unit_price) || 0))),
+            qty: 0,
+            min_qty: Math.round(qty * 3 * 100) / 100,
+          },
+        });
+    }
+    if (rows.length) await saveRecipe(a.shop.id, productId, rows);
+  };
   if (input.productId) {
     const r = await q<{ id: string }>("update products set price=$3, hpp=$4, hours=$5 where id=$1 and shop_id=$2 returning id", [
       input.productId,
@@ -225,6 +263,7 @@ export async function applyPrice(input: {
       hours,
     ]);
     if (!r.length) return { ok: false, error: t("Produk tidak ditemukan.", "Product not found.") };
+    await syncRecipe(input.productId);
     done();
     return { ok: true, id: input.productId };
   }
@@ -235,6 +274,7 @@ export async function applyPrice(input: {
     `insert into products (id, shop_id, name, category, price, hpp, hours, stock, made_to_order, visible) values ($1,$2,$3,$4,$5,$6,$7,0,true,true)`,
     [id, a.shop.id, name, cleanOption(input.category ?? "") || "lainnya", price, hpp, hours]
   );
+  await syncRecipe(id);
   done();
   return { ok: true, id };
 }

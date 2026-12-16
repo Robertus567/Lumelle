@@ -200,6 +200,21 @@ export function ProductsView({
                           {t("Modal ", "Cost ")}{rupiah(p.hpp)} · {p.price >= p.hpp ? t(`untung ${rupiah(p.price - p.hpp)}`, `profit ${rupiah(p.price - p.hpp)}`) : t(`rugi ${rupiah(p.hpp - p.price)}`, `loss ${rupiah(p.hpp - p.price)}`)}
                         </p>
                       )}
+                      {canCost && (() => {
+                        // Modal terkini dari resep (harga bahan di Persediaan) + upah toko, dibanding modal yang tersimpan
+                        const rec = recipes.filter((r) => r.product_id === p.id);
+                        if (!rec.length) return null;
+                        const mat = rec.reduce((s, r) => s + Number(r.qty) * (materials.find((m) => m.id === r.material_id)?.price_per_unit ?? 0), 0);
+                        const live = Math.round(mat + Number(p.hours) * hourlyWage);
+                        if (live <= 0 || (p.hpp > 0 && Math.abs(live - p.hpp) / p.hpp <= 0.1)) return null;
+                        return (
+                          <p className="mt-1 text-[0.82rem] font-medium text-marigold" data-cost-drift>
+                            {p.hpp > 0
+                              ? t(`Bahan + upah sekarang ≈ ${rupiah(live)}. Perbarui lewat Hitung harga.`, `Materials + wage now ≈ ${rupiah(live)}. Update it with Calculate price.`)
+                              : t(`Modal belum diisi. Bahan + upah ≈ ${rupiah(live)}.`, `Cost not set yet. Materials + wage ≈ ${rupiah(live)}.`)}
+                          </p>
+                        );
+                      })()}
                       <div className="mt-auto flex flex-wrap gap-2 pt-4">
                         {canEdit && (
                           <button className="btn btn-soft btn-sm" onClick={() => setEditing(toDraft(p))}>

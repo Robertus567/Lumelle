@@ -29,7 +29,7 @@ export default async function Harga({ searchParams }: { searchParams: Promise<{ 
       wage={shop.hourly_wage}
       recipes={recipes.flatMap((r) => {
         const m = allMats.find((x) => x.id === r.material_id);
-        return m ? [{ product_id: r.product_id, name: matName(m), unit: m.unit, qty: Number(r.qty), unitPrice: m.price_per_unit }] : [];
+        return m ? [{ product_id: r.product_id, material_id: m.id, name: matName(m), unit: m.unit, qty: Number(r.qty), unitPrice: m.price_per_unit }] : [];
       })}
       initialProduct={products.find((p) => p.id === produk)?.id ?? ""}
     />

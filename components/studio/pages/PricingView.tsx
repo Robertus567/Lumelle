@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/components/common/Lang";
 import type { Pair } from "@/lib/i18n";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Leaf, Plus, Trash2, Save, HeartHandshake, Clock, ShoppingBasket, CheckCircle2, Package, PackagePlus, Info } from "lucide-react";
 import { computePricing, type CostItem } from "@/lib/pricing";
@@ -16,7 +16,7 @@ import { useOptions, type Opt } from "@/components/studio/hooks/useOptions";
 
 type P = { id: string; name: string; price: number; hours: number; category: string };
 type M = { id: string; name: string; unit: string; price: number };
-type R = { product_id: string; name: string; unit: string; qty: number; unitPrice: number };
+type R = { product_id: string; material_id?: string; name: string; unit: string; qty: number; unitPrice: number };
 
 const EXAMPLES: { label: Pair; text: Pair }[] = [
   {
@@ -56,7 +56,7 @@ export function PricingView({
   const opts = useOptions("kategori", categories);
   const start0 = products.find((p) => p.id === initialProduct);
   const recipeOf = (id: string): CostItem[] =>
-    recipes.filter((r) => r.product_id === id).map((r) => ({ name: r.name, qty: r.qty, unit: r.unit, unitPrice: r.unitPrice, price: Math.round(r.qty * r.unitPrice) }));
+    recipes.filter((r) => r.product_id === id).map((r) => ({ material_id: r.material_id, name: r.name, qty: r.qty, unit: r.unit, unitPrice: r.unitPrice, price: Math.round(r.qty * r.unitPrice) }));
   // Mulai dari produk yang dijual (bahan & jam terisi otomatis), atau hitung produk baru dari nol
   const [mode, setMode] = useState<"produk" | "baru">(products.length ? "produk" : "baru");
   const [text, setText] = useState("");
@@ -67,6 +67,21 @@ export function PricingView({
   const [hourlyWage, setWage] = useState(Math.min(50000, Math.max(5000, wage || 15000)));
   const [overhead, setOverhead] = useState(5);
   const [margin, setMargin] = useState(20);
+  const [saveWage, setSaveWage] = useState(false);
+  const canWage = access.role === "owner" || access.can("pengaturan.toko");
+  // Biaya kecil lain & untung yang biasa dipakai diingat untuk hitungan berikutnya.
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("lumelle_harga_pref") || "null") as { o?: number; m?: number } | null;
+      if (v && typeof v.o === "number") setOverhead(v.o);
+      if (v && typeof v.m === "number") setMargin(v.m);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("lumelle_harga_pref", JSON.stringify({ o: overhead, m: margin }));
+    } catch {}
+  }, [overhead, margin]);
   const [target, setTarget] = useState<"lama" | "baru">(products.length ? "lama" : "baru");
   const [productId, setProductId] = useState(initialProduct);
   const [newName, setNewName] = useState("");
@@ -115,6 +130,8 @@ export function PricingView({
         const n = { ...y, ...patch };
         if (patch.qty !== undefined && y.unitPrice) n.price = Math.round((patch.qty || 0) * y.unitPrice);
         if (patch.price !== undefined) n.unitPrice = undefined;
+        // nama diganti = bukan lagi bahan yang sama di Persediaan
+        if (patch.name !== undefined && patch.name.trim().toLowerCase() !== y.name.trim().toLowerCase()) n.material_id = undefined;
         return n;
       })
     );
@@ -134,10 +151,22 @@ export function PricingView({
 
   const save = async () => {
     setSaving(true);
+    // daftar bahan ikut disimpan sebagai resep produk (per 1 buah), supaya Produk, Pesanan, dan Persediaan memakai angka yang sama
+    const per = Math.max(1, units);
+    const recipe = items
+      .filter((i) => i.name.trim().length >= 2 && i.qty > 0)
+      .map((i) => ({
+        material_id: i.material_id,
+        name: i.name.trim(),
+        unit: i.unit,
+        qty: Math.round((i.qty / per) * 1000) / 1000,
+        unit_price: Math.round(i.unitPrice ?? (i.qty > 0 ? i.price / i.qty : 0)),
+      }));
+    const extra = { recipe, wage: saveWage && canWage && hourlyWage !== wage ? hourlyWage : undefined };
     const res = await applyPrice(
       target === "lama"
-        ? { productId, price: r.retail, hpp: r.hpp, hoursPerUnit }
-        : { newName, category: newCat, price: r.retail, hpp: r.hpp, hoursPerUnit }
+        ? { productId, price: r.retail, hpp: r.hpp, hoursPerUnit, ...extra }
+        : { newName, category: newCat, price: r.retail, hpp: r.hpp, hoursPerUnit, ...extra }
     );
     setSaving(false);
     if (!res.ok) return toast(res.error, "bad");
@@ -262,7 +291,7 @@ export function PricingView({
                     value=""
                     onChange={(e) => {
                       const m = materials.find((x) => x.id === e.target.value);
-                      if (m) setItems((x) => [...x, { name: m.name, qty: 1, unit: m.unit, price: m.price, unitPrice: m.price }]);
+                      if (m) setItems((x) => [...x, { material_id: m.id, name: m.name, qty: 1, unit: m.unit, price: m.price, unitPrice: m.price }]);
                     }}
                     aria-label={t("Ambil dari persediaan", "Take from inventory")}
                   >
@@ -498,7 +527,13 @@ export function PricingView({
                 <button className="btn btn-primary" disabled={saving || r.hpp === 0 || (target === "lama" ? !productId : newName.trim().length < 2)} onClick={save}>
                   {saving ? <YarnLoader /> : <Save size={18} />} {target === "lama" ? t(`Pakai ${rupiah(r.retail)}`, `Use ${rupiah(r.retail)}`) : t(`Simpan sebagai produk baru`, `Save as a new product`)}
                 </button>
-                <p className="text-[0.84rem] text-ink-3">{t("Yang disimpan: harga jual, modal per buah, dan lama pengerjaan. Foto & deskripsi bisa dilengkapi di Produk.", "Saved: selling price, cost per piece, and work time. Photo & description can be completed in Products.")}</p>
+                {canWage && hourlyWage !== wage && (
+                  <label className="flex items-start gap-2.5 text-[0.9rem] text-ink-2">
+                    <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--color-iris)]" checked={saveWage} onChange={(e) => setSaveWage(e.target.checked)} />
+                    <span>{t(`Jadikan ${rupiah(hourlyWage)}/jam upah default toko (sekarang ${rupiah(wage)}), dipakai juga di Produk dan Pengaturan.`, `Make ${rupiah(hourlyWage)}/h the shop's default wage (now ${rupiah(wage)}), also used in Products and Settings.`)}</span>
+                  </label>
+                )}
+                <p className="text-[0.84rem] text-ink-3">{t("Yang disimpan ke Produk: harga jual, modal per buah, lama pengerjaan, dan daftar bahan per buah. Bahan yang belum ada otomatis masuk Persediaan (stok 0). Foto & deskripsi bisa dilengkapi di Produk.", "Saved to Products: selling price, cost per piece, work time, and materials per piece. Materials not in Inventory yet are added there automatically (stock 0). Photo & description can be completed in Products.")}</p>
               </div>
             )}
           </section>

@@ -1,7 +1,7 @@
 /** Logika Harga Adil: semua hitungan di sini dikerjakan kode, bukan AI. */
 
 /** price = total harga baris (jumlah × harga satuan). unitPrice dipakai untuk menghitung ulang saat jumlah diubah. */
-export type CostItem = { name: string; qty: number; unit: string; price: number; unitPrice?: number };
+export type CostItem = { name: string; qty: number; unit: string; price: number; unitPrice?: number; /** bahan di Persediaan yang diwakili baris ini */ material_id?: string };
 
 export type PricingInput = {
   items: CostItem[];

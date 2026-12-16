@@ -1,0 +1,12 @@
+digraph G { graph [fontname="Liberation Serif" fontsize=13 rankdir=TB nodesep=0.35 ranksep=0.32 pad=0.3 dpi=200 newrank=true]; node [fontname="Liberation Serif" fontsize=11 shape=box style=rounded width=2.4]; edge [fontname="Liberation Serif" fontsize=10 arrowsize=0.7];
+subgraph cluster_u { label="Pemilik / karyawan (izin website.ubah)"; style=dashed; start [shape=circle style=filled fillcolor=black label="" width=0.22 fixedsize=true];
+ u1 [label="Buka Website Toko\nlalu \"Buka editor\""]; u2 [label="Pilih atau buat halaman\n(maksimal 12 halaman)"];
+ u3 [label="Seret widget dari sidebar\n(14 jenis: sampul, tentang, katalog,\ngaleri, ulasan, FAQ, formulir pesan, dll.)"];
+ u4 [label="Ketik langsung di halaman\natau ubah lewat panel"]; u5 [label="Atur Menu Atas, tema,\npratinjau laptop / tablet / HP"];
+ d1 [label="izin\nwebsite.terbit?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; u6 [label="Tekan Terbit,\npilih alamat toko"]; u7 [label="Minta pemilik\nmenerbitkan"]; }
+subgraph cluster_s { label="Sistem"; style=dashed;
+ s1 [label="Simpan otomatis 1,2 detik\nsetelah perubahan terakhir\n(bisa urungkan / ulangi)"]; s2 [label="Bersihkan isi (sanitize):\nhanya widget & kolom yang dikenal,\ntanpa HTML"];
+ s3 [label="Website hidup di /s/nama-toko\ndan muncul di Plaza Kriya"]; end1 [shape=doublecircle style=filled fillcolor=black label="" width=0.18 fixedsize=true]; }
+start -> u1 -> u2 -> u3 -> u4 -> s1 -> s2 -> u5 -> d1; u5 -> u3 [label="ubah lagi" style=dashed];
+d1 -> u6 [label="ya"]; d1 -> u7 [label="tidak"]; u6 -> s3 -> end1; u7 -> end1;
+}

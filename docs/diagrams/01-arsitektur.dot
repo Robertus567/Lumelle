@@ -1,0 +1,22 @@
+digraph G { graph [fontname="Liberation Serif" fontsize=13 rankdir=TB nodesep=0.45 ranksep=0.55 pad=0.3 dpi=200 newrank=true];
+node [fontname="Liberation Serif" fontsize=12 shape=box style="rounded" penwidth=1.1 width=2.6]; edge [fontname="Liberation Serif" fontsize=10 penwidth=1];
+subgraph cluster_c { label="1. Perangkat pengguna (browser di laptop atau HP)"; style=dashed;
+  ui [label="Antarmuka React 19 + Tailwind CSS 4\nhalaman publik, Studio 2D, editor website,\ntoko publik /s/nama-toko"];
+  r3f [label="Three.js / React Three Fiber\nruang kerja 3D, kota, mall"];
+  audio [label="Web Audio API\nefek suara & musik lofi"]; }
+subgraph cluster_v { label="2. Server Next.js 16 di Vercel (serverless)"; style=dashed;
+  rsc [label="Server Components\nmenyusun halaman\ndi server"];
+  sa [label="Server Actions (lib/actions)\nvalidasi zod + cek sesi\n+ cek hak akses (guard)"];
+  auth [label="Sesi JWT (jose)\ncookie httpOnly\nbcrypt kata sandi"];
+  logic [label="Logika murni (lib)\nHarga Adil, kapasitas, stok,\npembaca lokal Mode Hemat"];
+  gem [label="Pembungkus AI (lib/gemini.ts)\ncache, kuota harian,\nmodel cadangan"]; }
+subgraph cluster_x { label="3. Layanan luar"; style=dashed;
+  db [label="PostgreSQL (Neon)\n14 tabel data", shape=cylinder];
+  gapi [label="Google Gemini API\n(opsional)", style="rounded,dashed"]; }
+ui -> rsc [label=" buka halaman (HTTPS)"]; ui -> sa [label=" kirim aksi\n (form / tombol)"];
+rsc -> auth [label=" baca sesi"]; sa -> auth; sa -> logic; sa -> gem;
+rsc -> db [label=" baca data"]; sa -> db [label=" tulis data"];
+gem -> gapi [label=" permintaan JSON"]; gem -> db [label=" ai_cache,\n ai_usage"];
+gem -> logic [label=" gagal / kuota habis:\n Mode Hemat", style=dashed];
+{rank=same; ui; r3f; audio}
+}

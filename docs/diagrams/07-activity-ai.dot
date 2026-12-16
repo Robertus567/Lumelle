@@ -1,0 +1,12 @@
+digraph G { graph [fontname="Liberation Serif" fontsize=13 rankdir=TB nodesep=0.35 ranksep=0.32 pad=0.3 dpi=200 newrank=true]; node [fontname="Liberation Serif" fontsize=11 shape=box style=rounded width=2.4]; edge [fontname="Liberation Serif" fontsize=10 arrowsize=0.7];
+subgraph cluster_s { label="Pembungkus AI (lib/gemini.ts)"; style=dashed; start [shape=circle style=filled fillcolor=black label="" width=0.22 fixedsize=true];
+ a0 [label="Fitur meminta bantuan AI\n(foto, chat, bahan, profil,\nsaran mingguan, FAQ)"];
+ d1 [label="ada di\ncache?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; d0 [label="kunci API\nada?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; d1 [label="ada di\ncache?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; d2 [label="kuota harian\nmasih ada?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10];
+ a1 [label="Kirim ke model berikutnya\n(output JSON terstruktur,\nthinking dimatikan)"]; d3 [label="berhasil?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; d4 [label="masih ada\nmodel cadangan?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10];
+ a2 [label="Simpan ke cache (sha256)\n+ tambah hitungan kuota"]; a3 [label="Ambil jawaban\ndari cache"];
+ h [label="Mode Hemat: pembaca lokal\n(parser kode / basis pengetahuan)\n+ catatan sopan untuk pengguna"];
+ r [label="Tampilkan hasil\n(sumber ditandai: AI / cache / hemat)"]; end1 [shape=doublecircle style=filled fillcolor=black label="" width=0.18 fixedsize=true]; }
+start -> a0 -> d0; d0 -> h [label="tidak"]; d0 -> d1 [label="ya"]; d1 -> a3 [label="ya"]; d1 -> d2 [label="tidak"];
+d2 -> h [label="tidak"]; d2 -> a1 [label="ya"]; a1 -> d3; d3 -> a2 [label="ya"]; d3 -> d4 [label="tidak"]; d4 -> a1 [label="ya"]; d4 -> h [label="tidak"];
+a2 -> r; a3 -> r; h -> r; r -> end1;
+}

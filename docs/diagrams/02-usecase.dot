@@ -1,0 +1,24 @@
+digraph G { graph [fontname="Liberation Serif" rankdir=LR nodesep=0.12 ranksep=1.3 pad=0.3 dpi=200 fontsize=13 newrank=true];
+node [fontname="Liberation Serif" fontsize=11]; edge [penwidth=0.9 arrowhead=none];
+pengunjung [shape=none label="☺\nPengunjung /\nPembeli" fontsize=13];
+karyawan [shape=none label="☺\nKaryawan\n(sesuai izin)" fontsize=13];
+pemilik [shape=none label="☺\nPemilik toko" fontsize=13];
+gemini [shape=none label="«sistem eksternal»\nGoogle Gemini" fontsize=12];
+subgraph cluster_s { label="Sistem Lumelle"; style=rounded; node [shape=ellipse width=3.3];
+ subgraph cluster_p { label="Area publik"; style=dashed;
+ u1 [label="Melihat Beranda, Tentang, FAQ"]; u2 [label="Bertanya ke asisten FAQ"]; u3 [label="Menjelajah toko di Plaza Kriya"];
+ u4 [label="Mengirim formulir pesanan"]; u5 [label="Mencoba ruang coba (demo)"]; u6 [label="Mengganti bahasa ID / EN"]; u7 [label="Daftar akun toko"]; }
+ subgraph cluster_w { label="Studio (ruang kerja)"; style=dashed;
+ m [label="Masuk & keluar"]; u8 [label="Mengelola pesanan"]; u9 [label="Mengelola produk & resep bahan"];
+ u10 [label="Menghitung Harga Adil"]; u11 [label="Mengelola persediaan"]; u12 [label="Mencatat & melihat keuangan"];
+ u13 [label="Mengedit & menerbitkan website"]; u14 [label="Membagi & mengalihkan tugas"];
+ u17 [label="Mengerjakan tugas & unggah foto bukti"]; u18 [label="Menerima notifikasi"];
+ u15 [label="Mengelola akun & hak akses karyawan"]; u16 [label="Mengubah profil & jam kerja toko"]; u21 [label="Melihat saran mingguan AI"]; } }
+pengunjung -> {u1 u2 u3 u4 u5 u6 u7};
+karyawan -> {m u8 u9 u10 u11 u12 u13 u14 u17 u18};
+pemilik -> {u15 u16 u21};
+pemilik -> karyawan [arrowhead=onormal style=solid label="  mewarisi semua izin" fontname="Liberation Serif" fontsize=10 constraint=false];
+{u2 u21} -> gemini [style=dashed];
+{u9 u10 u8 u13} -> gemini [style=dashed];
+{rank=same; pengunjung; karyawan; pemilik}
+}

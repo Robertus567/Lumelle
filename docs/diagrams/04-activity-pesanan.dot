@@ -1,0 +1,18 @@
+digraph G { graph [fontname="Liberation Serif" fontsize=13 rankdir=TB nodesep=0.35 ranksep=0.32 pad=0.3 dpi=200 newrank=true]; node [fontname="Liberation Serif" fontsize=11 shape=box style=rounded width=2.4]; edge [fontname="Liberation Serif" fontsize=10 arrowsize=0.7];
+subgraph cluster_b { label="Pembeli"; style=dashed; start [shape=circle style=filled fillcolor=black label="" width=0.22 fixedsize=true];
+ b1 [label="Buka website toko\n/s/nama-toko"]; b2 [label="Isi formulir pesanan:\nnama, kontak, 1-10 barang,\ntanggal butuh, catatan"]; b3 [label="Kirim permintaan"]; b4 [label="Lihat pesan galat\nlalu perbaiki isian"]; b5 [label="Lihat \"Terima kasih!\""]; }
+subgraph cluster_s { label="Sistem Lumelle"; style=dashed;
+ s1 [label="Validasi (zod), honeypot,\nbatas 5 kiriman / 10 menit"]; d1 [label="valid?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10];
+ s2 [label="Simpan pesanan (sumber: web),\nbarang > 1 dikelompokkan"]; s3 [label="Pesanan otomatis jadi\ntugas Pemilik + notifikasi"];
+ s4 [label="Notifikasi ke karyawan"]; s5 [label="Pesanan pindah ke\n\"Dikerjakan\""]; s9 [label="Notifikasi ke Pemilik:\nkaryawan menyelesaikan tugas"]; d3 [label="semua bagian\nselesai?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; s6 [label="Pesanan pindah ke\n\"Siap kirim\""];
+ s7 [label="Potong stok: produk jadi dulu,\nsisanya bahan sesuai resep"]; s8 [label="Catat pemasukan\ndi Keuangan"]; end1 [shape=doublecircle style=filled fillcolor=black label="" width=0.18 fixedsize=true]; }
+subgraph cluster_o { label="Pemilik"; style=dashed;
+ o1 [label="Buka Tim & Tugas"]; d2 [label="dibagi?" shape=diamond style="" width=0.5 height=0.5 fixedsize=false fontsize=10]; o2 [label="Bagi tugas: pilih orang,\njumlah pcs, tanggal & jam tenggat"]; o3 [label="Kerjakan sendiri"];
+ o4 [label="Hubungi pembeli (WhatsApp)\ndan kirim barang"]; o5 [label="Tandai pesanan Selesai"]; o6 [label="Centang Lunas"]; }
+subgraph cluster_k { label="Karyawan"; style=dashed;
+ k1 [label="Tekan \"Mulai kerjakan\""]; k2 [label="Tandai selesai\n(+ foto bukti, opsional)"]; }
+start -> b1 -> b2 -> b3 -> s1 -> d1; d1 -> b4 [label="tidak"]; b4 -> b3; d1 -> s2 [label="ya"]; s2 -> s3; s2 -> b5 [style=dashed];
+s3 -> o1 -> d2; d2 -> o2 [label="ya"]; d2 -> o3 [label="tidak"]; o2 -> s4 -> k1 -> s5 -> k2 -> s9 -> d3; o3 -> d3 [label="  menandai\n  tugas sendiri"];
+d3 -> s6 [label="ya"]; d3 -> k1 [label="tidak, bagian lain\nmasih dikerjakan" style=dashed];
+s6 -> o4 -> o5 -> s7 -> o6 -> s8 -> end1;
+}
